@@ -1,0 +1,12 @@
+/* Top panel (title, help, buttons, playlist field) and the street-name pill */
+#hud{position:fixed;left:16px;top:14px;max-width:min(340px,calc(100vw - 32px));padding:10px 12px;border-radius:12px;background:rgba(3,10,24,.62);backdrop-filter:blur(6px);border:1px solid rgba(90,216,255,.25);transition:opacity .4s;z-index:3}
+#hud h1{margin:0 0 4px;font-size:16px;font-weight:600;color:#fff}
+#hud p{margin:0;font-size:13px;color:#a9c7e0}
+#hud kbd{font:inherit;font-size:12px;padding:1px 6px;border-radius:5px;background:rgba(90,216,255,.14);color:#d8f3ff}
+#hud .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#hud button{font:inherit;font-size:13px;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid rgba(90,216,255,.35);background:rgba(90,216,255,.1);color:#d8f3ff;cursor:pointer}
+#hud button[aria-pressed=true]{background:rgba(90,216,255,.3);border-color:#5ad8ff}
+#hud button:focus-visible{outline:2px solid #5ad8ff;outline-offset:2px}
+#hud.hidden{opacity:0;pointer-events:none}
+#street{position:fixed;left:50%;top:18px;transform:translateX(-50%);font-size:13px;letter-spacing:.02em;color:#ffe1a3;background:rgba(3,10,24,.5);padding:4px 10px;border-radius:999px;z-index:2;white-space:nowrap}
+#hud input{font:inherit;font-size:13px;min-height:36px;flex:1;min-width:0;padding:6px 10px;border-radius:8px;border:1px solid rgba(90,216,255,.35);background:rgba(0,0,0,.3);color:#fff}

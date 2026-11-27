@@ -1,0 +1,16 @@
+@import "./hud.css";
+@import "./screen.css";
+
+/* Base page: full-screen canvas, messages and the OpenStreetMap credit.
+   Look: night blue, warm windows, cyan accents; Space Grotesk. */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#030814;overflow:hidden;font:15px/1.45 'Space Grotesk',system-ui,sans-serif;color:#d8f3ff}
+body{display:flex;align-items:center;justify-content:center}
+canvas{display:block}
+#osm{position:fixed;right:10px;bottom:8px;font-size:11px;color:#8fa8c4;z-index:3}
+#osm a{color:#a9d8f0}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .8s;z-index:2}
+#msg{position:fixed;inset:0;display:grid;place-items:center;color:#a9c7e0;font-size:14px;z-index:1}
+#rot{position:fixed;left:0;right:0;bottom:28px;text-align:center;font-size:14px;color:#a9c7e0;display:none}
+@media (orientation:portrait){#rot{display:block}}

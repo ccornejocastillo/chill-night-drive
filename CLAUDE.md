@@ -12,7 +12,7 @@
 
 ## Commands
 - **Install dependencies:** `npm ci`
-- **Develop:** `npm run dev`. It builds and serves `dist/` at `http://localhost:8000`. From Phase 1 it also rebuilds on save; reload the browser by hand.
+- **Develop:** `npm run dev`. It serves `dist/` at `http://localhost:8000` and rebuilds the JS and CSS on save; reload the browser by hand. Restart it after changing `index.html`, `assets/` or `data/`.
 - **Type-check (from Phase 1):** `npm run typecheck` (`tsc --noEmit`). esbuild does not check types; CI runs this before building.
 - **Build:** `npm run build`, which writes to `dist/`. Never commit `dist/`.
 - **Rebuild a city:** `python3 tools/build_city.py <export.geojson> data/<city>/city.json [--coast]`

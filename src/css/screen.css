@@ -1,0 +1,20 @@
+/* Car touchscreen: HTML laid over the painted screen in the cockpit (see docs/design.md §5.5) */
+#scr{position:fixed;left:0;top:0;width:251px;height:194px;transform-origin:0 0;z-index:3;font-family:"Space Grotesk",system-ui,sans-serif;color:#d8f3ff;
+  clip-path:polygon(1.6% .5%,98.4% .5%,91.6% 92.3%,85.3% 99.5%,14.7% 99.5%,8.4% 92.3%);background:#060c16}
+#scr .tabs{display:flex;gap:4px;padding:4px 10px 0;height:24px}
+#scr button{font:inherit;color:#bfe9ff;background:rgba(90,216,255,.08);border:1px solid rgba(90,216,255,.25);border-radius:5px;cursor:pointer;padding:0 7px;font-size:10px;line-height:1}
+#scr button:hover{background:rgba(90,216,255,.2)}
+#scr button:focus-visible{outline:1.5px solid #5ad8ff;outline-offset:1px}
+#scr .tabs button{height:18px}
+#scr .tabs button.on{background:rgba(90,216,255,.3);color:#fff;border-color:#5ad8ff}
+#scr .tabs .sp{flex:1}
+#scr .pane{position:absolute;left:5px;right:5px;top:25px;height:124px;border-radius:4px;overflow:hidden;display:none}
+#scr .pane.on{display:block}
+#navc{width:100%;height:100%;display:block}
+#yt,#yt iframe{width:100%;height:100%;border:0;display:block}
+#ytMsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:10px;font-size:10px;line-height:1.35;color:#9fc4dc;background:#060c16}
+#ytMsg[hidden]{display:none}
+#scr .now{position:absolute;left:22px;right:22px;top:151px;height:13px;font-size:9px;color:#ffd23a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+#scr .bar{position:absolute;left:0;right:0;top:165px;display:flex;justify-content:center;gap:5px}
+#scr .bar button{height:22px;min-width:26px;display:grid;place-items:center}
+#scr .bar svg{width:11px;height:11px;fill:currentColor}

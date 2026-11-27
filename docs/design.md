@@ -94,14 +94,16 @@ Today everything lives in a single `index.html` (~1,100 lines). Splitting it int
 ```json
 {
   "scripts": {
-    "build": "esbuild assets/js/main=src/ts/main.ts assets/css/main=src/css/main.css index.html --bundle --minify --sourcemap --target=es2020 --outdir=dist --loader:.html=copy && cp -r assets data dist/",
-    "dev": "npm run build -- --watch --servedir=dist --serve=8000",
+    "copy": "rm -rf dist && mkdir -p dist && cp -r index.html assets data dist/",
+    "bundle": "esbuild assets/js/main=src/ts/main.ts assets/css/main=src/css/main.css --bundle --sourcemap --target=es2020 --outdir=dist",
+    "build": "npm run copy && npm run bundle -- --minify",
+    "dev": "npm run copy && npm run bundle -- --watch --servedir=dist --serve=8000",
     "typecheck": "tsc --noEmit"
   }
 }
 ```
 
-- `npm run dev` rebuilds on save and serves at `localhost:8000`. Reload the browser by hand. esbuild does not check types, so keep the editor's TypeScript checks on or run `npm run typecheck`.
+- `npm run dev` rebuilds the JS and CSS on save and serves at `localhost:8000`. Reload the browser by hand. Changes to `index.html`, `assets/` or `data/` need a restart of `npm run dev` (they are copied once). esbuild does not check types, so keep the editor's TypeScript checks on or run `npm run typecheck`.
 - Assets and city data are copied as whole folders with `cp -r`, so new images or cities need no script changes.
 - `.github/workflows/deploy.yml` is the same as in `listening-map-site`:
   - runs on push to `main` and on manual dispatch
@@ -315,13 +317,14 @@ Each phase is split into small pushes that keep the game working.
 4. `docs/design.md` and `CLAUDE.md`.
 
 ### Phase 1 · Code structure
-1. Add `three` and `@types/three` to npm, pinned to r147 so the look doesn't change. Move the inline script to `src/ts/main.ts` and the inline styles to `src/css/`; esbuild bundles both.
-2. TypeScript setup: `typescript`, `tsconfig.json` (`strict`), `src/ts/types.ts` with the `city.json` types, `typecheck` script and the CI step. While the code is still one file, type errors can be silenced with targeted `// @ts-expect-error` comments and fixed during the split.
-3. Split `src/ts/main.ts` into modules per system (`scene/`, `city/`, `props/`, `route/`, `cockpit/`, `screen/`), one push per system.
-4. Remove the generated radio (Web Audio) and the faster/slower controls (↑/↓ keys and panel buttons) from the prototype.
-5. Remove the remaining `@ts-expect-error` comments.
-6. Upgrade `three` and `@types/three` to a current release. Adapt bloom and grading to the new color management (`outputColorSpace`, `OutputPass`).
-7. Move visual parameters (colors, intensities, fog, grading) into `src/ts/config.ts`.
+1. Move the inline styles to `src/css/` (`main.css`, `hud.css`, `screen.css`) and the inline script to `src/ts/main.ts`; esbuild bundles both. The script is still plain JavaScript and Three.js still comes from the CDN, so the game doesn't change.
+2. Add `three` and `@types/three` to npm, pinned to r147 so the look doesn't change, and replace the CDN `<script>` tags with imports in `main.ts`.
+3. TypeScript setup: `typescript`, `tsconfig.json` (`strict`), `src/ts/types.ts` with the `city.json` types, `typecheck` script and the CI step. While the code is still one file, type errors can be silenced with targeted `// @ts-expect-error` comments and fixed during the split.
+4. Split `src/ts/main.ts` into modules per system (`scene/`, `city/`, `props/`, `route/`, `cockpit/`, `screen/`), one push per system.
+5. Remove the generated radio (Web Audio) and the faster/slower controls (↑/↓ keys and panel buttons) from the prototype.
+6. Remove the remaining `@ts-expect-error` comments.
+7. Upgrade `three` and `@types/three` to a current release. Adapt bloom and grading to the new color management (`outputColorSpace`, `OutputPass`).
+8. Move visual parameters (colors, intensities, fog, grading) into `src/ts/config.ts`.
 
 ### Phase 2 · Music on the published site
 1. Test YouTube on GitHub Pages: playlist loading, previous/next, title and state.
