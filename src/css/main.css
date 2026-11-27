@@ -1,14 +1,23 @@
-/* Base page. Look: night blue, warm light, cyan accents; Space Grotesk. */
+/* Base page: full-screen canvas and a small title. Look: night blue, warm light, cyan accents; Space Grotesk. */
 :root { color-scheme: dark; }
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
 body {
-  display: grid;
-  place-items: center;
   background: #030814;
   color: #d8f3ff;
   font: 15px/1.45 'Space Grotesk', system-ui, sans-serif;
 }
-#app { text-align: center; }
-h1 { margin: 0 0 6px; font-size: 32px; font-weight: 600; color: #ffd9a0; }
-#status { margin: 0; color: #8fa8c4; }
+#app { position: fixed; inset: 0; display: grid; place-items: center; }
+canvas { display: block; }
+#hud {
+  position: fixed;
+  left: 16px;
+  top: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(3, 10, 24, 0.62);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(90, 216, 255, 0.25);
+}
+#hud h1 { margin: 0 0 2px; font-size: 16px; font-weight: 600; color: #fff; }
+#hud p { margin: 0; font-size: 13px; color: #a9c7e0; }

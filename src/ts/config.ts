@@ -1,0 +1,43 @@
+// Visual parameters in one place (docs/design.md §5.1). Tweak the look here, not in the systems.
+
+export const RENDER = {
+  /** Max device pixel ratio; higher costs a lot of GPU for little gain. */
+  maxPixelRatio: 2,
+  /** Narrower windows than this aspect ratio get a 16:9 letterbox. */
+  minAspect: 1.3,
+};
+
+export const CAMERA = {
+  fov: 70,
+  near: 0.3,
+  far: 1400,
+  /** Driver's eye height above the road, in meters. */
+  eyeHeight: 1.15,
+};
+
+export const SKY = {
+  radius: 1300,
+  /** Linear RGB. Horizon is lighter, zenith darker; a faint amber city glow sits on the horizon. */
+  horizon: [0.10, 0.12, 0.20],
+  zenith: [0.025, 0.035, 0.08],
+  glow: [0.07, 0.045, 0.02],
+};
+
+export const FOG = { color: 0x182238, density: 0.0065 };
+
+export const LIGHTS = {
+  hemisphere: { sky: 0x4a5c94, ground: 0x06080e, intensity: 0.5 },
+  moon: { color: 0x9fc8ff, intensity: 0.3, position: [-200, 300, 100] as const },
+};
+
+export const GROUND = { color: 0x05080f, size: 6000 };
+
+export const BLOOM = { strength: 0.7, radius: 0.5, threshold: 0.7 };
+
+export const GRADE = {
+  exposure: 1.45,
+  /** Strength of the film grain (0 = off). */
+  grain: 0.022,
+  /** How much the corners darken (0 = off). */
+  vignette: 0.25,
+};
