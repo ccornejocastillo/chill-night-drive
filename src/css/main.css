@@ -24,3 +24,14 @@ canvas { display: block; }
 #msg { position: fixed; inset: 0; display: grid; place-items: center; color: #a9c7e0; font-size: 14px; pointer-events: none; }
 #osm { position: fixed; right: 10px; bottom: 8px; font-size: 11px; color: #8fa8c4; }
 #osm a { color: #a9d8f0; }
+#hud { max-width: min(340px, calc(100vw - 32px)); transition: opacity 0.4s; z-index: 3; }
+#hud.hidden { opacity: 0; pointer-events: none; }
+#hud .keys { margin-top: 6px; }
+#hud kbd { font: inherit; font-size: 12px; padding: 1px 6px; border-radius: 5px; background: rgba(90, 216, 255, 0.14); color: #d8f3ff; }
+#hud .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#hud button { font: inherit; font-size: 13px; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(90, 216, 255, 0.35); background: rgba(90, 216, 255, 0.1); color: #d8f3ff; cursor: pointer; }
+#hud button[aria-pressed='true'] { background: rgba(90, 216, 255, 0.3); border-color: #5ad8ff; }
+#hud button:focus-visible { outline: 2px solid #5ad8ff; outline-offset: 2px; }
+#street { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); font-size: 13px; letter-spacing: 0.02em; color: #ffe1a3; background: rgba(3, 10, 24, 0.5); padding: 4px 10px; border-radius: 999px; white-space: nowrap; z-index: 2; }
+#street[hidden] { display: none; }
+#fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.8s; z-index: 2; }

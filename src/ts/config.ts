@@ -63,3 +63,19 @@ export const ROADS = {
   white: 0xc9d6e4,
   yellow: 0xe6c75a,
 };
+
+export const DRIVE = {
+  /** km/h when a road has no maxspeed. */
+  defaultLimit: 50,
+  /** m/s² */
+  accel: 1.6,
+  brake: 3.2,
+  /** Never slower than this in curves, m/s. */
+  minSpeed: 4,
+  /** How much a bend lowers the target speed (m/s per radian). */
+  curveBrake: 38,
+  /** Max body roll in curves, radians. */
+  maxRoll: 0.05,
+  /** Fade to black this many meters before the route ends, then start over. */
+  fadeBeforeEnd: 25,
+};

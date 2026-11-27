@@ -12,8 +12,12 @@
 <div id="app">
   <div id="hud">
     <h1>Chill Night Drive</h1>
-    <p>Santiago's real streets, from OpenStreetMap. Driving comes next.</p>
+    <p>A night drive through Santiago's real streets, from OpenStreetMap.</p>
+    <p class="keys"><kbd>Space</kbd> pause · <kbd>H</kbd> or tap: show or hide this panel</p>
+    <div class="row"><button id="pause" type="button" aria-pressed="false">Pause</button><button id="hide" type="button">Hide</button></div>
   </div>
+  <div id="street" aria-live="polite" hidden></div>
+  <div id="fade"></div>
   <div id="msg">Loading the city…</div>
   <div id="osm">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div>
 </div>
