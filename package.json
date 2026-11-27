@@ -1,0 +1,12 @@
+{
+  "name": "chill-night-drive",
+  "private": true,
+  "description": "Chill night-driving game through real cities (OpenStreetMap), deployed to GitHub Pages",
+  "scripts": {
+    "build": "rm -rf dist && mkdir -p dist && cp -r index.html assets data dist/",
+    "dev": "npm run build && esbuild --servedir=dist --serve=8000"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
