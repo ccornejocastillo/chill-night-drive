@@ -1,0 +1,14 @@
+/* Base page. Look: night blue, warm light, cyan accents; Space Grotesk. */
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  display: grid;
+  place-items: center;
+  background: #030814;
+  color: #d8f3ff;
+  font: 15px/1.45 'Space Grotesk', system-ui, sans-serif;
+}
+#app { text-align: center; }
+h1 { margin: 0 0 6px; font-size: 32px; font-weight: 600; color: #ffd9a0; }
+#status { margin: 0; color: #8fa8c4; }
