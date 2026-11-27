@@ -54,106 +54,13 @@ const farGroup = new T.Group(); scene.add(farGroup);
 scene.add(new T.HemisphereLight(0x4a5c94, 0x06080e, 0.5));
 const moon = new T.DirectionalLight(0x9fc8ff, 0.3); moon.position.set(-200, 300, 100); scene.add(moon);
 
-let v = 13, vTarget = 13, curLim = 50;
+let v = 13, curLim = 50;
 const spr = document.createElement('div');
 spr.id = 'spr';
 spr.style.cssText = 'position:fixed;pointer-events:none;overflow:hidden';
 spr.innerHTML = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1376 768\" width=\"100%\" height=\"100%\" preserveAspectRatio=\"xMidYMax slice\" aria-hidden=\"true\">\n<image id=\"cabImg\" href=\"assets/cabin7.webp\" x=\"0\" y=\"0\" width=\"1376\" height=\"768\"/>\n<clipPath id=\"rvClip\"><path d=\"M790,163 L1025,163 Q1034,164 1036,176 L1037,210 Q1036,220 1024,221 L789,221 Q778,220 777,210 L778,176 Q780,164 790,163 Z\"/></clipPath><g clip-path=\"url(#rvClip)\"><rect x=\"770\" y=\"158\" width=\"272\" height=\"68\" fill=\"#0a1226\" opacity=\"0.55\"/><g id=\"rvLights\"></g><path d=\"M840,163 L880,163 L835,221 L795,221 Z\" fill=\"#cfe8ff\" opacity=\"0.06\"/></g><clipPath id=\"smClip\"><path d=\"M48,413 L170,402 Q182,404 185,420 L184,470 Q182,485 166,487 L58,487 Q40,485 34,447 Z\"/></clipPath><g clip-path=\"url(#smClip)\"><rect x=\"28\" y=\"398\" width=\"164\" height=\"94\" fill=\"#0a1226\" opacity=\"0.5\"/><g id=\"smLights\"></g><path d=\"M70,410 L100,408 L80,487 L50,487 Z\" fill=\"#cfe8ff\" opacity=\"0.06\"/></g>\n<clipPath id=\"needleClip\"><ellipse cx=\"465\" cy=\"720\" rx=\"179\" ry=\"219\"/></clipPath>\n<g id=\"needles\">\n<line id=\"n1\" x1=\"416\" y1=\"562\" x2=\"416\" y2=\"528\" stroke=\"#ff6a3d\" stroke-width=\"3.5\" stroke-linecap=\"round\"/>\n<line id=\"n2\" x1=\"573\" y1=\"565\" x2=\"573\" y2=\"533\" stroke=\"#ff6a3d\" stroke-width=\"3.5\" stroke-linecap=\"round\"/>\n<circle cx=\"416\" cy=\"562\" r=\"5\" fill=\"#1a1f27\"/><circle cx=\"573\" cy=\"565\" r=\"5\" fill=\"#1a1f27\"/>\n</g>\n<g transform=\"translate(465 720) scale(0.834 0.992)\"><g id=\"steer\"><image href=\"assets/wheel.webp\" x=\"-256\" y=\"-256\" width=\"512\" height=\"512\"/></g></g>\n<rect id=\"scrRect\" x=\"716\" y=\"536\" width=\"251\" height=\"194\" fill=\"none\"/>\n</svg>";
 document.body.appendChild(spr);
 const n1 = spr.querySelector('#n1'), n2 = spr.querySelector('#n2');
-/* ===== radio: música generada en vivo con Web Audio ===== */
-let radioLabel = '', radioOn = 0;
-const Radio = (() => {
-  let ac = null, master, lp, verb, verbIn, dly, dlyIn, noiseBuf, crackle = null, timer = null, nextT = 0, step = 0, st = null;
-  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
-  const range = (notes, lo, hi) => notes.map(n => { while (n < lo) n += 12; while (n > hi) n -= 12; return n; }).sort((a, b) => a - b);
-  const STATIONS = [
-    { name: 'Lo-fi Marga Marga', bpm: 76, swing: 0.2, inst: 'keys', drums: 'lofi',
-      prog: [[57, [0, 3, 7, 10]], [62, [0, 3, 7, 10, 14]], [55, [0, 4, 7, 10]], [60, [0, 4, 7, 11]]], scale: [69, 72, 74, 76, 79, 81] },
-    { name: 'Synth Costanera', bpm: 96, swing: 0, inst: 'pad', drums: 'synth', arp: true,
-      prog: [[53, [0, 3, 7]], [49, [0, 4, 7]], [56, [0, 4, 7]], [51, [0, 4, 7]]], scale: [65, 68, 70, 72, 75, 77] },
-    { name: 'Ambiente nocturno', bpm: 58, swing: 0, inst: 'pad', drums: null, bells: true,
-      prog: [[60, [0, 4, 7, 11, 14]], [57, [0, 3, 7, 10, 14]], [53, [0, 4, 7, 11, 14]], [55, [0, 4, 7, 9, 14]]], scale: [72, 74, 76, 79, 81, 84] }
-  ];
-  function init() {
-    ac = new (window.AudioContext || window.webkitAudioContext)();
-    master = ac.createGain(); master.gain.value = 0.55;
-    lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.4;
-    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3;
-    master.connect(lp); lp.connect(comp); comp.connect(ac.destination);
-    const len = ac.sampleRate * 2.6, ir = ac.createBuffer(2, len, ac.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
-    verb = ac.createConvolver(); verb.buffer = ir; verbIn = ac.createGain(); verbIn.gain.value = 0.35; verbIn.connect(verb); verb.connect(master);
-    dly = ac.createDelay(1.5); const fb = ac.createGain(); fb.gain.value = 0.32; dlyIn = ac.createGain(); dlyIn.gain.value = 0.3;
-    dlyIn.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(master); dly.connect(verbIn);
-    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  }
-  function env(g, t, peak, a, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
-  function tone(f, t, dur, type, peak, out, a = 0.01, detune = 0) {
-    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; o.detune.value = detune;
-    env(g, t, peak, a, dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + a + dur + 0.05); return g;
-  }
-  function noise(t, dur, peak, ftype, freq, out) {
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; f.type = ftype; f.frequency.value = freq;
-    env(g, t, peak, 0.002, dur); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
-  }
-  function kick(t, v = 1) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14); env(g, t, 0.9 * v, 0.003, 0.32); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.4); }
-  function snare(t, v = 1) { noise(t, 0.16, 0.35 * v, 'bandpass', 1900, master); noise(t, 0.3, 0.12 * v, 'bandpass', 1900, verbIn); tone(185, t, 0.08, 'triangle', 0.18 * v, master); }
-  function hat(t, v = 1) { noise(t, 0.035, 0.09 * v, 'highpass', 7500, master); }
-  function chordNotes(c) { return range(c[1].map(i => c[0] + i), 55, 77); }
-  function playChord(c, t, dur) {
-    const notes = chordNotes(c);
-    if (st.inst === 'keys') notes.forEach((n, i) => { const tt = t + i * 0.025; tone(mtof(n), tt, dur * 0.9, 'sine', 0.09, master, 0.01); tone(mtof(n), tt, dur * 0.6, 'triangle', 0.035, verbIn, 0.01, 4); });
-    else notes.forEach(n => { for (const dt of [-9, 9]) tone(mtof(n), t, dur * 1.05, 'sawtooth', 0.022, padBus(), 0.35, dt); tone(mtof(n), t, dur, 'sine', 0.03, verbIn, 0.4); });
-  }
-  let pb = null; function padBus() { if (!pb) { pb = ac.createBiquadFilter(); pb.type = 'lowpass'; pb.frequency.value = 1300; pb.connect(master); pb.connect(verbIn); } return pb; }
-  function schedule(step, t) {
-    const sxt = 60 / st.bpm / 4, bar = Math.floor(step / 16), s16 = step % 16, c = st.prog[bar % st.prog.length], barDur = sxt * 16;
-    if (s16 === 0) playChord(c, t, barDur);
-    const root = range([c[0]], 33, 45)[0];
-    if (st.drums === 'lofi') {
-      if (s16 === 0 || s16 === 10 || (s16 === 7 && Math.random() < 0.3)) kick(t, s16 === 0 ? 1 : 0.8);
-      if (s16 === 4 || s16 === 12) snare(t, 0.8);
-      if (s16 % 2 === 0) hat(t, s16 % 4 === 2 ? 1 : 0.6);
-      if (s16 === 0 || s16 === 8 || s16 === 11) tone(mtof(root), t, sxt * 3, 'sine', 0.32, master, 0.01);
-    } else if (st.drums === 'synth') {
-      if (s16 % 4 === 0) kick(t, 0.9);
-      if (s16 === 4 || s16 === 12) snare(t, 1);
-      hat(t, s16 % 2 ? 0.5 : 0.9);
-      if (s16 % 2 === 0) tone(mtof(root + (s16 % 4 === 2 ? 12 : 0)), t, sxt * 1.6, 'sawtooth', 0.09, padBus(), 0.005);
-    } else if (s16 === 0) tone(mtof(root), t, barDur * 0.95, 'sine', 0.22, master, 0.5);
-    if (st.arp) { const ns = chordNotes(c); tone(mtof(ns[s16 % ns.length] + 12), t, sxt * 0.9, 'square', 0.025, dlyIn, 0.003); }
-    if (st.bells && s16 % 4 === 0 && Math.random() < 0.35) tone(mtof(st.scale[(Math.random() * st.scale.length) | 0]), t, 1.6, 'sine', 0.08, dlyIn, 0.005);
-    if (st.inst === 'keys' && s16 % 2 === 0 && Math.random() < 0.18) tone(mtof(st.scale[(Math.random() * st.scale.length) | 0]), t, sxt * 4, 'triangle', 0.06, dlyIn, 0.01);
-  }
-  function startCrackle() {
-    const len = ac.sampleRate * 3, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.02 + (Math.random() < 0.0004 ? (Math.random() * 2 - 1) * 0.6 : 0);
-    crackle = ac.createBufferSource(); crackle.buffer = b; crackle.loop = true; const g = ac.createGain(); g.gain.value = 0.25; crackle.connect(g); g.connect(master); crackle.start();
-  }
-  function tick() {
-    while (nextT < ac.currentTime + 0.15) {
-      const sxt = 60 / st.bpm / 4;
-      schedule(step, nextT + (step % 2 ? sxt * st.swing : 0));
-      nextT += sxt; step++;
-    }
-  }
-  return {
-    set(k) {
-      if (!ac) init();
-      ac.resume && ac.resume();
-      if (timer) { clearInterval(timer); timer = null; }
-      if (crackle) { crackle.stop(); crackle = null; }
-      if (!k) { master.gain.setTargetAtTime(0, ac.currentTime, 0.2); radioLabel = ''; return; }
-      st = STATIONS[k - 1]; step = 0; nextT = ac.currentTime + 0.1; master.gain.setTargetAtTime(0.55, ac.currentTime, 0.1);
-      if (st.inst === 'keys') startCrackle();
-      timer = setInterval(tick, 25); radioLabel = '♪ ' + st.name;
-    },
-    speed(v) { if (ac && lp) lp.frequency.setTargetAtTime(1800 + v * 70, ac.currentTime, 0.5); },
-    count: STATIONS.length
-  };
-})();
-function cycleRadio() { radioOn = (radioOn + 1) % (Radio.count + 1); try { Radio.set(radioOn); } catch (e) { radioLabel = 'Audio no disponible'; } }
 /* retrovisores: luces falsas que se alejan, con la velocidad del auto */
 const NS = 'http://www.w3.org/2000/svg';
 function mirrorSystem(groupId, vp, f, side, n) {
@@ -944,17 +851,12 @@ function build(D) {
   const hud = document.getElementById('hud'), fade = document.getElementById('fade'), street = document.getElementById('street');
   const pauseBtn = document.getElementById('pause');
   const setPause = p => { paused = p; pauseBtn.textContent = p ? 'Seguir' : 'Pausa'; };
-  document.getElementById('faster').addEventListener('click', () => { vTarget = Math.min(30, vTarget + 3); });
-  document.getElementById('slower').addEventListener('click', () => { vTarget = Math.max(5, vTarget - 3); });
   pauseBtn.addEventListener('click', () => setPause(!paused));
   document.getElementById('hide').addEventListener('click', () => hud.classList.add('hidden'));
   addEventListener('keydown', e => {
-    if (e.key === 'ArrowUp') vTarget = Math.min(30, vTarget + 3);
-    else if (e.key === 'ArrowDown') vTarget = Math.max(5, vTarget - 3);
-    else if (e.key === ' ') { e.preventDefault(); setPause(!paused); }
+    if (e.key === ' ') { e.preventDefault(); setPause(!paused); }
     else if (e.key === 'h' || e.key === 'H') hud.classList.toggle('hidden');
     else if (e.key === 'r' || e.key === 'R') newRoute();
-    else if (e.key === 'm' || e.key === 'M') pressRadio(e);
   });
   setTimeout(() => hud.classList.add('hidden'), 6000);
   document.getElementById('newroute').addEventListener('click', newRoute);
@@ -966,20 +868,17 @@ function build(D) {
   scr.querySelectorAll('.tabs [data-t]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); setTab(b.dataset.t); }));
   scr.addEventListener('click', e => e.stopPropagation());
   document.getElementById('sRoute').addEventListener('click', () => newRoute());
-  const radioStop = () => { if (radioOn) { radioOn = Radio.count; cycleRadio(); } };
   const refreshNow = () => {
-    playIcon.setAttribute('d', (yt ? ytPlaying : radioOn) ? ICON_PAUSE : ICON_PLAY);
-    nowEl.textContent = yt ? (ytTitle ? '♪ ' + ytTitle : '') : radioLabel;
+    playIcon.setAttribute('d', yt && ytPlaying ? ICON_PAUSE : ICON_PLAY);
+    nowEl.textContent = yt && ytTitle ? '♪ ' + ytTitle : '';
   };
   document.getElementById('sPlay').addEventListener('click', () => {
-    if (yt && ytReady) { if (ytPlaying) yt.pauseVideo(); else { radioStop(); yt.playVideo(); } }
-    else cycleRadio();
+    if (!yt || !ytReady) return; /* sin playlist, los controles no hacen nada */
+    if (ytPlaying) yt.pauseVideo(); else yt.playVideo();
     refreshNow();
   });
-  /* sin playlist, anterior/siguiente cambian la estación de la radio del auto */
-  const setStation = k => { radioOn = k; try { Radio.set(k); } catch (e) { radioLabel = 'Audio no disponible'; } };
-  document.getElementById('sNext').addEventListener('click', () => { if (yt && ytReady) yt.nextVideo(); else setStation(radioOn ? radioOn % Radio.count + 1 : 1); refreshNow(); });
-  document.getElementById('sPrev').addEventListener('click', () => { if (yt && ytReady) yt.previousVideo(); else setStation(radioOn ? (radioOn + Radio.count - 2) % Radio.count + 1 : Radio.count); refreshNow(); });
+  document.getElementById('sNext').addEventListener('click', () => { if (yt && ytReady) yt.nextVideo(); refreshNow(); });
+  document.getElementById('sPrev').addEventListener('click', () => { if (yt && ytReady) yt.previousVideo(); refreshNow(); });
   /* playlist de YouTube: se pega el link, se guarda en el navegador y se reproduce en la pantalla */
   const listId = u => { u = (u || '').trim(); const m = u.match(/[?&]list=([\w-]+)/); return m ? m[1] : (/^[\w-]{12,}$/.test(u) ? u : ''); };
   function loadYtApi(cb) {
@@ -995,7 +894,7 @@ function build(D) {
       yt = new YT.Player('yt', { width: '100%', height: '100%', playerVars: { listType: 'playlist', list: id, playsinline: 1, rel: 0, modestbranding: 1 },
         events: {
           onReady: () => { ytReady = true; ytMsg.hidden = true; refreshNow(); },
-          onStateChange: e => { ytPlaying = e.data === 1; if (ytPlaying) radioStop(); try { ytTitle = yt.getVideoData().title || ''; } catch (_) {} refreshNow(); },
+          onStateChange: e => { ytPlaying = e.data === 1; try { ytTitle = yt.getVideoData().title || ''; } catch (_) {} refreshNow(); },
           onError: () => { ytMsg.hidden = false; ytMsg.textContent = 'Ese video no se puede reproducir aquí; prueba con ⏭.'; }
         } });
     });
@@ -1008,8 +907,6 @@ function build(D) {
   });
   try { const saved = localStorage.getItem('ytList'); if (saved) { document.getElementById('plUrl').value = 'https://www.youtube.com/playlist?list=' + saved; loadPlaylist(saved); setTab('map'); } } catch (_) {}
   setInterval(refreshNow, 1000);
-  const pressRadio = e => { if (e) e.stopPropagation(); if (yt && ytPlaying) yt.pauseVideo(); cycleRadio(); refreshNow(); };
-  document.getElementById('radio').addEventListener('click', e => pressRadio(e));
   renderer.domElement.addEventListener('click', () => hud.classList.toggle('hidden'));
   function applySize() {
     [VW, VH] = view();
@@ -1040,7 +937,7 @@ function build(D) {
       /* velocidad máxima de OSM (km/h) del tramo actual; frena antes de entrar a una zona más lenta.
          las flechas / botones ajustan cuánto respeta el límite (13 = justo el límite) */
       const limAt = x => { const r = D.roads[routeRoad[idxAt(Math.min(LEN - 1, x))]]; return (r && r[6]) || 50; };
-      curLim = limAt(s); const lim = Math.min(curLim, limAt(s + 25), limAt(s + 50)) / 3.6 * (vTarget / 13);
+      curLim = limAt(s); const lim = Math.min(curLim, limAt(s + 25), limAt(s + 50)) / 3.6;
       const want = Math.min(lim, Math.max(4, lim - bend * 38));
       const acc = want > v ? 1.6 : 3.2;
       v += Math.max(-acc * dt, Math.min(acc * dt, want - v)); s += v * dt;
@@ -1058,7 +955,7 @@ function build(D) {
     steerEl.setAttribute('transform', 'rotate(' + (steer * 57.3).toFixed(1) + ')'); /* gira como círculo y el grupo de afuera lo aplasta al óvalo: perspectiva correcta */
     const i = idxAt(s); let nm = ''; for (const [k, n] of routeNames) if (k <= i) nm = n;
     if (nm !== lastName) { street.textContent = nm; lastName = nm; }
-    if (now - navT > 66) { navT = now; drawNav(p.x, p.y, hd, nm); Radio.speed(v); }
+    if (now - navT > 66) { navT = now; drawNav(p.x, p.y, hd, nm); }
     const kmh = Math.round(v * 3.6); if (Math.abs(v * 3.6 - lastKmh) > 0.2) { drawSprite(v * 3.6); lastKmh = v * 3.6; }
     if (now - sigT > 250) { sigT = now; updateSignals(now / 1000); }
     if (grade) grade.uniforms.time.value = now / 1000;

@@ -21,15 +21,15 @@
 <div id="hud">
 <h1>Santiago de noche · datos reales</h1>
 <p>Recorrido por calles reales de OpenStreetMap entre Providencia y Las Condes: El Cerro, Los Conquistadores, Nueva Providencia, Tobalaba, El Bosque. Árboles, semáforos, cruces y locales vienen de OSM; algunos edificios de relleno son agregados.</p>
-<p style="margin-top:6px"><kbd>↑</kbd> <kbd>↓</kbd> velocidad · <kbd>Espacio</kbd> pausa · <kbd>R</kbd> nueva ruta · <kbd>M</kbd> radio · la pantalla del auto es táctil · <kbd>H</kbd> o toque: mostrar u ocultar</p>
-<div class="row"><button id="slower" type="button">Más lento</button><button id="faster" type="button">Más rápido</button><button id="pause" type="button">Pausa</button><button id="newroute" type="button">Nueva ruta</button><button id="radio" type="button">Radio</button><button id="hide" type="button">Ocultar</button></div>
+<p style="margin-top:6px"><kbd>Espacio</kbd> pausa · <kbd>R</kbd> nueva ruta · la pantalla del auto es táctil · <kbd>H</kbd> o toque: mostrar u ocultar</p>
+<div class="row"><button id="pause" type="button">Pausa</button><button id="newroute" type="button">Nueva ruta</button><button id="hide" type="button">Ocultar</button></div>
 <form class="row" id="plForm"><input id="plUrl" type="url" inputmode="url" placeholder="Agrega tu playlist de YouTube (pega el link)" aria-label="Link de una playlist de YouTube"><button type="submit">Cargar</button></form>
 </div>
 <div id="street" aria-live="polite"></div>
 <div id="scr" role="group" aria-label="Pantalla del auto">
 <div class="tabs"><button type="button" class="on" data-t="map">Mapa</button><button type="button" data-t="music">Música</button><span class="sp"></span><button type="button" id="sRoute">Nueva ruta</button></div>
 <div class="pane on" id="pMap"><canvas id="navc" width="482" height="248"></canvas></div>
-<div class="pane" id="pMusic"><div id="yt"></div><div id="ytMsg">Pega el link de tu playlist de YouTube en el panel de arriba.<br>Mientras tanto, ▶ enciende la radio del auto.</div></div>
+<div class="pane" id="pMusic"><div id="yt"></div><div id="ytMsg">Pega el link de tu playlist de YouTube en el panel de arriba.</div></div>
 <div class="now" id="now"></div>
 <div class="bar"><button type="button" id="sPrev" aria-label="Anterior"><svg viewBox="0 0 12 12"><path d="M2 1h1.6v10H2zM11 1v10L4 6z"/></svg></button><button type="button" id="sPlay" aria-label="Reproducir o pausar"><svg viewBox="0 0 12 12"><path id="sPlayIcon" d="M2.5 1v10L11 6z"/></svg></button><button type="button" id="sNext" aria-label="Siguiente"><svg viewBox="0 0 12 12"><path d="M8.4 1H10v10H8.4zM1 1v10l7-5z"/></svg></button></div>
 </div>

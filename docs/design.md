@@ -321,10 +321,9 @@ Each phase is split into small pushes that keep the game working.
 2. Add `three` and `@types/three` to npm, pinned to r147 so the look doesn't change, and replace the CDN `<script>` tags with imports in `main.ts`.
 3. TypeScript setup: `typescript`, `tsconfig.json` (`strict`), `src/ts/types.ts` with the `city.json` types, `typecheck` script and the CI step. While the code is still one file, type errors can be silenced with targeted `// @ts-expect-error` comments and fixed during the split.
 4. Split `src/ts/main.ts` into modules per system (`scene/`, `city/`, `props/`, `route/`, `cockpit/`, `screen/`), one push per system.
-5. Remove the generated radio (Web Audio) and the faster/slower controls (↑/↓ keys and panel buttons) from the prototype.
-6. Remove the remaining `@ts-expect-error` comments.
-7. Upgrade `three` and `@types/three` to a current release. Adapt bloom and grading to the new color management (`outputColorSpace`, `OutputPass`).
-8. Move visual parameters (colors, intensities, fog, grading) into `src/ts/config.ts`.
+5. Remove the remaining `@ts-expect-error` comments.
+6. Upgrade `three` and `@types/three` to a current release. Adapt bloom and grading to the new color management (`outputColorSpace`, `OutputPass`).
+7. Move visual parameters (colors, intensities, fog, grading) into `src/ts/config.ts`.
 
 ### Phase 2 · Music on the published site
 1. Test YouTube on GitHub Pages: playlist loading, previous/next, title and state.
