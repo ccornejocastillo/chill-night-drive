@@ -41,3 +41,25 @@ export const GRADE = {
   /** How much the corners darken (0 = off). */
   vignette: 0.25,
 };
+
+export const BUILDINGS = {
+  /** Per kind: 0 house, 1 apartments, 2 office/commercial, 3 civic. Emissive drives how bright windows glow. */
+  kinds: [
+    { color: 0x120d12, emissive: 2.2, roughness: 0.9 },
+    { color: 0x090d16, emissive: 2.4, roughness: 0.85 },
+    { color: 0x071224, emissive: 2.0, roughness: 0.35 },
+    { color: 0x161014, emissive: 2.0, roughness: 0.9 },
+  ],
+  crownMinHeight: 35,
+  crownColor: 0x6fd8ff,
+  beaconMinHeight: 55,
+  beaconColor: 0xff2a3d,
+};
+
+export const ROADS = {
+  /** Road surface height above the ground, in meters. */
+  height: 0.07,
+  asphalt: 0x0a0f18,
+  white: 0xc9d6e4,
+  yellow: 0xe6c75a,
+};

@@ -1,0 +1,59 @@
+// Shapes of data/<city>/city.json (docs/design.md §4.3). Positional entries are named tuples,
+// so reading the wrong index is a type error. Keep this file and the table in the doc in sync.
+
+/** Flat coordinate list in local meters: [x0, z0, x1, z1, …]. x points east, z points south. */
+export type Flat = number[];
+export type Flag = 0 | 1;
+
+export type Road = [
+  width: number,
+  flat: Flat,
+  nameIdx: number,
+  lanes: number,
+  oneway: Flag,
+  main: Flag,
+  maxspeed: number,
+  bridge: Flag,
+];
+
+export type Foot = [width: number, flat: Flat, bridge: Flag, isSidewalk: Flag];
+export type Walk = [width: number, flat: Flat];
+
+/** 0 house, 1 apartments, 2 office/commercial, 3 civic. */
+export type BuildingKind = 0 | 1 | 2 | 3;
+export type Building = [height: number, flat: Flat, kind: BuildingKind];
+
+export type Park = [kind: number, flat: Flat];
+export type River = [width: number, flat: Flat, depth: number];
+
+/** 0 jacaranda, 1 palm, 2 London plane, 3 conifer, 4 generic. */
+export type TreeKind = 0 | 1 | 2 | 3 | 4;
+
+export type Signal = [x: number, z: number, angle: number, width: number, oneway: Flag];
+/** Crossing type: 0 signalized, 1 zebra, 2 marked without signals. */
+export type Crossing = [x: number, z: number, angle: number, width: number, type: 0 | 1 | 2, oneway: Flag];
+/** Color: 0 food, 1 cafe, 2 pub/bar, 3 pharmacy, 4 bank/ATM, 5 shop. */
+export type Poi = [x: number, z: number, angle: number, color: number];
+
+export interface CityData {
+  route: Flat;
+  /** Street-name changes along `route`: [sample index, name]. */
+  names: [index: number, name: string][];
+  /** Index into `roads` for each `route` sample. */
+  routeRoad: number[];
+  roads: Road[];
+  streetNames: string[];
+  foot: Foot[];
+  walks: Walk[];
+  blds: Building[];
+  parks: Park[];
+  water: Flat[];
+  beach: Flat[];
+  rivers: River[];
+  trees: Flat;
+  treeKind: TreeKind[];
+  signals: Signal[];
+  cross: Crossing[];
+  pois: Poi[];
+  lamps: Flat;
+}

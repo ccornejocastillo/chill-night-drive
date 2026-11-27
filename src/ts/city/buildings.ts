@@ -1,0 +1,163 @@
+import * as THREE from 'three';
+import { BUILDINGS } from '../config';
+import type { Building, BuildingKind } from '../types';
+import { mergeGeometries } from './geometry';
+
+type Rgba = (alpha: number) => string;
+
+/**
+ * Procedural facade texture for a building kind: a dark wall with a few lit windows.
+ * The same texture is used as color and emissive map, so lit windows glow (and bloom) at night.
+ */
+function facadeTexture(kind: BuildingKind): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 512;
+  const g = c.getContext('2d');
+  if (!g) throw new Error('2D canvas not available');
+  const R = Math.random;
+  const warm: Rgba = (a) =>
+    R() < 0.55
+      ? `rgba(255,${165 + ((R() * 30) | 0)},${80 + ((R() * 30) | 0)},${a})` // amber
+      : `rgba(255,${215 + ((R() * 20) | 0)},${165 + ((R() * 30) | 0)},${a})`; // warm white
+  const cool: Rgba = (a) => `rgba(${200 + ((R() * 30) | 0)},${225 + ((R() * 20) | 0)},255,${a})`;
+  const vivid: Rgba = (a) => `rgba(${['190,110,255', '80,255,170', '255,80,200', '120,140,255'][(R() * 4) | 0]},${a})`;
+
+  if (kind === 0) {
+    // houses: few, large, warm windows
+    g.fillStyle = '#0c0a10';
+    g.fillRect(0, 0, 256, 512);
+    for (let y = 0; y < 32; y++)
+      for (let x = 0; x < 16; x++)
+        if (R() < 0.14) {
+          g.fillStyle = warm(0.7 + R() * 0.3);
+          g.fillRect(x * 16 + 3, y * 16 + 4, 10, 9);
+        }
+  } else if (kind === 1) {
+    // apartments: medium windows and balcony bands
+    g.fillStyle = '#070a12';
+    g.fillRect(0, 0, 256, 512);
+    for (let y = 0; y < 32; y++) {
+      g.fillStyle = '#0d111c';
+      g.fillRect(0, y * 16 + 13, 256, 3);
+      for (let x = 0; x < 16; x++)
+        if (R() < 0.24) {
+          const q = R();
+          g.fillStyle = q < 0.05 ? vivid(0.8) : q < 0.82 ? warm(0.55 + R() * 0.45) : cool(0.5 + R() * 0.4);
+          g.fillRect(x * 16 + 2, y * 16 + 3, 12, 9);
+        }
+    }
+  } else if (kind === 2) {
+    // offices: glass curtain wall, whole floors lit at once
+    g.fillStyle = '#050b16';
+    g.fillRect(0, 0, 256, 512);
+    for (let y = 0; y < 32; y++) {
+      const floorOn = R() < 0.28;
+      const warmFloor = R() < 0.35;
+      for (let x = 0; x < 32; x++) {
+        const on = floorOn ? R() < 0.75 : R() < 0.04;
+        g.fillStyle = on ? (warmFloor ? warm(0.6 + R() * 0.4) : cool(0.55 + R() * 0.4)) : '#08142a';
+        g.fillRect(x * 8 + 1, y * 16 + 2, 6, 12);
+      }
+    }
+    g.fillStyle = 'rgba(120,180,255,0.08)';
+    for (let x = 0; x < 256; x += 8) g.fillRect(x, 0, 1, 512);
+  } else {
+    // civic (universities, churches, public buildings): facade lit from below
+    const gr = g.createLinearGradient(0, 512, 0, 0);
+    gr.addColorStop(0, '#24191a');
+    gr.addColorStop(1, '#0b090e');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 256, 512);
+    for (let y = 0; y < 32; y++)
+      for (let x = 0; x < 16; x++)
+        if (R() < 0.18) {
+          g.fillStyle = warm(0.6 + R() * 0.4);
+          g.fillRect(x * 16 + 5, y * 16 + 2, 6, 12);
+        }
+  }
+
+  const t = new THREE.CanvasTexture(c);
+  t.encoding = THREE.sRGBEncoding;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  // extrude UVs are in meters: one texture tile covers ~51 m wide and ~100 m tall
+  t.repeat.set(1 / 51, kind === 0 ? 1 / 100 : 1 / 109);
+  return t;
+}
+
+/**
+ * Buildings extruded from their OSM footprints, merged into one mesh per kind. Office towers over
+ * 35 m get a cyan light crown; anything over 55 m gets a red aviation beacon.
+ */
+export function createBuildings(blds: Building[]): THREE.Group {
+  const group = new THREE.Group();
+  const buckets: THREE.BufferGeometry[][] = [[], [], [], []];
+  const crowns: THREE.BufferGeometry[] = [];
+  const beacons: THREE.Vector3[] = [];
+
+  for (const [h, flat, kind] of blds) {
+    const shape = new THREE.Shape();
+    let cx = 0;
+    let cz = 0;
+    const n = flat.length / 2;
+    for (let i = 0; i + 1 < flat.length; i += 2) {
+      // shape space is (x, -z); rotating by -90° around X maps it back onto the ground
+      if (i === 0) shape.moveTo(flat[i], -flat[i + 1]);
+      else shape.lineTo(flat[i], -flat[i + 1]);
+      cx += flat[i] / n;
+      cz += flat[i + 1] / n;
+    }
+    let geo: THREE.ExtrudeGeometry;
+    try {
+      geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+    } catch {
+      continue; // degenerate footprint
+    }
+    geo.rotateX(-Math.PI / 2);
+    buckets[kind].push(geo);
+
+    if (kind === 2 && h > BUILDINGS.crownMinHeight) {
+      try {
+        const crown = new THREE.ExtrudeGeometry(shape, { depth: 0.7, bevelEnabled: false });
+        crown.rotateX(-Math.PI / 2);
+        crown.translate(-cx, 0, -cz);
+        crown.scale(1.02, 1, 1.02);
+        crown.translate(cx, h - 1.6, cz);
+        crowns.push(crown);
+      } catch {
+        // degenerate footprint: no crown
+      }
+    }
+    if (h > BUILDINGS.beaconMinHeight) beacons.push(new THREE.Vector3(cx, h + 0.8, cz));
+  }
+
+  buckets.forEach((list, kind) => {
+    if (!list.length) return;
+    const style = BUILDINGS.kinds[kind];
+    const tex = facadeTexture(kind as BuildingKind);
+    const material = new THREE.MeshStandardMaterial({
+      color: style.color,
+      map: tex,
+      emissive: 0xffffff,
+      emissiveMap: tex,
+      emissiveIntensity: style.emissive,
+      roughness: style.roughness,
+      metalness: style.roughness < 0.5 ? 0.4 : 0,
+    });
+    group.add(new THREE.Mesh(mergeGeometries(list), material));
+  });
+
+  if (crowns.length) group.add(new THREE.Mesh(mergeGeometries(crowns), new THREE.MeshBasicMaterial({ color: BUILDINGS.crownColor })));
+
+  if (beacons.length) {
+    const mesh = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.7, 8, 6),
+      new THREE.MeshBasicMaterial({ color: BUILDINGS.beaconColor }),
+      beacons.length,
+    );
+    const m = new THREE.Matrix4();
+    beacons.forEach((p, i) => mesh.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)));
+    group.add(mesh);
+  }
+  return group;
+}

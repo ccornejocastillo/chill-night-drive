@@ -21,3 +21,6 @@ canvas { display: block; }
 }
 #hud h1 { margin: 0 0 2px; font-size: 16px; font-weight: 600; color: #fff; }
 #hud p { margin: 0; font-size: 13px; color: #a9c7e0; }
+#msg { position: fixed; inset: 0; display: grid; place-items: center; color: #a9c7e0; font-size: 14px; pointer-events: none; }
+#osm { position: fixed; right: 10px; bottom: 8px; font-size: 11px; color: #8fa8c4; }
+#osm a { color: #a9d8f0; }
