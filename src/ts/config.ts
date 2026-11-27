@@ -76,6 +76,8 @@ export const DRIVE = {
   curveBrake: 38,
   /** Max body roll in curves, radians. */
   maxRoll: 0.05,
-  /** Fade to black this many meters before the route ends, then start over. */
+  /** Build the next route when this many meters are left, so the switch is seamless. */
+  chainBeforeEnd: 400,
+  /** Fallback if no next route is found: fade to black this many meters before the end and start over. */
   fadeBeforeEnd: 25,
 };

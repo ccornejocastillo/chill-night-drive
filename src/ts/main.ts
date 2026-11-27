@@ -1,11 +1,12 @@
-// Entry point (docs/design.md §7). Phase 1.3: drive along Santiago's precomputed route.
-// When the route ends, the screen fades and the drive starts over (endless routes come in Phase 1.4).
+// Entry point (docs/design.md §7). Phase 1.4: an endless drive through Santiago. Each route is
+// chained to a new random one before it ends; "New route" changes course from the next intersection.
 
 import { createBuildings } from './city/buildings';
 import { loadCity } from './city/load';
 import { createRoads } from './city/roads';
 import { DRIVE } from './config';
 import { Driver } from './route/driver';
+import { Planner } from './route/planner';
 import { Route } from './route/route';
 import { createPost } from './scene/post';
 import { createStage } from './scene/stage';
@@ -31,6 +32,9 @@ addEventListener('resize', () => {
 });
 
 let driver: Driver | null = null;
+let planner: Planner | null = null;
+/** Whether the next route has already been requested for the current one. */
+let chained = false;
 let paused = false;
 let fading = false;
 
@@ -40,6 +44,17 @@ const setPaused = (p: boolean) => {
   pauseBtn.setAttribute('aria-pressed', String(p));
 };
 pauseBtn.addEventListener('click', () => setPaused(!paused));
+
+/** Swaps in a new route that starts where the car is now, so there is no jump. */
+function newRoute() {
+  if (!driver || !planner) return;
+  const r = planner.next(driver.route, driver.s);
+  if (!r) return;
+  driver.route = r;
+  driver.s = 0;
+  chained = false;
+}
+$('newroute').addEventListener('click', newRoute);
 $('hide').addEventListener('click', () => hud.classList.add('hidden'));
 stage.renderer.domElement.addEventListener('click', () => hud.classList.toggle('hidden'));
 addEventListener('keydown', (e) => {
@@ -47,6 +62,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     setPaused(!paused);
   } else if (e.key === 'h' || e.key === 'H') hud.classList.toggle('hidden');
+  else if (e.key === 'r' || e.key === 'R') newRoute();
 });
 setTimeout(() => hud.classList.add('hidden'), 6000);
 
@@ -54,7 +70,9 @@ loadCity('santiago')
   .then((city) => {
     stage.scene.add(createRoads(city.roads));
     stage.scene.add(createBuildings(city.blds));
-    driver = new Driver(new Route(city.route, city.names, city.routeRoad), city.roads);
+    planner = new Planner(city);
+    const first = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
+    driver = new Driver(first, city.roads);
     msg.remove();
   })
   .catch((err: unknown) => {
@@ -70,7 +88,12 @@ function tick(now: number) {
   last = now;
   if (driver) {
     if (!paused) driver.update(dt);
-    // end of the route: fade out, start over, fade in
+    // chain the next route well before this one ends
+    if (!chained && driver.s > driver.route.length - DRIVE.chainBeforeEnd) {
+      chained = true;
+      newRoute();
+    }
+    // fallback if no new route could be found: fade out, start over, fade in
     if (driver.s > driver.route.length - DRIVE.fadeBeforeEnd && !fading) {
       fading = true;
       fade.style.opacity = '1';
@@ -79,6 +102,7 @@ function tick(now: number) {
           driver.s = 0;
           driver.v = 0;
         }
+        chained = false;
         fade.style.opacity = '0';
         fading = false;
       }, 900);
