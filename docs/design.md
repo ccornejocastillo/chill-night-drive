@@ -263,8 +263,10 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 - **Gauges:** centers at (416, 562) and (573, 565). Needles follow speed.
 - **Steering wheel:** `wheel.webp`, drawn as a perfect circle. It rotates as a circle, and an outer group squashes it into the perspective ellipse: `translate(465 720) scale(0.834 0.992)`.
 - **Mirrors:** fake receding lights driven by speed, clipped to:
-  - the rear-view mirror area (777–1037, 163–221)
-  - the side mirror area (34–185, 402–487)
+  - the rear-view mirror glass (776–1036, 158–227)
+  - the side mirror glass (34–182, 403–495)
+
+  The clip paths are traced from the glass in `cabin8.webp`; retrace them if the cockpit image changes.
 - **Touchscreen:** guide rect (716, 536, 251×194). The HTML is scaled to it and clipped with a trapezoid `clip-path`.
 
 ### 5.6 Car screen

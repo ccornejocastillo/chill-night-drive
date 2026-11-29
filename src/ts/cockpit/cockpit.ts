@@ -1,16 +1,19 @@
 import { COCKPIT } from '../config';
+import { MirrorLights } from './mirrors';
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 
 /**
  * The cockpit overlay (docs/design.md §5.5): an SVG with the illustrated car interior, laid exactly
  * over the 3D canvas. Its viewBox is the same 1376×768 frame the camera uses, so both crop alike.
- * The steering wheel turns with the road ahead; the gauge needles follow the speed.
+ * The steering wheel turns with the road ahead, the gauge needles follow the speed and the mirrors
+ * show lights receding behind the car.
  */
 export class Cockpit {
   private readonly steerEl: SVGGElement;
   private readonly speedoEl: SVGElement;
   private readonly tachoEl: SVGElement;
+  private readonly mirrors: MirrorLights[];
   private steer = 0;
   private lastKmh = -1;
 
@@ -26,6 +29,10 @@ export class Cockpit {
     this.steerEl = q<SVGGElement>('#steer');
     this.speedoEl = q<SVGElement>('#speedo');
     this.tachoEl = q<SVGElement>('#tacho');
+    this.mirrors = [
+      new MirrorLights(q<SVGGElement>('#rvLights'), { ...COCKPIT.rearMirror, side: false }),
+      new MirrorLights(q<SVGGElement>('#smLights'), { ...COCKPIT.sideMirror, side: true }),
+    ];
   }
 
   /** Matches the overlay to the canvas position and size. Call after every resize. */
@@ -43,6 +50,7 @@ export class Cockpit {
     this.steer += (target - this.steer) * Math.min(1, dt * COCKPIT.steerSmoothing);
     // the wheel image turns as a circle; its parent group squashes it into the perspective ellipse
     this.steerEl.setAttribute('transform', `rotate(${((this.steer * 180) / Math.PI).toFixed(1)})`);
+    for (const m of this.mirrors) m.update(dt, kmh / 3.6);
     if (Math.abs(kmh - this.lastKmh) > 0.2) {
       this.lastKmh = kmh;
       this.drawNeedles(kmh);

@@ -19,6 +19,19 @@
   <div id="cockpit" aria-hidden="true">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">
       <image href="assets/cabin8.webp" x="0" y="0" width="1376" height="768"/>
+      <!-- mirrors: a dark tint and fake receding lights, clipped to the mirror glass (traced from cabin8.webp) -->
+      <clipPath id="rvClip"><path d="M1035,208 L1027,174 L1019,166 L967,161 L906,158 L792,166 L785,171 L777,200 L776,212 L782,218 L805,221 L862,225 L919,226 L1027,219 L1033,215 Z"/></clipPath>
+      <g clip-path="url(#rvClip)">
+        <rect x="770" y="152" width="272" height="80" fill="#0a1226" opacity="0.55"/>
+        <g id="rvLights"></g>
+        <path d="M840,158 L880,158 L833,227 L793,227 Z" fill="#cfe8ff" opacity="0.06"/>
+      </g>
+      <clipPath id="smClip"><path d="M175,406 L171,403 L132,404 L99,408 L53,417 L40,428 L34,437 L34,446 L39,463 L48,480 L58,485 L118,492 L146,494 L164,493 L173,483 L177,472 L181,451 L180,422 Z"/></clipPath>
+      <g clip-path="url(#smClip)">
+        <rect x="28" y="398" width="160" height="102" fill="#0a1226" opacity="0.5"/>
+        <g id="smLights"></g>
+        <path d="M70,410 L100,406 L80,495 L50,495 Z" fill="#cfe8ff" opacity="0.06"/>
+      </g>
       <!-- gauge needles: vectors, so they stay sharp; the wheel is drawn over them -->
       <g id="needles" stroke="#ff6a3d" stroke-width="3.5" stroke-linecap="round">
         <line id="speedo" x1="416" y1="562" x2="416" y2="528"/>

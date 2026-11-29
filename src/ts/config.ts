@@ -99,4 +99,7 @@ export const COCKPIT = {
   maxSteer: 1.1,
   /** How fast the wheel and needles follow their targets (per second). */
   steerSmoothing: 3,
+  /** Mirror reflections: vanishing point (frame pixels), projection scale and number of lights. */
+  rearMirror: { vanish: [906, 194] as [number, number], focal: 34, count: 26 },
+  sideMirror: { vanish: [176, 452] as [number, number], focal: 26, count: 18 },
 };

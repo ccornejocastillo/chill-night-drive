@@ -1,5 +1,6 @@
-// Entry point (docs/design.md §7). Phase 2.2: the endless drive through Santiago from inside the
-// car; the steering wheel follows the road and the gauge needles follow the speed.
+// Entry point (docs/design.md §7). Phase 2.3: the endless drive through Santiago from inside the
+// car; the steering wheel follows the road, the needles follow the speed and the mirrors show
+// lights receding behind.
 
 import { createBuildings } from './city/buildings';
 import { loadCity } from './city/load';
@@ -112,7 +113,7 @@ function tick(now: number) {
       }, 900);
     }
     driver.placeCamera(stage.camera, dt);
-    cockpit.update(dt, driver.turn, driver.v * 3.6);
+    cockpit.update(paused ? 0 : dt, driver.turn, driver.v * 3.6);
     const name = driver.route.nameAt(driver.s);
     if (name !== lastName) {
       street.textContent = name;
