@@ -19,6 +19,13 @@
   <div id="cockpit" aria-hidden="true">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">
       <image href="assets/cabin7.webp" x="0" y="0" width="1376" height="768"/>
+      <!-- gauge needles: vectors, so they stay sharp; the wheel is drawn over them -->
+      <g id="needles" stroke="#ff6a3d" stroke-width="3.5" stroke-linecap="round">
+        <line id="speedo" x1="416" y1="562" x2="416" y2="528"/>
+        <line id="tacho" x1="573" y1="565" x2="573" y2="533"/>
+        <circle cx="416" cy="562" r="5" fill="#1a1f27" stroke="none"/>
+        <circle cx="573" cy="565" r="5" fill="#1a1f27" stroke="none"/>
+      </g>
       <!-- the wheel is drawn as a perfect circle and squashed into the perspective ellipse -->
       <g transform="translate(465 720) scale(0.834 0.992)">
         <g id="steer"><image href="assets/wheel.webp" x="-256" y="-256" width="512" height="512"/></g>

@@ -1,16 +1,61 @@
+import { COCKPIT } from '../config';
+
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+
 /**
  * The cockpit overlay (docs/design.md §5.5): an SVG with the illustrated car interior, laid exactly
  * over the 3D canvas. Its viewBox is the same 1376×768 frame the camera uses, so both crop alike.
+ * The steering wheel turns with the road ahead; the gauge needles follow the speed.
  */
 export class Cockpit {
+  private readonly steerEl: SVGGElement;
+  private readonly speedoEl: SVGElement;
+  private readonly tachoEl: SVGElement;
+  private steer = 0;
+  private lastKmh = -1;
+
   constructor(
     private readonly el: HTMLElement,
     private readonly canvas: HTMLCanvasElement,
-  ) {}
+  ) {
+    const q = <T extends Element>(sel: string) => {
+      const found = el.querySelector<T>(sel);
+      if (!found) throw new Error(`cockpit: ${sel} not found`);
+      return found;
+    };
+    this.steerEl = q<SVGGElement>('#steer');
+    this.speedoEl = q<SVGElement>('#speedo');
+    this.tachoEl = q<SVGElement>('#tacho');
+  }
 
   /** Matches the overlay to the canvas position and size. Call after every resize. */
   layout() {
     const r = this.canvas.getBoundingClientRect();
     Object.assign(this.el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  }
+
+  /**
+   * @param turn change of heading over the next meters (radians), from the driver
+   * @param kmh current speed
+   */
+  update(dt: number, turn: number, kmh: number) {
+    const target = clamp(turn * COCKPIT.steerGain, -COCKPIT.maxSteer, COCKPIT.maxSteer);
+    this.steer += (target - this.steer) * Math.min(1, dt * COCKPIT.steerSmoothing);
+    // the wheel image turns as a circle; its parent group squashes it into the perspective ellipse
+    this.steerEl.setAttribute('transform', `rotate(${((this.steer * 180) / Math.PI).toFixed(1)})`);
+    if (Math.abs(kmh - this.lastKmh) > 0.2) {
+      this.lastKmh = kmh;
+      this.drawNeedles(kmh);
+    }
+  }
+
+  /** Speedometer from 0 to 120 km/h; the tachometer climbs through a gear every 20 km/h. */
+  private drawNeedles(kmh: number) {
+    const { speedo, tacho, needleSweep } = COCKPIT;
+    const angle = (f: number) => (-needleSweep / 2 + needleSweep * clamp(f, 0, 1)).toFixed(1);
+    this.speedoEl.setAttribute('transform', `rotate(${angle(kmh / speedo.maxKmh)} ${speedo.x} ${speedo.y})`);
+    const gear = Math.min(5, 1 + Math.floor(kmh / 20));
+    const rpm = kmh < 2 ? 0.12 : 0.22 + Math.min(1, (kmh - (gear - 1) * 20) / 20) * 0.55;
+    this.tachoEl.setAttribute('transform', `rotate(${angle(rpm)} ${tacho.x} ${tacho.y})`);
   }
 }

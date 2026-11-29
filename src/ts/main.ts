@@ -1,5 +1,5 @@
-// Entry point (docs/design.md §7). Phase 2.1: the endless drive through Santiago, now from inside
-// the car: the cockpit illustration sits over the 3D scene, both framed alike.
+// Entry point (docs/design.md §7). Phase 2.2: the endless drive through Santiago from inside the
+// car; the steering wheel follows the road and the gauge needles follow the speed.
 
 import { createBuildings } from './city/buildings';
 import { loadCity } from './city/load';
@@ -112,6 +112,7 @@ function tick(now: number) {
       }, 900);
     }
     driver.placeCamera(stage.camera, dt);
+    cockpit.update(dt, driver.turn, driver.v * 3.6);
     const name = driver.route.nameAt(driver.s);
     if (name !== lastName) {
       street.textContent = name;

@@ -87,3 +87,16 @@ export const DRIVE = {
   /** Fallback if no next route is found: fade to black this many meters before the end and start over. */
   fadeBeforeEnd: 25,
 };
+
+export const COCKPIT = {
+  /** Gauge centers in the 1376×768 cockpit frame. */
+  speedo: { x: 416, y: 562, maxKmh: 120 },
+  tacho: { x: 573, y: 565 },
+  /** Needle sweep: from -125° (zero) to +125° (full scale). */
+  needleSweep: 250,
+  /** Steering wheel angle = road curvature ahead × gain, clamped (radians). */
+  steerGain: 3.2,
+  maxSteer: 1.1,
+  /** How fast the wheel and needles follow their targets (per second). */
+  steerSmoothing: 3,
+};
