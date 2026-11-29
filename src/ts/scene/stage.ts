@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAMERA, FOG, GROUND, LIGHTS, RENDER } from '../config';
+import { CAMERA, FOG, FRAME, GROUND, LIGHTS, RENDER } from '../config';
 import { createSky } from './sky';
 
 /** Background behind the sky dome; only visible for a moment before the first frame. */
@@ -21,6 +21,19 @@ function viewSize() {
   const w = innerWidth;
   const h = innerHeight;
   return w / h < RENDER.minAspect ? { width: w, height: Math.round((w * 9) / 16) } : { width: w, height: h };
+}
+
+/**
+ * Frames the camera like the cockpit SVG (`preserveAspectRatio="xMidYMax slice"`): the full view is
+ * the FRAME scaled to cover the canvas, and the canvas shows its bottom-center part.
+ */
+function frameCamera(camera: THREE.PerspectiveCamera, w: number, h: number) {
+  const scale = Math.max(w / FRAME.width, h / FRAME.height);
+  const fullW = FRAME.width * scale;
+  const fullH = FRAME.height * scale;
+  camera.aspect = fullW / fullH;
+  camera.setViewOffset(fullW, fullH, (fullW - w) / 2, fullH - h, w, h);
+  camera.updateProjectionMatrix();
 }
 
 /** Renderer, scene, camera, sky, fog, lights and the ground: a dark, empty night world. */
@@ -60,9 +73,9 @@ export function createStage(container: HTMLElement): Stage {
   const resize = () => {
     Object.assign(size, viewSize());
     renderer.setSize(size.width, size.height);
-    camera.aspect = size.width / size.height;
-    camera.updateProjectionMatrix();
+    frameCamera(camera, size.width, size.height);
   };
+  frameCamera(camera, size.width, size.height);
 
   return { renderer, scene, camera, sky, size, resize };
 }

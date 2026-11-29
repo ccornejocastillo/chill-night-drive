@@ -1,9 +1,10 @@
-// Entry point (docs/design.md §7). Phase 1.4: an endless drive through Santiago. Each route is
-// chained to a new random one before it ends; "New route" changes course from the next intersection.
+// Entry point (docs/design.md §7). Phase 2.1: the endless drive through Santiago, now from inside
+// the car: the cockpit illustration sits over the 3D scene, both framed alike.
 
 import { createBuildings } from './city/buildings';
 import { loadCity } from './city/load';
 import { createRoads } from './city/roads';
+import { Cockpit } from './cockpit/cockpit';
 import { DRIVE } from './config';
 import { Driver } from './route/driver';
 import { Planner } from './route/planner';
@@ -25,10 +26,13 @@ const pauseBtn = $<HTMLButtonElement>('pause');
 
 const stage = createStage(app);
 const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height);
+const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
+cockpit.layout();
 
 addEventListener('resize', () => {
   stage.resize();
   post.setSize(stage.size.width, stage.size.height);
+  cockpit.layout();
 });
 
 let driver: Driver | null = null;

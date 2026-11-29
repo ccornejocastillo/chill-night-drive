@@ -21,8 +21,8 @@ canvas { display: block; }
 }
 #hud h1 { margin: 0 0 2px; font-size: 16px; font-weight: 600; color: #fff; }
 #hud p { margin: 0; font-size: 13px; color: #a9c7e0; }
-#msg { position: fixed; inset: 0; display: grid; place-items: center; color: #a9c7e0; font-size: 14px; pointer-events: none; }
-#osm { position: fixed; right: 10px; bottom: 8px; font-size: 11px; color: #8fa8c4; }
+#msg { position: fixed; inset: 0; display: grid; place-items: center; color: #a9c7e0; font-size: 14px; pointer-events: none; z-index: 3; }
+#osm { position: fixed; right: 10px; bottom: 8px; font-size: 11px; color: #8fa8c4; z-index: 3; }
 #osm a { color: #a9d8f0; }
 #hud { max-width: min(340px, calc(100vw - 32px)); transition: opacity 0.4s; z-index: 3; }
 #hud.hidden { opacity: 0; pointer-events: none; }
@@ -35,3 +35,7 @@ canvas { display: block; }
 #street { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); font-size: 13px; letter-spacing: 0.02em; color: #ffe1a3; background: rgba(3, 10, 24, 0.5); padding: 4px 10px; border-radius: 999px; white-space: nowrap; z-index: 2; }
 #street[hidden] { display: none; }
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.8s; z-index: 2; }
+#cockpit { position: fixed; pointer-events: none; overflow: hidden; z-index: 1; }
+#cockpit svg { display: block; }
+#rot { position: fixed; left: 0; right: 0; bottom: 28px; text-align: center; font-size: 14px; color: #a9c7e0; display: none; z-index: 3; }
+@media (orientation: portrait) { #rot { display: block; } }

@@ -7,6 +7,12 @@ export const RENDER = {
   minAspect: 1.3,
 };
 
+/**
+ * The cockpit illustration's frame, in its own pixels. The 3D camera uses the same frame and both
+ * are cropped from the bottom-center the same way, so the street always shows through the windshield.
+ */
+export const FRAME = { width: 1376, height: 768 };
+
 export const CAMERA = {
   fov: 70,
   near: 0.3,

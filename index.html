@@ -16,8 +16,18 @@
     <p class="keys"><kbd>Space</kbd> pause · <kbd>R</kbd> new route · <kbd>H</kbd> or tap: show or hide this panel</p>
     <div class="row"><button id="pause" type="button" aria-pressed="false">Pause</button><button id="newroute" type="button">New route</button><button id="hide" type="button">Hide</button></div>
   </div>
+  <div id="cockpit" aria-hidden="true">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">
+      <image href="assets/cabin7.webp" x="0" y="0" width="1376" height="768"/>
+      <!-- the wheel is drawn as a perfect circle and squashed into the perspective ellipse -->
+      <g transform="translate(465 720) scale(0.834 0.992)">
+        <g id="steer"><image href="assets/wheel.webp" x="-256" y="-256" width="512" height="512"/></g>
+      </g>
+    </svg>
+  </div>
   <div id="street" aria-live="polite" hidden></div>
   <div id="fade"></div>
+  <div id="rot">Turn your phone sideways to see the whole car.</div>
   <div id="msg">Loading the city…</div>
   <div id="osm">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div>
 </div>
