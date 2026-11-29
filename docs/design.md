@@ -259,7 +259,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 - **Camera:** at 1.15 m height, offset into the lane, with slight body roll. The steering wheel follows the curvature.
 
 ### 5.5 Cockpit (SVG 1376×768 coordinates)
-- **Base image:** `cabin7.webp`, with the windows keyed out and the screen painted dark.
+- **Base image:** `cabin8.webp`, with the windows keyed out and the screen painted dark.
 - **Gauges:** centers at (416, 562) and (573, 565). Needles follow speed.
 - **Steering wheel:** `wheel.webp`, drawn as a perfect circle. It rotates as a circle, and an outer group squashes it into the perspective ellipse: `translate(465 720) scale(0.834 0.992)`.
 - **Mirrors:** fake receding lights driven by speed, clipped to:
@@ -325,7 +325,7 @@ Goal: an endless drive through Santiago, still without the cockpit.
 
 ### Phase 2 · Cockpit
 Goal: you are inside the car.
-1. Cockpit overlay (`cabin7.webp`) and the shared 1376×768 framing (§5.5).
+1. Cockpit overlay (`cabin8.webp`) and the shared 1376×768 framing (§5.5).
 2. Steering wheel and gauge needles.
 3. Mirrors with fake receding lights.
 4. Touchscreen with the Map tab (street map, route, speed-limit sign) and the New route button.
