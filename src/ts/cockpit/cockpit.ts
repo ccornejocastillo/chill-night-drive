@@ -35,10 +35,20 @@ export class Cockpit {
     ];
   }
 
-  /** Matches the overlay to the canvas position and size. Call after every resize. */
+  /**
+   * Matches the overlay to the canvas position and size. Call after every resize. The overlay
+   * bleeds 2 px past the canvas on the left, right and bottom: with fractional device pixel ratios
+   * (phones), the edge of the SVG can land mid-pixel and leave a 1 px seam where the 3D scene shows.
+   */
   layout() {
     const r = this.canvas.getBoundingClientRect();
-    Object.assign(this.el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    const bleed = 2;
+    Object.assign(this.el.style, {
+      left: `${r.left - bleed}px`,
+      top: `${r.top}px`,
+      width: `${r.width + 2 * bleed}px`,
+      height: `${r.height + bleed}px`,
+    });
   }
 
   /**
