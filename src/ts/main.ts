@@ -21,7 +21,6 @@ const $ = <T extends HTMLElement>(id: string) => {
 const app = $('app');
 const msg = $('msg');
 const hud = $('hud');
-const street = $('street');
 const fade = $('fade');
 const pauseBtn = $<HTMLButtonElement>('pause');
 
@@ -86,7 +85,6 @@ loadCity('santiago')
   });
 
 let last = performance.now();
-let lastName = '';
 
 function tick(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -114,12 +112,6 @@ function tick(now: number) {
     }
     driver.placeCamera(stage.camera, dt);
     cockpit.update(paused ? 0 : dt, driver.turn, driver.v * 3.6);
-    const name = driver.route.nameAt(driver.s);
-    if (name !== lastName) {
-      street.textContent = name;
-      street.hidden = !name;
-      lastName = name;
-    }
   }
   stage.sky.position.copy(stage.camera.position);
   post.render(now / 1000);

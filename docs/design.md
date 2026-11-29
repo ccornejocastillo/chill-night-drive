@@ -69,7 +69,7 @@ This document describes what the game is, how it is built, and the order in whic
 │  │  └─ screen/           # touchscreen: map, tabs, YouTube, controls
 │  └─ css/
 │     ├─ main.css          # entry point: @imports the rest
-│     ├─ hud.css           # top panel, street name, messages
+│     ├─ hud.css           # top panel and messages
 │     └─ screen.css        # car touchscreen
 ├─ assets/                 # cabin*.webp, wheel.webp, trees.webp, lamps.webp, signals.webp
 ├─ data/
@@ -330,7 +330,7 @@ Goal: you are inside the car.
 1. Cockpit overlay (`cabin8.webp`) and the shared 1376×768 framing (§5.5).
 2. Steering wheel and gauge needles.
 3. Mirrors with fake receding lights.
-4. Touchscreen with the Map tab (street map, route, speed-limit sign) and the New route button.
+4. Touchscreen with the Map tab (street map, route, current street name, speed-limit sign) and the New route button. The street name lives only on this screen, not over the windshield.
 
 ### Phase 3 · Streetscape
 Goal: the city feels alive and real.
