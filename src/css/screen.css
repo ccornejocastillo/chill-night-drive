@@ -1,0 +1,66 @@
+/* Car touchscreen: HTML laid over the screen painted in the cockpit (docs/design.md §5.6).
+   Sized in cockpit-frame units (251×194) and scaled to the cockpit by a transform. */
+#scr {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 251px;
+  height: 194px;
+  transform-origin: 0 0;
+  z-index: 1;
+  color: #d8f3ff;
+  background: #060c16;
+  /* the painted screen is a trapezoid with rounded lower corners */
+  clip-path: polygon(1.6% 0.5%, 98.4% 0.5%, 91.6% 92.3%, 85.3% 99.5%, 14.7% 99.5%, 8.4% 92.3%);
+}
+#scr[hidden] { display: none; }
+#scr .tabs { display: flex; align-items: center; gap: 4px; height: 26px; padding: 4px 10px 0; }
+#scr .tabs .sp { flex: 1; }
+#scr button {
+  font: inherit;
+  font-size: 10px;
+  line-height: 1;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(90, 216, 255, 0.25);
+  background: rgba(90, 216, 255, 0.08);
+  color: #bfe9ff;
+  cursor: pointer;
+}
+#scr button:hover { background: rgba(90, 216, 255, 0.2); }
+#scr button:focus-visible { outline: 1.5px solid #5ad8ff; outline-offset: 1px; }
+#scr .tabs [aria-selected='true'] { background: rgba(90, 216, 255, 0.3); border-color: #5ad8ff; color: #fff; }
+#scr .pane { position: absolute; left: 5px; right: 5px; top: 27px; bottom: 4px; overflow: hidden; border-radius: 4px; }
+#scr canvas { width: 100%; height: 100%; }
+#scr .street {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: 3px 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(4, 20, 34, 0.75);
+}
+#scr .street:empty { display: none; }
+/* speed-limit sign: white disc, red ring */
+#scr .limit {
+  position: absolute;
+  right: 26px;
+  bottom: 30px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 3.5px solid #e8304a;
+  background: #f4f6fa;
+  color: #10131c;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}

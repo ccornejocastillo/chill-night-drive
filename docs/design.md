@@ -271,7 +271,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 
 ### 5.6 Car screen
 - **Tabs:** Map / Music, plus a **New route** button.
-- **Map:** a 2D canvas with streets, the route in yellow and the speed-limit sign.
+- **Map:** a 2D canvas with streets, parks and water, heading up around the car, the route in yellow, the current street name and the speed-limit sign.
 - **Music:** YouTube player.
   - The playlist link is pasted in the top panel and saved in `localStorage`.
   - Without a playlist, the Music tab shows how to add one and the buttons do nothing.

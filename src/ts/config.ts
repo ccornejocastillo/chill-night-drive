@@ -103,3 +103,23 @@ export const COCKPIT = {
   rearMirror: { vanish: [906, 194] as [number, number], focal: 34, count: 26 },
   sideMirror: { vanish: [176, 452] as [number, number], focal: 26, count: 18 },
 };
+
+export const SCREEN = {
+  /** The painted touchscreen in the 1376×768 cockpit frame; the HTML screen is laid over it. */
+  frame: { x: 716, y: 536, width: 251, height: 194 },
+  /** Map scale (screen units per meter) and where the car sits (fraction of the map height). */
+  scale: 0.5,
+  carY: 0.7,
+  /** Redraw interval for the map, ms. */
+  redrawMs: 66,
+  colors: {
+    bgTop: '#0a2c44',
+    bgBottom: '#061a2e',
+    park: '#0e4a3e',
+    water: '#0d4f94',
+    road: '#2c6f94',
+    mainRoad: '#58a8cc',
+    route: '#ffd23a',
+    car: '#ffffff',
+  },
+};

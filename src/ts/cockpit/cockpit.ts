@@ -10,6 +10,7 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
  * show lights receding behind the car.
  */
 export class Cockpit {
+  private readonly svg: SVGSVGElement;
   private readonly steerEl: SVGGElement;
   private readonly speedoEl: SVGElement;
   private readonly tachoEl: SVGElement;
@@ -26,6 +27,7 @@ export class Cockpit {
       if (!found) throw new Error(`cockpit: ${sel} not found`);
       return found;
     };
+    this.svg = q<SVGSVGElement>('svg');
     this.steerEl = q<SVGGElement>('#steer');
     this.speedoEl = q<SVGElement>('#speedo');
     this.tachoEl = q<SVGElement>('#tacho');
@@ -49,6 +51,15 @@ export class Cockpit {
       width: `${r.width + 2 * bleed}px`,
       height: `${r.height + bleed}px`,
     });
+  }
+
+  /** Client rect of a box given in cockpit-frame coordinates (1376×768), e.g. the painted screen. */
+  frameRect(x: number, y: number, width: number, height: number): DOMRect {
+    const m = this.svg.getScreenCTM();
+    if (!m) return new DOMRect();
+    const a = new DOMPoint(x, y).matrixTransform(m);
+    const b = new DOMPoint(x + width, y + height).matrixTransform(m);
+    return new DOMRect(a.x, a.y, b.x - a.x, b.y - a.y);
   }
 
   /**

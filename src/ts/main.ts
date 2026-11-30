@@ -1,17 +1,18 @@
-// Entry point (docs/design.md §7). Phase 2.3: the endless drive through Santiago from inside the
-// car; the steering wheel follows the road, the needles follow the speed and the mirrors show
-// lights receding behind.
+// Entry point (docs/design.md §7). Phase 2.4: the endless drive through Santiago from inside the
+// car; the steering wheel follows the road, the needles follow the speed, the mirrors show lights
+// receding behind and the touchscreen shows the map, the street name and the speed limit.
 
 import { createBuildings } from './city/buildings';
 import { loadCity } from './city/load';
 import { createRoads } from './city/roads';
 import { Cockpit } from './cockpit/cockpit';
-import { DRIVE } from './config';
+import { DRIVE, SCREEN } from './config';
 import { Driver } from './route/driver';
 import { Planner } from './route/planner';
 import { Route } from './route/route';
 import { createPost } from './scene/post';
 import { createStage } from './scene/stage';
+import { CarScreen } from './screen/screen';
 
 const $ = <T extends HTMLElement>(id: string) => {
   const el = document.getElementById(id);
@@ -27,12 +28,20 @@ const pauseBtn = $<HTMLButtonElement>('pause');
 const stage = createStage(app);
 const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
-cockpit.layout();
+let screen: CarScreen | null = null;
+
+/** Lays the cockpit over the canvas and the touchscreen over the painted one. */
+function layout() {
+  cockpit.layout();
+  const f = SCREEN.frame;
+  screen?.layout(cockpit.frameRect(f.x, f.y, f.width, f.height));
+}
+layout();
 
 addEventListener('resize', () => {
   stage.resize();
   post.setSize(stage.size.width, stage.size.height);
-  cockpit.layout();
+  layout();
 });
 
 let driver: Driver | null = null;
@@ -59,6 +68,7 @@ function newRoute() {
   chained = false;
 }
 $('newroute').addEventListener('click', newRoute);
+$('scrRoute').addEventListener('click', newRoute);
 $('hide').addEventListener('click', () => hud.classList.add('hidden'));
 stage.renderer.domElement.addEventListener('click', () => hud.classList.toggle('hidden'));
 addEventListener('keydown', (e) => {
@@ -77,6 +87,8 @@ loadCity('santiago')
     planner = new Planner(city);
     const first = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
     driver = new Driver(first, city.roads);
+    screen = new CarScreen($('scr'), city);
+    layout();
     msg.remove();
   })
   .catch((err: unknown) => {
@@ -112,6 +124,7 @@ function tick(now: number) {
     }
     driver.placeCamera(stage.camera, dt);
     cockpit.update(paused ? 0 : dt, driver.turn, driver.v * 3.6);
+    screen?.update(now, driver.route, driver.s, driver.limit);
   }
   stage.sky.position.copy(stage.camera.position);
   post.render(now / 1000);
