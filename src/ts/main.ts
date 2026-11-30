@@ -1,6 +1,6 @@
-// Entry point (docs/design.md §7). Phase 3.3: the endless drive through Santiago from inside the
-// car, with sidewalks, parks, sunken water channels, bridges, the city's real street trees and
-// street lamps along the route.
+// Entry point (docs/design.md §7). Phase 3.4: the endless drive through Santiago from inside the
+// car, with sidewalks, parks, sunken water channels, bridges, the city's real street trees, street
+// lamps along the route, crossings and traffic lights that turn green as the car arrives.
 
 import { createBuildings } from './city/buildings';
 import { ChannelMask, createChannels } from './city/channels';
@@ -10,7 +10,9 @@ import { roadMask } from './city/mask';
 import { createRoads } from './city/roads';
 import { Cockpit } from './cockpit/cockpit';
 import { DRIVE, SCREEN } from './config';
+import { createCrossings } from './props/crossings';
 import { RouteLamps } from './props/lamps';
+import { TrafficSignals } from './props/signals';
 import { createTrees } from './props/trees';
 import { Driver } from './route/driver';
 import { Planner } from './route/planner';
@@ -35,6 +37,7 @@ const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.wi
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
 let screen: CarScreen | null = null;
 let lamps: RouteLamps | null = null;
+let signals: TrafficSignals | null = null;
 
 /** Lays the cockpit over the canvas and the touchscreen over the painted one. */
 function layout() {
@@ -55,6 +58,8 @@ let planner: Planner | null = null;
 /** Whether the next route has already been requested for the current one. */
 let chained = false;
 let paused = false;
+/** Game clock in seconds; stops while paused (drives the traffic lights). */
+let clock = 0;
 let fading = false;
 
 const setPaused = (p: boolean) => {
@@ -102,6 +107,9 @@ loadCity('santiago')
     stage.scene.add(createTrees(city, blocked));
     lamps = new RouteLamps(city.roads, blocked);
     stage.scene.add(lamps.group);
+    stage.scene.add(createCrossings(city.cross));
+    signals = new TrafficSignals(city.signals);
+    stage.scene.add(signals.group);
     stage.scene.add(createBuildings(city.blds));
     planner = new Planner(city);
     const first = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
@@ -120,6 +128,7 @@ let last = performance.now();
 function tick(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  if (!paused) clock += dt;
   if (driver) {
     if (!paused) driver.update(dt);
     // chain the next route well before this one ends
@@ -145,6 +154,7 @@ function tick(now: number) {
     cockpit.update(paused ? 0 : dt, driver.turn, driver.v * 3.6);
     screen?.update(now, driver.route, driver.s, driver.limit);
     lamps?.follow(driver.route);
+    signals?.update(now, clock, driver.route, driver.s);
   }
   stage.sky.position.copy(stage.camera.position);
   post.render(now / 1000);

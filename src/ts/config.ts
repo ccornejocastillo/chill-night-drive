@@ -154,6 +154,50 @@ export const LAMPS = {
   pool: { inner: 'rgba(255, 160, 70, 0.42)', outer: 'rgba(255, 150, 60, 0)', minSize: 5, height: 0.17 },
 };
 
+export const CROSSINGS = {
+  /** Painted lines, flush on the asphalt. */
+  color: 0xa9b6c8,
+  height: 0.09,
+  /** Zebra sign: plate size and height, tint. */
+  sign: { size: 0.7, height: 2.35, tint: 0xb8c4dc, post: 0x6a7488 },
+};
+
+export const SIGNALS = {
+  /** Cycle in seconds: green, then amber, then red. The cross street runs half a cycle out of phase. */
+  green: 12,
+  amber: 3,
+  red: 15,
+  /** Signals closer than this form one intersection (meters). */
+  groupRadius: 45,
+  /** A mast arm over the lanes on roads at least this wide (meters). */
+  armMinWidth: 10,
+  /**
+   * The car never runs a red: a signal ahead on the route within `lookAhead` m that shows red or
+   * amber skips to `skipTo` s before its green; within `extendWithin` m a green about to end is
+   * stretched.
+   */
+  lookAhead: 90,
+  skipTo: 3,
+  extendWithin: 60,
+  /** How often lights are refreshed, ms. */
+  updateMs: 250,
+  /** Atlas `signals.webp`: [u0, u1, v1] of each face. */
+  atlas: {
+    front: [0, 0.21978, 0.99306],
+    back: [0.22344, 0.44322, 0.99306],
+    side: [0.44689, 0.61172, 0.99306],
+    ped: [0.61538, 0.82784, 0.78993],
+    pedSide: [0.8315, 0.99634, 0.78993],
+  } as Record<'front' | 'back' | 'side' | 'ped' | 'pedSide', [number, number, number]>,
+  /** Lit lens colors (red, amber, green) and the same lenses when off. */
+  lit: [0xff2a3d, 0xffb02a, 0x39ff6a],
+  dim: [0x220406, 0x1e1404, 0x04200a],
+  pedStop: 0xff3a3a,
+  pedWalk: 0x3aff8a,
+  steel: 0x2a3040,
+  faceTint: 0x8c8c9c,
+};
+
 export const DRIVE = {
   /** km/h when a road has no maxspeed. */
   defaultLimit: 50,
