@@ -2,50 +2,26 @@ import * as THREE from 'three';
 import { CHANNELS } from '../config';
 import type { River } from '../types';
 import { meshFromTriangles, ribbon, toPoints, wallQuads } from './geometry';
+import { TopDownMask } from './mask';
 
 /**
  * Sunken channels (the Mapocho and the canals, docs/design.md §5.2). A top-down mask, 2 m per pixel,
  * marks where the ground is cut away; ground, parks and sidewalks discard their pixels over it.
  */
 export class ChannelMask {
+  private readonly mask: TopDownMask;
   private readonly texture: THREE.CanvasTexture;
-  private readonly data: Uint8ClampedArray;
 
   constructor(rivers: River[]) {
-    const { maskSize: n, extent } = CHANNELS;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = n;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('channels: no 2D context');
-    const px = (2 * extent) / n;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, n, n);
-    ctx.strokeStyle = '#fff';
     // butt caps: a round cap would open the ground past the end of the channel, over nothing
-    ctx.lineCap = 'butt';
-    ctx.lineJoin = 'round';
-    for (const [width, flat] of rivers) {
-      ctx.lineWidth = Math.max(0.5, (width - CHANNELS.holeInset) / px);
-      ctx.beginPath();
-      for (let i = 0; i + 1 < flat.length; i += 2) {
-        const x = (flat[i] + extent) / px;
-        const z = (flat[i + 1] + extent) / px;
-        if (i === 0) ctx.moveTo(x, z);
-        else ctx.lineTo(x, z);
-      }
-      ctx.stroke();
-    }
-    this.data = ctx.getImageData(0, 0, n, n).data;
-    this.texture = new THREE.CanvasTexture(canvas);
+    const lines = rivers.map(([width, flat]) => ({ width: width - CHANNELS.holeInset, flat }));
+    this.mask = new TopDownMask(lines, CHANNELS.maskSize, CHANNELS.extent, 'butt');
+    this.texture = new THREE.CanvasTexture(this.mask.canvas);
   }
 
-  /** Whether the ground is cut away at (x, z). For placing props later (trees, lamps). */
+  /** Whether the ground is cut away at (x, z). */
   holeAt(x: number, z: number): boolean {
-    const { maskSize: n, extent } = CHANNELS;
-    const px = (2 * extent) / n;
-    const i = Math.floor((x + extent) / px);
-    const j = Math.floor((z + extent) / px);
-    return i >= 0 && j >= 0 && i < n && j < n && this.data[(j * n + i) * 4] > 60;
+    return this.mask.at(x, z);
   }
 
   /** Makes a material discard the pixels that fall over a channel. Returns the same material. */

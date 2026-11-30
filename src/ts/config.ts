@@ -106,6 +106,29 @@ export const BRIDGES = {
   neonFoot: 0x5ad8ff,
 };
 
+export const TREES = {
+  /**
+   * Atlas `trees.webp` (2560×512), one painted tree per species, indexed by TreeKind:
+   * 0 jacaranda, 1 palm, 2 London plane, 3 conifer, 4 generic. u0–u1 is the tree's column, v1 the
+   * top of its crown (the trunk base sits at v = 0), height its typical height in meters.
+   */
+  atlas: [
+    { u0: 0.0074, u1: 0.1922, v1: 0.9844, height: 8 },
+    { u0: 0.2676, u1: 0.332, v1: 0.9805, height: 12 },
+    { u0: 0.423, u1: 0.5762, v1: 0.9844, height: 12.5 },
+    { u0: 0.6473, u1: 0.7527, v1: 0.9824, height: 11 },
+    { u0: 0.8199, u1: 0.9801, v1: 0.9844, height: 7.5 },
+  ],
+  atlasAspect: 2560 / 512,
+  /** Each tree is scaled by a random factor in this range, and tinted slightly lighter or darker. */
+  scale: [0.75, 1.25] as [number, number],
+  tint: [0.85, 1.15] as [number, number],
+  /** A trunk that lands on a carriageway or a channel is moved up to this far, or dropped. */
+  maxShift: 4.5,
+  /** Road mask: carriageways widened by this margin, in meters. */
+  roadMargin: 0.6,
+};
+
 export const DRIVE = {
   /** km/h when a road has no maxspeed. */
   defaultLimit: 50,

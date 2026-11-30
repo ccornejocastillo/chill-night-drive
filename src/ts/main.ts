@@ -1,5 +1,5 @@
-// Entry point (docs/design.md §7). Phase 3.1: the endless drive through Santiago from inside the
-// car, now with sidewalks, parks, sunken water channels and bridges along the streets.
+// Entry point (docs/design.md §7). Phase 3.2: the endless drive through Santiago from inside the
+// car, with sidewalks, parks, sunken water channels, bridges and the city's real street trees.
 
 import { createBuildings } from './city/buildings';
 import { ChannelMask, createChannels } from './city/channels';
@@ -8,6 +8,7 @@ import { loadCity } from './city/load';
 import { createRoads } from './city/roads';
 import { Cockpit } from './cockpit/cockpit';
 import { DRIVE, SCREEN } from './config';
+import { createTrees } from './props/trees';
 import { Driver } from './route/driver';
 import { Planner } from './route/planner';
 import { Route } from './route/route';
@@ -91,6 +92,7 @@ loadCity('santiago')
     stage.scene.add(createSidewalks(city, mask));
     stage.scene.add(createBridges(city));
     stage.scene.add(createRoads(city.roads));
+    stage.scene.add(createTrees(city, mask));
     stage.scene.add(createBuildings(city.blds));
     planner = new Planner(city);
     const first = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
