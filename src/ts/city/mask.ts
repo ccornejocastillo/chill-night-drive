@@ -1,4 +1,5 @@
-import type { Flat } from '../types';
+import { MASK } from '../config';
+import type { Flat, Road } from '../types';
 
 /**
  * A top-down mask of the city painted on a canvas: 2 m per pixel over ±`extent` meters, white
@@ -45,4 +46,10 @@ export class TopDownMask {
     const j = Math.floor((z + this.extent) / this.px);
     return i >= 0 && j >= 0 && i < this.size && j < this.size && this.data[(j * this.size + i) * 4] > 60;
   }
+}
+
+/** Carriageways (slightly widened): props such as trees and lamps keep off them. */
+export function roadMask(roads: Road[]): TopDownMask {
+  const lines = roads.map(([width, flat]) => ({ width: width + MASK.roadMargin, flat }));
+  return new TopDownMask(lines, MASK.size, MASK.extent);
 }

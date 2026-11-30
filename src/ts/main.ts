@@ -1,13 +1,16 @@
-// Entry point (docs/design.md §7). Phase 3.2: the endless drive through Santiago from inside the
-// car, with sidewalks, parks, sunken water channels, bridges and the city's real street trees.
+// Entry point (docs/design.md §7). Phase 3.3: the endless drive through Santiago from inside the
+// car, with sidewalks, parks, sunken water channels, bridges, the city's real street trees and
+// street lamps along the route.
 
 import { createBuildings } from './city/buildings';
 import { ChannelMask, createChannels } from './city/channels';
 import { createBridges, createParksAndWater, createSidewalks, waterMaterial } from './city/ground';
 import { loadCity } from './city/load';
+import { roadMask } from './city/mask';
 import { createRoads } from './city/roads';
 import { Cockpit } from './cockpit/cockpit';
 import { DRIVE, SCREEN } from './config';
+import { RouteLamps } from './props/lamps';
 import { createTrees } from './props/trees';
 import { Driver } from './route/driver';
 import { Planner } from './route/planner';
@@ -31,6 +34,7 @@ const stage = createStage(app);
 const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
 let screen: CarScreen | null = null;
+let lamps: RouteLamps | null = null;
 
 /** Lays the cockpit over the canvas and the touchscreen over the painted one. */
 function layout() {
@@ -92,7 +96,12 @@ loadCity('santiago')
     stage.scene.add(createSidewalks(city, mask));
     stage.scene.add(createBridges(city));
     stage.scene.add(createRoads(city.roads));
-    stage.scene.add(createTrees(city, mask));
+    // props keep off carriageways and channels
+    const roads = roadMask(city.roads);
+    const blocked = (x: number, z: number) => roads.at(x, z) || mask.holeAt(x, z);
+    stage.scene.add(createTrees(city, blocked));
+    lamps = new RouteLamps(city.roads, blocked);
+    stage.scene.add(lamps.group);
     stage.scene.add(createBuildings(city.blds));
     planner = new Planner(city);
     const first = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
@@ -135,6 +144,7 @@ function tick(now: number) {
     driver.placeCamera(stage.camera, dt);
     cockpit.update(paused ? 0 : dt, driver.turn, driver.v * 3.6);
     screen?.update(now, driver.route, driver.s, driver.limit);
+    lamps?.follow(driver.route);
   }
   stage.sky.position.copy(stage.camera.position);
   post.render(now / 1000);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CHANNELS } from '../config';
+import { CHANNELS, MASK } from '../config';
 import type { River } from '../types';
 import { meshFromTriangles, ribbon, toPoints, wallQuads } from './geometry';
 import { TopDownMask } from './mask';
@@ -15,7 +15,7 @@ export class ChannelMask {
   constructor(rivers: River[]) {
     // butt caps: a round cap would open the ground past the end of the channel, over nothing
     const lines = rivers.map(([width, flat]) => ({ width: width - CHANNELS.holeInset, flat }));
-    this.mask = new TopDownMask(lines, CHANNELS.maskSize, CHANNELS.extent, 'butt');
+    this.mask = new TopDownMask(lines, MASK.size, MASK.extent, 'butt');
     this.texture = new THREE.CanvasTexture(this.mask.canvas);
   }
 
@@ -26,7 +26,7 @@ export class ChannelMask {
 
   /** Makes a material discard the pixels that fall over a channel. Returns the same material. */
   cut<M extends THREE.Material>(material: M): M {
-    const extent = CHANNELS.extent.toFixed(1);
+    const extent = MASK.extent.toFixed(1);
     material.onBeforeCompile = (shader) => {
       shader.uniforms.channelMask = { value: this.texture };
       shader.vertexShader = shader.vertexShader

@@ -81,10 +81,15 @@ export const STREETSCAPE = {
   water: { height: 0.045, color: 0x081a36, emissive: 0x0a1c3c },
 };
 
-export const CHANNELS = {
-  /** Mask that cuts the channels out of the ground: 2 m per pixel over ±`extent` meters. */
-  maskSize: 2048,
+/** Top-down masks of the city (channels, carriageways): `size`² pixels over ±`extent` meters, 2 m per pixel. */
+export const MASK = {
+  size: 2048,
   extent: 2048,
+  /** The carriageway mask is this much wider than the roads, in meters. Props stay off it. */
+  roadMargin: 0.6,
+};
+
+export const CHANNELS = {
   /** The hole is this much narrower than the channel, so the ground edge hides the top of the walls. */
   holeInset: 2.4,
   /** Water sits this far above the channel floor (`depth` from city.json). */
@@ -125,8 +130,28 @@ export const TREES = {
   tint: [0.85, 1.15] as [number, number],
   /** A trunk that lands on a carriageway or a channel is moved up to this far, or dropped. */
   maxShift: 4.5,
-  /** Road mask: carriageways widened by this margin, in meters. */
-  roadMargin: 0.6,
+};
+
+export const LAMPS = {
+  /** One lamp every `spacing` meters along the route, alternating sides, at most `max`. */
+  spacing: 26,
+  max: 500,
+  /**
+   * Atlas `lamps.webp` (2048×768), by type: 0 LED single arm, 1 LED double arm, 2 heritage, 3 short post.
+   * u0–u1 and v1 locate the picture, aspect is its width over height, pole the x of the pole (fraction
+   * of the width), height in meters, and lights the bulbs as [x, y] fractions of the picture.
+   */
+  atlas: [
+    { u0: 0.0532, u1: 0.1968, v1: 0.9974, aspect: 0.384, pole: 0.047, height: 9.5, lights: [[0.837, 0.97]] },
+    { u0: 0.251, u1: 0.499, v1: 0.9909, aspect: 0.668, pole: 0.392, height: 10, lights: [[0.907, 0.969], [0.085, 0.739]] },
+    { u0: 0.5664, u1: 0.6831, v1: 0.9974, aspect: 0.312, pole: 0.216, height: 4.8, lights: [[0.822, 0.887]] },
+    { u0: 0.8208, u1: 0.9287, v1: 0.9974, aspect: 0.289, pole: 0.139, height: 4.3, lights: [[0.742, 0.89]] },
+  ] as { u0: number; u1: number; v1: number; aspect: number; pole: number; height: number; lights: [number, number][] }[],
+  /** Bulbs (bright pixels in the picture) glow this much, tinted sodium amber, so bloom picks them up. */
+  bulbGain: 4.5,
+  bulbTint: [1, 0.72, 0.42] as [number, number, number],
+  /** Light pool on the ground under each bulb. */
+  pool: { inner: 'rgba(255, 160, 70, 0.42)', outer: 'rgba(255, 150, 60, 0)', minSize: 5, height: 0.17 },
 };
 
 export const DRIVE = {

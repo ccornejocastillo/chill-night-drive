@@ -1,20 +1,8 @@
 import * as THREE from 'three';
-import { CHANNELS, TREES } from '../config';
-import type { ChannelMask } from '../city/channels';
-import { TopDownMask } from '../city/mask';
+import { TREES } from '../config';
 import type { CityData } from '../types';
+import { seeded } from './random';
 
-/** Small seeded random generator (mulberry32), so the city looks the same on every visit. */
-function seeded(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const VERTEX = /* glsl */ `
 attribute vec3 aOffset;
@@ -54,13 +42,7 @@ void main() {
  * draw call. Species set the picture and the height; a trunk that lands on a carriageway or over a
  * channel is moved to the nearest free spot within a few meters, or dropped.
  */
-export function createTrees(city: CityData, channels: ChannelMask): THREE.Mesh {
-  const roads = new TopDownMask(
-    city.roads.map(([width, flat]) => ({ width: width + TREES.roadMargin, flat })),
-    CHANNELS.maskSize,
-    CHANNELS.extent,
-  );
-  const blocked = (x: number, z: number) => roads.at(x, z) || channels.holeAt(x, z);
+export function createTrees(city: CityData, blocked: (x: number, z: number) => boolean): THREE.Mesh {
   const random = seeded(1234);
   const between = ([lo, hi]: [number, number]) => lo + random() * (hi - lo);
 
