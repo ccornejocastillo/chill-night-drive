@@ -51,10 +51,22 @@ function layout() {
 }
 layout();
 
+/**
+ * While paused the 3D view stands still, so it is drawn only for a short while after something
+ * changes it (pausing, a resize, a new route) and the canvas keeps the last frame. This saves the
+ * bloom and grading passes on phones; the cockpit, the car screen and the music keep working.
+ */
+const SETTLE_FRAMES = 30;
+let framesToDraw = SETTLE_FRAMES;
+const redraw = () => {
+  framesToDraw = SETTLE_FRAMES;
+};
+
 addEventListener('resize', () => {
   stage.resize();
   post.setSize(stage.size.width, stage.size.height);
   layout();
+  redraw();
 });
 
 let driver: Driver | null = null;
@@ -68,6 +80,7 @@ let fading = false;
 
 const setPaused = (p: boolean) => {
   paused = p;
+  redraw();
   pauseBtn.textContent = p ? 'Resume' : 'Pause';
   pauseBtn.setAttribute('aria-pressed', String(p));
 };
@@ -81,6 +94,7 @@ function newRoute() {
   driver.route = r;
   driver.s = 0;
   chained = false;
+  redraw();
 }
 $('newroute').addEventListener('click', newRoute);
 $('scrRoute').addEventListener('click', newRoute);
@@ -187,9 +201,12 @@ function tick(now: number) {
     lamps?.follow(driver.route);
     signals?.update(now, clock, driver.route, driver.s);
   }
-  stage.sky.position.copy(stage.camera.position);
-  distance.update(stage.camera, now / 1000);
-  post.render(now / 1000);
+  if (!paused || framesToDraw > 0) {
+    framesToDraw--;
+    stage.sky.position.copy(stage.camera.position);
+    distance.update(stage.camera, now / 1000);
+    post.render(now / 1000);
+  }
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
