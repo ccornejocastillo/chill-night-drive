@@ -1,3 +1,6 @@
 # Installed by npm and rebuilt on every deploy; neither belongs in the repo
 node_modules/
 dist/
+# Project review artifacts quote source; only the review memory is committed
+.claude/review/*
+!.claude/review/PROJECT-REVIEW.md

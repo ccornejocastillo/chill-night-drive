@@ -346,6 +346,19 @@ Goal: drive with your own music.
 1. Music tab: paste a YouTube playlist, video or video inside a playlist; player on the touchscreen, previous/play/next, now-playing line.
 2. Fullscreen and the player's minimum size; remember the playlist and the last tab.
 
+### Phase R · Review fixes
+Goal: fix what the first full project review (2026-11-30) found before adding more features. Comes before Phase 4.2.
+1. Bugs: traffic lights stay in phase after a turn (`signals.ts`); links with "Https://" rejected (`link.ts`).
+2. Keyboard and screen readers: hidden panel out of the Tab order; error messages announced, and the panel stays open if YouTube fails; play/pause label follows its state; Space on a focused button presses it; "New route" out of the tab list.
+3. Pause renders once instead of every frame.
+4. Deploy workflow: Pages permissions only on the deploy job; Dependabot for npm and Actions; Actions pinned to commit SHAs (needs network to look them up).
+5. Ship Space Grotesk with the site instead of loading it from Google Fonts.
+6. Tests: Vitest with tests for the link parser, route search (no U-turns) and `Route`; CI runs them before deploy (needs npm with network).
+
+Open, no fix yet: car-screen buttons and text are small on phones and do not grow with browser zoom. Revisit together with the YouTube player size (§9).
+
+Review memory lives in `.claude/review/PROJECT-REVIEW.md` (committed); the rest of `.claude/review/` is ignored.
+
 ### Phase 5 · Final look
 1. Wet road: stretched reflections under lamps, traffic lights and signs.
 2. Optional rain with drops on the windshield.
