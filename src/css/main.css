@@ -25,8 +25,9 @@ canvas { display: block; }
 #msg { position: fixed; inset: 0; display: grid; place-items: center; color: #a9c7e0; font-size: 14px; pointer-events: none; z-index: 3; }
 #osm { position: fixed; right: 10px; bottom: 8px; font-size: 11px; color: #8fa8c4; z-index: 3; }
 #osm a { color: #a9d8f0; }
-#hud { max-width: min(340px, calc(100vw - 32px)); transition: opacity 0.4s; z-index: 3; }
-#hud.hidden { opacity: 0; pointer-events: none; }
+#hud { max-width: min(340px, calc(100vw - 32px)); transition: opacity 0.4s, visibility 0s; z-index: 3; }
+/* visibility (after the fade) also takes the hidden panel out of the Tab order */
+#hud.hidden { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
 #hud .keys { margin-top: 6px; }
 #hud kbd { font: inherit; font-size: 12px; padding: 1px 6px; border-radius: 5px; background: rgba(90, 216, 255, 0.14); color: #d8f3ff; }
 #hud .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

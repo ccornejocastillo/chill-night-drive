@@ -19,6 +19,7 @@ export class Music {
   private readonly messageText: HTMLElement;
   private readonly addButton: HTMLButtonElement;
   private readonly now: HTMLElement;
+  private readonly playButton: HTMLButtonElement;
   private readonly playIcon: SVGPathElement;
   private readonly prev: HTMLButtonElement;
   private readonly next: HTMLButtonElement;
@@ -38,17 +39,18 @@ export class Music {
     this.messageText = q('.message p');
     this.addButton = q<HTMLButtonElement>('.message .add');
     this.now = q('.now');
+    this.playButton = q<HTMLButtonElement>('.play');
     this.playIcon = q<SVGPathElement>('.play path');
     this.prev = q<HTMLButtonElement>('.prev');
     this.next = q<HTMLButtonElement>('.next');
     this.addButton.addEventListener('click', () => this.askForLink());
-    q('.play').addEventListener('click', () => this.toggle());
+    this.playButton.addEventListener('click', () => this.toggle());
     this.prev.addEventListener('click', () => this.previous());
     this.next.addEventListener('click', () => this.player?.nextVideo());
     this.refresh();
   }
 
-  /** Loads a pasted link. Returns an error message for the user, or null if it was accepted. */
+  /** Loads a pasted link. Returns an error message for the user, or null if the player is loading. */
   async load(text: string): Promise<string | null> {
     const link = parseYouTubeLink(text);
     if (!link) return 'That is not a YouTube video or playlist link.';
@@ -61,8 +63,9 @@ export class Music {
     try {
       YT = await loadYouTubeApi();
     } catch {
-      this.showMessage('YouTube could not be reached. Check your connection or blockers.', true);
-      return null;
+      const error = 'YouTube could not be reached. Check your connection or blockers.';
+      this.showMessage(error, true);
+      return error;
     }
     if (this.link !== link) return null; // a newer link arrived meanwhile
     const target = document.createElement('div');
@@ -123,6 +126,7 @@ export class Music {
   private refresh() {
     const ready = this.player !== null;
     this.playIcon.setAttribute('d', this.playing ? ICON_PAUSE : ICON_PLAY);
+    this.playButton.setAttribute('aria-label', this.playing ? 'Pause' : 'Play');
     this.prev.disabled = !ready;
     this.next.disabled = !ready || !this.link?.listId;
     const title = ready && this.playing ? this.player?.getVideoData().title : '';

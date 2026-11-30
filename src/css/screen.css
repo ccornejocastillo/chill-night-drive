@@ -16,6 +16,7 @@
 #scr[hidden] { display: none; }
 #scr .tabs { display: flex; align-items: center; gap: 4px; height: 26px; padding: 4px 10px 0; }
 #scr .tabs .sp { flex: 1; }
+#scr .tablist { display: flex; gap: 4px; }
 #scr button {
   font: inherit;
   font-size: 10px;

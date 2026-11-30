@@ -66,9 +66,18 @@ export class CarScreen {
     }
     // narrow roads first, so wide avenues are drawn on top
     this.roads = [...batches.values()].sort((a, b) => a.width - b.width);
-    for (const tab of el.querySelectorAll<HTMLButtonElement>('[data-tab]')) {
+    const tabs = [...el.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+    tabs.forEach((tab, i) => {
       tab.addEventListener('click', () => this.showTab(tab.dataset.tab ?? 'map'));
-    }
+      // tabs pattern: left and right arrows move between tabs
+      tab.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+        this.showTab(next.dataset.tab ?? 'map');
+        next.focus();
+      });
+    });
     this.el.hidden = false;
   }
 
@@ -76,6 +85,8 @@ export class CarScreen {
   showTab(name: string) {
     for (const tab of this.el.querySelectorAll<HTMLElement>('[data-tab]')) {
       tab.setAttribute('aria-selected', String(tab.dataset.tab === name));
+      // only the selected tab is in the Tab order; arrows reach the other one
+      tab.tabIndex = tab.dataset.tab === name ? 0 : -1;
     }
     for (const pane of this.el.querySelectorAll<HTMLElement>('[data-pane]')) pane.hidden = pane.dataset.pane !== name;
     this.mapVisible = name === 'map';

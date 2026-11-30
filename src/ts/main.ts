@@ -107,16 +107,18 @@ $('linkForm').addEventListener('submit', (e) => {
 });
 
 addEventListener('keydown', (e) => {
-  // typing a link must not pause the game or start a new route
+  // typing a link must not pause the game or start a new route, and Space on a focused button presses it
   if (e.target instanceof HTMLInputElement) return;
+  if (e.key === ' ' && e.target instanceof HTMLButtonElement) return;
   if (e.key === ' ') {
     e.preventDefault();
     setPaused(!paused);
   } else if (e.key === 'h' || e.key === 'H') hud.classList.toggle('hidden');
   else if (e.key === 'r' || e.key === 'R') newRoute();
 });
+// hide the panel after a while, unless someone is using it with the keyboard
 setTimeout(() => {
-  if (document.activeElement !== linkInput) hud.classList.add('hidden');
+  if (!hud.contains(document.activeElement)) hud.classList.add('hidden');
 }, 6000);
 
 loadCity('santiago')

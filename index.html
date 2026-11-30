@@ -48,22 +48,25 @@
     </svg>
   </div>
   <div id="scr" role="group" aria-label="Car screen" hidden>
-    <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="map">Map</button><button type="button" role="tab" aria-selected="false" data-tab="music">Music</button><span class="sp"></span><button type="button" id="scrRoute">New route</button></div>
-    <div class="pane" role="tabpanel" data-pane="map"><canvas></canvas><div class="street" aria-live="polite"></div><div class="limit" role="img"></div></div>
-    <div class="pane music" id="music" role="tabpanel" data-pane="music" hidden>
+    <div class="tabs">
+      <div class="tablist" role="tablist" aria-label="Car screen"><button type="button" role="tab" id="tabMap" aria-selected="true" aria-controls="map" data-tab="map">Map</button><button type="button" role="tab" id="tabMusic" aria-selected="false" aria-controls="music" tabindex="-1" data-tab="music">Music</button></div>
+      <span class="sp"></span><button type="button" id="scrRoute">New route</button>
+    </div>
+    <div class="pane" id="map" role="tabpanel" aria-labelledby="tabMap" data-pane="map"><canvas></canvas><div class="street" aria-live="polite"></div><div class="limit" role="img"></div></div>
+    <div class="pane music" id="music" role="tabpanel" aria-labelledby="tabMusic" data-pane="music" hidden>
       <div class="player"></div>
-      <div class="message"><p>Paste a YouTube playlist or video link in the top panel.</p><button type="button" class="add">Add a link</button></div>
+      <div class="message"><p aria-live="polite">Paste a YouTube playlist or video link in the top panel.</p><button type="button" class="add">Add a link</button></div>
       <div class="now"></div>
       <div class="bar">
         <button type="button" class="prev" aria-label="Previous"><svg viewBox="0 0 12 12"><path d="M2 1h1.6v10H2zM11 1v10L4 6z"/></svg></button>
-        <button type="button" class="play" aria-label="Play or pause"><svg viewBox="0 0 12 12"><path d="M2.5 1v10L11 6z"/></svg></button>
+        <button type="button" class="play" aria-label="Play"><svg viewBox="0 0 12 12"><path d="M2.5 1v10L11 6z"/></svg></button>
         <button type="button" class="next" aria-label="Next"><svg viewBox="0 0 12 12"><path d="M8.4 1H10v10H8.4zM1 1v10l7-5z"/></svg></button>
       </div>
     </div>
   </div>
   <div id="fade"></div>
   <div id="rot">Turn your phone sideways to see the whole car.</div>
-  <div id="msg">Loading the city…</div>
+  <div id="msg" role="status">Loading the city…</div>
   <div id="osm">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div>
 </div>
 <script src="assets/js/main.js"></script>
