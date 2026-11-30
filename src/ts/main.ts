@@ -1,8 +1,9 @@
-// Entry point (docs/design.md §7). Phase 2.4: the endless drive through Santiago from inside the
-// car; the steering wheel follows the road, the needles follow the speed, the mirrors show lights
-// receding behind and the touchscreen shows the map, the street name and the speed limit.
+// Entry point (docs/design.md §7). Phase 3.1: the endless drive through Santiago from inside the
+// car, now with sidewalks, parks, sunken water channels and bridges along the streets.
 
 import { createBuildings } from './city/buildings';
+import { ChannelMask, createChannels } from './city/channels';
+import { createBridges, createParksAndWater, createSidewalks, waterMaterial } from './city/ground';
 import { loadCity } from './city/load';
 import { createRoads } from './city/roads';
 import { Cockpit } from './cockpit/cockpit';
@@ -82,6 +83,13 @@ setTimeout(() => hud.classList.add('hidden'), 6000);
 
 loadCity('santiago')
   .then((city) => {
+    const mask = new ChannelMask(city.rivers);
+    mask.cut(stage.ground.material);
+    const water = waterMaterial();
+    stage.scene.add(createParksAndWater(city, mask, water));
+    stage.scene.add(createChannels(city.rivers, water));
+    stage.scene.add(createSidewalks(city, mask));
+    stage.scene.add(createBridges(city));
     stage.scene.add(createRoads(city.roads));
     stage.scene.add(createBuildings(city.blds));
     planner = new Planner(city);

@@ -69,3 +69,32 @@ export function mergeGeometries(list: THREE.BufferGeometry[]): THREE.BufferGeome
   m.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return m;
 }
+
+/** Vertical band along the polyline shifted sideways by `o`, from height `y0` to `y1` (walls, curbs, railings). */
+export function wallQuads(pts: THREE.Vector2[], o: number, y0: number, y1: number, out: number[] = []): number[] {
+  const line = offsetLine(pts, o);
+  for (let i = 0; i + 1 < line.length; i++) {
+    const a = line[i];
+    const b = line[i + 1];
+    out.push(a.x, y0, a.y, b.x, y0, b.y, a.x, y1, a.y, a.x, y1, a.y, b.x, y0, b.y, b.x, y1, b.y);
+  }
+  return out;
+}
+
+/** Flat polygons (outer rings) lying on the ground at height `y`, as one flat triangle list. */
+export function flatPolygons(list: Flat[], y: number, out: number[] = []): number[] {
+  for (const flat of list) {
+    const contour = toPoints(flat);
+    if (contour.length > 1 && contour[0].equals(contour[contour.length - 1])) contour.pop();
+    if (contour.length < 3) continue;
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(contour, [])) {
+      const a = contour[i];
+      let b = contour[j];
+      let c = contour[k];
+      // wind every triangle so its normal points up (front face seen from above)
+      if ((b.y - a.y) * (c.x - a.x) - (b.x - a.x) * (c.y - a.y) < 0) [b, c] = [c, b];
+      out.push(a.x, y, a.y, b.x, y, b.y, c.x, y, c.y);
+    }
+  }
+  return out;
+}

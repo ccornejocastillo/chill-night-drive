@@ -10,6 +10,8 @@ export interface Stage {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   sky: THREE.Mesh;
+  /** The ground plane; its material is cut by the channel mask. */
+  ground: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
   /** Current canvas size in CSS pixels. */
   size: { width: number; height: number };
   /** Recomputes the canvas size from the window and updates renderer and camera. */
@@ -77,5 +79,5 @@ export function createStage(container: HTMLElement): Stage {
   };
   frameCamera(camera, size.width, size.height);
 
-  return { renderer, scene, camera, sky, size, resize };
+  return { renderer, scene, camera, sky, ground, size, resize };
 }

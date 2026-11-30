@@ -70,6 +70,42 @@ export const ROADS = {
   yellow: 0xe6c75a,
 };
 
+export const STREETSCAPE = {
+  /** Sidewalks: a slab this high over the ground, with a light curb. Narrow OSM sidewalks are widened to `minWidth`. */
+  sidewalk: { height: 0.15, minWidth: 2.4, color: 0x141a26, curb: 0x2c3446, curbGlow: 0x0c101a },
+  /** Footpaths and pedestrian streets, flush with the ground. */
+  footpath: { height: 0.055, color: 0x10151f },
+  /** Parks by OSM kind (0 plaza, 1 park/garden, 2 forest/pitch), slightly emissive so they read at night. */
+  parks: { height: 0.03, colors: [0x061510, 0x081c13, 0x0a2818], glow: 0.35 },
+  beach: { color: 0x3a3022, emissive: 0x1a140c },
+  water: { height: 0.045, color: 0x081a36, emissive: 0x0a1c3c },
+};
+
+export const CHANNELS = {
+  /** Mask that cuts the channels out of the ground: 2 m per pixel over ±`extent` meters. */
+  maskSize: 2048,
+  extent: 2048,
+  /** The hole is this much narrower than the channel, so the ground edge hides the top of the walls. */
+  holeInset: 2.4,
+  /** Water sits this far above the channel floor (`depth` from city.json). */
+  waterAboveFloor: 0.6,
+  wall: 0x10141f,
+  wallGlow: 0x060810,
+  /** Light line where the walls meet the water. */
+  waterLine: 0x2f8fd0,
+};
+
+export const BRIDGES = {
+  railHeight: 1,
+  deckDepth: 1.3,
+  rail: 0x181d28,
+  railGlow: 0x0a0d16,
+  deck: 0x151b2a,
+  /** Neon along the top of the railing: violet for roads, cyan for footbridges. */
+  neonRoad: 0xb46cff,
+  neonFoot: 0x5ad8ff,
+};
+
 export const DRIVE = {
   /** km/h when a road has no maxspeed. */
   defaultLimit: 50,
