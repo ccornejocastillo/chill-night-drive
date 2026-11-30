@@ -273,12 +273,13 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 - **Tabs:** Map / Music, plus a **New route** button.
 - **Map:** a 2D canvas with streets, parks and water, heading up around the car, the route in yellow, the current street name and the speed-limit sign.
 - **Music:** YouTube player.
-  - The playlist link is pasted in the top panel and saved in `localStorage`.
-  - Without a playlist, the Music tab shows how to add one and the buttons do nothing.
+  - The link is pasted in the top panel (saved in `localStorage` from Phase 4.2). It can be a playlist, a single video (it loops) or a video inside a playlist (it starts there and goes on with the list).
+  - Without a link, the Music tab shows how to add one; play opens the top panel and the other buttons are disabled.
+  - The player always lives on the car screen, at any window size (decision for now, see §9).
 - **YouTube rules:**
   - the player stays visible, with no controls over the video
-  - the user starts playback with a click
-  - minimum size is 200×200 px: met in fullscreen from 1080p up, not in small windows
+  - playback starts from a user action: submitting the link, or the play button if the browser blocks that
+  - minimum size is 200×200 px: the player on the car screen is shorter than that in most windows (see §9)
 
 ### 5.7 Controls
 | Input | Action |
@@ -342,7 +343,7 @@ Goal: the city feels alive and real.
 
 ### Phase 4 · Music
 Goal: drive with your own music.
-1. Music tab: paste a YouTube playlist, player on the touchscreen, previous/play/next, now-playing line.
+1. Music tab: paste a YouTube playlist, video or video inside a playlist; player on the touchscreen, previous/play/next, now-playing line.
 2. Fullscreen and the player's minimum size; remember the playlist and the last tab.
 
 ### Phase 5 · Final look
@@ -384,6 +385,7 @@ At some point we may want to build our own city (our own map) instead of, or alo
 - Road widths without `lanes` are approximate, so some sidewalks or trees can look slightly off.
 - Some chained routes are short in areas with few avenues.
 - YouTube is blocked in the Claude preview.
+- The YouTube player on the car screen is smaller than YouTube's 200×200 px minimum in most windows (about 224×112 px at 1280×720, 160×80 px on a phone). Kept there on purpose for now to see how it works; if it needs to comply, move the player out of the screen when it does not fit.
 - Viña del Mar exists only as an old export; it needs a new Overpass export and the current pipeline.
 - The cyan highlight on the steering-wheel rim rotates with the wheel (prototype; revisit in Phase 2).
 

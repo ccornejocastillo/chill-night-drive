@@ -15,6 +15,8 @@
     <p>A night drive through Santiago's real streets, from OpenStreetMap.</p>
     <p class="keys"><kbd>Space</kbd> pause · <kbd>R</kbd> new route · <kbd>H</kbd> or tap: show or hide this panel</p>
     <div class="row"><button id="pause" type="button" aria-pressed="false">Pause</button><button id="newroute" type="button">New route</button><button id="hide" type="button">Hide</button></div>
+    <form class="row" id="linkForm"><input id="link" type="url" inputmode="url" autocomplete="off" placeholder="Paste a YouTube playlist or video link" aria-label="YouTube playlist or video link"><button type="submit">Play</button></form>
+    <p id="linkMsg" role="status"></p>
   </div>
   <div id="cockpit" aria-hidden="true">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">
@@ -46,8 +48,18 @@
     </svg>
   </div>
   <div id="scr" role="group" aria-label="Car screen" hidden>
-    <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true">Map</button><span class="sp"></span><button type="button" id="scrRoute">New route</button></div>
-    <div class="pane" role="tabpanel"><canvas></canvas><div class="street" aria-live="polite"></div><div class="limit" role="img"></div></div>
+    <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="map">Map</button><button type="button" role="tab" aria-selected="false" data-tab="music">Music</button><span class="sp"></span><button type="button" id="scrRoute">New route</button></div>
+    <div class="pane" role="tabpanel" data-pane="map"><canvas></canvas><div class="street" aria-live="polite"></div><div class="limit" role="img"></div></div>
+    <div class="pane music" id="music" role="tabpanel" data-pane="music" hidden>
+      <div class="player"></div>
+      <div class="message"><p>Paste a YouTube playlist or video link in the top panel.</p><button type="button" class="add">Add a link</button></div>
+      <div class="now"></div>
+      <div class="bar">
+        <button type="button" class="prev" aria-label="Previous"><svg viewBox="0 0 12 12"><path d="M2 1h1.6v10H2zM11 1v10L4 6z"/></svg></button>
+        <button type="button" class="play" aria-label="Play or pause"><svg viewBox="0 0 12 12"><path d="M2.5 1v10L11 6z"/></svg></button>
+        <button type="button" class="next" aria-label="Next"><svg viewBox="0 0 12 12"><path d="M8.4 1H10v10H8.4zM1 1v10l7-5z"/></svg></button>
+      </div>
+    </div>
   </div>
   <div id="fade"></div>
   <div id="rot">Turn your phone sideways to see the whole car.</div>

@@ -15,7 +15,8 @@ function pathOf(flat: Flat, close = false, into = new Path2D()): Path2D {
 /**
  * The car touchscreen (docs/design.md §5.6): HTML laid over the screen painted in the cockpit.
  * The Map tab shows the streets around the car (heading up), the route in yellow, the current
- * street name and the speed limit. The New route button sits in the tab bar.
+ * street name and the speed limit; the Music tab holds the YouTube player (see music.ts).
+ * The New route button sits in the tab bar.
  */
 export class CarScreen {
   private readonly canvas: HTMLCanvasElement;
@@ -32,6 +33,7 @@ export class CarScreen {
   /** Canvas pixels per screen unit (screen scale × device pixel ratio). */
   private density = 1;
   private lastDraw = -Infinity;
+  private mapVisible = true;
   private lastName = '';
   private lastLimit = -1;
 
@@ -64,21 +66,31 @@ export class CarScreen {
     }
     // narrow roads first, so wide avenues are drawn on top
     this.roads = [...batches.values()].sort((a, b) => a.width - b.width);
+    for (const tab of el.querySelectorAll<HTMLButtonElement>('[data-tab]')) {
+      tab.addEventListener('click', () => this.showTab(tab.dataset.tab ?? 'map'));
+    }
     this.el.hidden = false;
+  }
+
+  /** Switches between the Map and Music tabs. */
+  showTab(name: string) {
+    for (const tab of this.el.querySelectorAll<HTMLElement>('[data-tab]')) {
+      tab.setAttribute('aria-selected', String(tab.dataset.tab === name));
+    }
+    for (const pane of this.el.querySelectorAll<HTMLElement>('[data-pane]')) pane.hidden = pane.dataset.pane !== name;
+    this.mapVisible = name === 'map';
+    this.lastDraw = -Infinity;
   }
 
   /** Places the screen over the painted one. `frame` is its client rect; call after every resize. */
   layout(frame: DOMRect) {
-    const { width, height } = SCREEN.frame;
+    const { width } = SCREEN.frame;
     const k = frame.width / width;
     Object.assign(this.el.style, { left: `${frame.left}px`, top: `${frame.top}px`, transform: `scale(${k})` });
     // size the map canvas in device pixels, so it stays sharp at any scale
     this.density = k * (window.devicePixelRatio || 1);
-    const r = this.canvas.parentElement?.getBoundingClientRect();
-    const cw = r ? r.width / k : width;
-    const ch = r ? r.height / k : height;
-    this.canvas.width = Math.max(1, Math.round(cw * this.density));
-    this.canvas.height = Math.max(1, Math.round(ch * this.density));
+    this.canvas.width = Math.max(1, Math.round(SCREEN.map.width * this.density));
+    this.canvas.height = Math.max(1, Math.round(SCREEN.map.height * this.density));
     this.lastDraw = -Infinity;
   }
 
@@ -101,7 +113,7 @@ export class CarScreen {
       this.limitEl.textContent = String(lim);
       this.limitEl.setAttribute('aria-label', `Speed limit ${lim} km/h`);
     }
-    if (now - this.lastDraw < SCREEN.redrawMs) return;
+    if (!this.mapVisible || now - this.lastDraw < SCREEN.redrawMs) return;
     this.lastDraw = now;
     const p = route.at(s);
     this.draw(p.x, p.y, route.heading(s));

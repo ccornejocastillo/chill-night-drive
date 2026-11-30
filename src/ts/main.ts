@@ -1,7 +1,5 @@
-// Entry point (docs/design.md §7). Phase 3.5: the endless drive through Santiago from inside the
-// car, with sidewalks, parks, sunken water channels, bridges, the city's real street trees, street
-// lamps along the route, crossings, traffic lights that turn green as the car arrives, neon shop
-// signs, far city lights and the Andes on the horizon.
+// Entry point (docs/design.md §7). Phase 4.1: the endless drive through Santiago from inside the
+// car, through a full streetscape, with your own music from YouTube on the car screen.
 
 import { createBuildings } from './city/buildings';
 import { ChannelMask, createChannels } from './city/channels';
@@ -22,6 +20,7 @@ import { Route } from './route/route';
 import { Distance } from './scene/distance';
 import { createPost } from './scene/post';
 import { createStage } from './scene/stage';
+import { Music } from './screen/music';
 import { CarScreen } from './screen/screen';
 
 const $ = <T extends HTMLElement>(id: string) => {
@@ -87,14 +86,38 @@ $('newroute').addEventListener('click', newRoute);
 $('scrRoute').addEventListener('click', newRoute);
 $('hide').addEventListener('click', () => hud.classList.add('hidden'));
 stage.renderer.domElement.addEventListener('click', () => hud.classList.toggle('hidden'));
+// music: paste a link in the top panel, play it on the car screen
+const linkInput = $<HTMLInputElement>('link');
+const linkMsg = $('linkMsg');
+const showLinkForm = () => {
+  hud.classList.remove('hidden');
+  linkInput.focus();
+};
+const music = new Music($('music'), showLinkForm);
+$('linkForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  void music.load(linkInput.value).then((error) => {
+    linkMsg.textContent = error ?? '';
+    if (!error) {
+      screen?.showTab('music');
+      linkInput.blur();
+      hud.classList.add('hidden');
+    }
+  });
+});
+
 addEventListener('keydown', (e) => {
+  // typing a link must not pause the game or start a new route
+  if (e.target instanceof HTMLInputElement) return;
   if (e.key === ' ') {
     e.preventDefault();
     setPaused(!paused);
   } else if (e.key === 'h' || e.key === 'H') hud.classList.toggle('hidden');
   else if (e.key === 'r' || e.key === 'R') newRoute();
 });
-setTimeout(() => hud.classList.add('hidden'), 6000);
+setTimeout(() => {
+  if (document.activeElement !== linkInput) hud.classList.add('hidden');
+}, 6000);
 
 loadCity('santiago')
   .then((city) => {

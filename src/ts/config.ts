@@ -252,6 +252,8 @@ export const COCKPIT = {
 export const SCREEN = {
   /** The painted touchscreen in the 1376×768 cockpit frame; the HTML screen is laid over it. */
   frame: { x: 716, y: 536, width: 251, height: 194 },
+  /** Size of the map, in the same units (the screen minus the tab bar and margins). */
+  map: { width: 241, height: 163 },
   /** Map scale (screen units per meter) and where the car sits (fraction of the map height). */
   scale: 0.5,
   carY: 0.7,

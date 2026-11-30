@@ -64,3 +64,44 @@
   font-weight: 600;
   letter-spacing: -0.03em;
 }
+#scr .pane[hidden] { display: none; }
+#scr button:disabled { opacity: 0.35; cursor: default; }
+#scr button:disabled:hover { background: rgba(90, 216, 255, 0.08); }
+/* Music tab: the player on top, then the now-playing line and the controls */
+#scr .music .player { position: absolute; left: 0; right: 0; top: 0; height: 120px; background: #000; }
+#scr .music .player iframe { display: block; width: 100%; height: 100%; border: 0; }
+#scr .music .message {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 120px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.35;
+  color: #9fc4dc;
+  background: #060c16;
+}
+#scr .music .message[hidden], #scr .music .add[hidden] { display: none; }
+#scr .music .message p { margin: 0; }
+#scr .music .now {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: 123px;
+  height: 13px;
+  font-size: 9px;
+  color: #ffd23a;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#scr .music .bar { position: absolute; left: 0; right: 0; top: 137px; display: flex; justify-content: center; gap: 6px; }
+#scr .music .bar button { height: 20px; min-width: 28px; display: grid; place-items: center; padding: 0; }
+#scr .music .bar svg { width: 10px; height: 10px; fill: currentColor; }

@@ -38,3 +38,18 @@ canvas { display: block; }
 #cockpit svg { display: block; }
 #rot { position: fixed; left: 0; right: 0; bottom: 28px; text-align: center; font-size: 14px; color: #a9c7e0; display: none; z-index: 3; }
 @media (orientation: portrait) { #rot { display: block; } }
+#hud input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 13px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(90, 216, 255, 0.35);
+  background: rgba(3, 10, 24, 0.6);
+  color: #d8f3ff;
+}
+#hud input:focus-visible { outline: 2px solid #5ad8ff; outline-offset: 1px; }
+#hud #linkMsg { margin-top: 6px; font-size: 12px; color: #ffb4a0; }
+#hud #linkMsg:empty { display: none; }
