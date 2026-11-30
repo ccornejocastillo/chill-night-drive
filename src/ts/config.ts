@@ -198,6 +198,23 @@ export const SIGNALS = {
   faceTint: 0x8c8c9c,
 };
 
+export const SHOPS = {
+  /** Neon colors by OSM shop kind: 0 food, 1 cafe, 2 pub/bar, 3 pharmacy, 4 bank/ATM, 5 shop. */
+  colors: [0xff3dc8, 0xffb347, 0xb05cff, 0x39ff9e, 0x3df0ff, 0x8aff5d],
+  /** Signs are lit at this fraction of their color; a soft glow of the same color lies on the sidewalk. */
+  brightness: 0.6,
+  /** Share of vertical signs (the rest are horizontal bands over the shop front). */
+  vertical: 0.45,
+  glow: { size: 5, height: 0.11, inner: 'rgba(255,255,255,0.32)' },
+};
+
+export const DISTANCE = {
+  /** Far city lights: candidates scattered on a ring around the camera, kept mostly to the west. */
+  lights: { candidates: 7000, ring: [950, 1250] as [number, number], eastShare: 0.12, maxHeight: 55 },
+  /** The Andes to the east: a ridge on a ring of this radius, between these angles from due east. */
+  mountains: { radius: 1200, from: -1.35, to: 1.35, steps: 220, snowLine: 150, color: [0.035, 0.045, 0.075] as [number, number, number] },
+};
+
 export const DRIVE = {
   /** km/h when a road has no maxspeed. */
   defaultLimit: 50,

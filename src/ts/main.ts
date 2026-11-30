@@ -1,6 +1,7 @@
-// Entry point (docs/design.md §7). Phase 3.4: the endless drive through Santiago from inside the
+// Entry point (docs/design.md §7). Phase 3.5: the endless drive through Santiago from inside the
 // car, with sidewalks, parks, sunken water channels, bridges, the city's real street trees, street
-// lamps along the route, crossings and traffic lights that turn green as the car arrives.
+// lamps along the route, crossings, traffic lights that turn green as the car arrives, neon shop
+// signs, far city lights and the Andes on the horizon.
 
 import { createBuildings } from './city/buildings';
 import { ChannelMask, createChannels } from './city/channels';
@@ -12,11 +13,13 @@ import { Cockpit } from './cockpit/cockpit';
 import { DRIVE, SCREEN } from './config';
 import { createCrossings } from './props/crossings';
 import { RouteLamps } from './props/lamps';
+import { createShopSigns } from './props/shops';
 import { TrafficSignals } from './props/signals';
 import { createTrees } from './props/trees';
 import { Driver } from './route/driver';
 import { Planner } from './route/planner';
 import { Route } from './route/route';
+import { Distance } from './scene/distance';
 import { createPost } from './scene/post';
 import { createStage } from './scene/stage';
 import { CarScreen } from './screen/screen';
@@ -34,6 +37,8 @@ const pauseBtn = $<HTMLButtonElement>('pause');
 
 const stage = createStage(app);
 const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height);
+const distance = new Distance();
+stage.scene.add(distance.group);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
 let screen: CarScreen | null = null;
 let lamps: RouteLamps | null = null;
@@ -110,6 +115,7 @@ loadCity('santiago')
     stage.scene.add(createCrossings(city.cross));
     signals = new TrafficSignals(city.signals);
     stage.scene.add(signals.group);
+    stage.scene.add(createShopSigns(city.pois));
     stage.scene.add(createBuildings(city.blds));
     planner = new Planner(city);
     const first = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
@@ -157,6 +163,7 @@ function tick(now: number) {
     signals?.update(now, clock, driver.route, driver.s);
   }
   stage.sky.position.copy(stage.camera.position);
+  distance.update(stage.camera, now / 1000);
   post.render(now / 1000);
   requestAnimationFrame(tick);
 }

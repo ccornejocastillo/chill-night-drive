@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LAMPS } from '../config';
 import type { Route } from '../route/route';
 import type { Road } from '../types';
+import { radialTexture } from './textures';
 
 const VERTEX = /* glsl */ `
 attribute vec3 aOffset;
@@ -36,21 +37,6 @@ void main() {
   #include <encodings_fragment>
   #include <fog_fragment>
 }`;
-
-/** Radial gradient texture for the light pools. */
-function glowTexture(inner: string, outer: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, inner);
-    g.addColorStop(1, outer);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 128, 128);
-  }
-  return new THREE.CanvasTexture(canvas);
-}
 
 /**
  * Lamp type by street: double arm on wide two-way avenues, heritage lamps and short posts on
@@ -120,7 +106,10 @@ export class RouteLamps {
     const poolGeometry = new THREE.PlaneGeometry(1, 1);
     poolGeometry.rotateX(-Math.PI / 2);
     const poolMaterial = new THREE.MeshBasicMaterial({
-      map: glowTexture(LAMPS.pool.inner, LAMPS.pool.outer),
+      map: radialTexture([
+        [0, LAMPS.pool.inner],
+        [1, LAMPS.pool.outer],
+      ]),
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,

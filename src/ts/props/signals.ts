@@ -3,6 +3,7 @@ import { SIGNALS } from '../config';
 import type { Route } from '../route/route';
 import type { Signal } from '../types';
 import { seeded } from './random';
+import { radialTexture } from './textures';
 
 const CYCLE = SIGNALS.green + SIGNALS.amber + SIGNALS.red;
 type Face = keyof typeof SIGNALS.atlas;
@@ -49,23 +50,6 @@ function headGeometry(pedestrian: boolean): THREE.BufferGeometry {
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   out.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   return out;
-}
-
-/** Soft disc for a lit lens. */
-function lensTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
-  const c = canvas.getContext('2d');
-  if (c) {
-    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, '#fff');
-    g.addColorStop(0.42, '#fff');
-    g.addColorStop(0.5, 'rgba(255,255,255,0.45)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, 64, 64);
-  }
-  return new THREE.CanvasTexture(canvas);
 }
 
 /** Pedestrian figure: standing (stop) or walking. */
@@ -236,7 +220,17 @@ export class TrafficSignals {
       new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const lensY = [0.5 - 0.194, 0.5 - 0.484, 0.5 - 0.767].map((f) => f * 1.15);
     for (const head of this.vehicleHeads) for (let k = 0; k < 3; k++) this.lensOwner.push({ head, lens: k });
-    this.lenses = instanced(new THREE.PlaneGeometry(0.44, 0.44), additive(lensTexture()), this.lensOwner, ({ head, lens }) =>
+    this.lenses = instanced(new THREE.PlaneGeometry(0.44, 0.44), additive(
+        radialTexture(
+          [
+            [0, '#fff'],
+            [0.42, '#fff'],
+            [0.5, 'rgba(255,255,255,0.45)'],
+            [1, 'rgba(255,255,255,0)'],
+          ],
+          64,
+        ),
+      ), this.lensOwner, ({ head, lens }) =>
       atHead(head, lensY[lens], 0.03),
     );
     this.pedStop = instanced(new THREE.PlaneGeometry(0.26, 0.26), additive(figureTexture(false)), this.pedHeads, (h) =>
