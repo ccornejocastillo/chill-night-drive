@@ -15,7 +15,7 @@ const HOSTS = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube
 export function parseYouTubeLink(text: string): YouTubeLink | null {
   let url: URL;
   try {
-    url = new URL(text.trim().replace(/^(?!https?:\/\/)/, 'https://'));
+    url = new URL(text.trim().replace(/^(?!https?:\/\/)/i, 'https://'));
   } catch {
     return null;
   }

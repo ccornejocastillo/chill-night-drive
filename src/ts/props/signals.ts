@@ -111,7 +111,11 @@ export class TrafficSignals {
   private readonly signals: { x: number; z: number; a: number }[] = [];
   private readonly groupOf: Group[] = [];
   /** 0 for signals along their intersection's main axis, half a cycle for the cross street. */
+  private readonly baseAxisOffset: number[] = [];
+  /** The axis offset in use: the base one, or the leader's while a signal follows it (clearAhead). */
   private readonly axisOffset: number[] = [];
+  /** Signals currently following another signal of their intersection. */
+  private readonly following = new Set<number>();
   private readonly vehicleHeads: Head[] = [];
   private readonly pedHeads: Head[] = [];
   private readonly lensOwner: { head: Head; lens: number }[] = [];
@@ -141,7 +145,8 @@ export class TrafficSignals {
       let g = groups.find((G) => Math.hypot(G.x - cx, G.z - cz) < SIGNALS.groupRadius);
       if (!g) groups.push((g = { x: cx, z: cz, a, offset: random() * CYCLE }));
       this.groupOf.push(g);
-      this.axisOffset.push(Math.abs(Math.cos(a - g.a)) > 0.7 ? 0 : CYCLE / 2);
+      this.baseAxisOffset.push(Math.abs(Math.cos(a - g.a)) > 0.7 ? 0 : CYCLE / 2);
+      this.axisOffset.push(this.baseAxisOffset[si]);
       this.signals.push({ x: cx, z: cz, a });
 
       const ux = Math.cos(a);
@@ -256,7 +261,8 @@ export class TrafficSignals {
    * The car never runs a red. Signals ahead on the route, facing the car's direction: red or amber
    * at ~85 m skips to a few seconds before green (the cross street still gets its amber); under
    * 60 m, a green about to end is stretched. When the route turns inside an intersection and passes
-   * two of its signals on different axes, the farther one follows the nearer one, so both are green.
+   * two of its signals on different axes, the farther one follows the nearer one, so both are green;
+   * once the car is past it, it goes back to its own axis, so the cross streets alternate again.
    */
   private clearAhead(t: number, route: Route, s: number) {
     const { green, lookAhead, skipTo, extendWithin } = SIGNALS;
@@ -274,6 +280,7 @@ export class TrafficSignals {
         const leader = leaders.get(group);
         if (leader !== undefined) {
           this.axisOffset[i] = this.axisOffset[leader];
+          this.following.add(i);
           return;
         }
         leaders.set(group, i);
@@ -281,6 +288,15 @@ export class TrafficSignals {
         if (c >= green && c < CYCLE - skipTo) this.setPhase(i, t, CYCLE - skipTo);
         else if (d < extendWithin && c >= green - 3) this.setPhase(i, t, 5);
       });
+    }
+    // a follower that is no longer ahead and is not right next to the car has been passed (or the
+    // route went elsewhere): back to its own axis
+    const car = route.at(s);
+    for (const i of this.following) {
+      const { x, z } = this.signals[i];
+      if (seen.has(i) || Math.hypot(x - car.x, z - car.y) < 15) continue;
+      this.axisOffset[i] = this.baseAxisOffset[i];
+      this.following.delete(i);
     }
   }
 
