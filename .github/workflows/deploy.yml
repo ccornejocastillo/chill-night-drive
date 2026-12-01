@@ -1,11 +1,13 @@
 name: deploy
 
 # Type-checks and builds the game (npm run typecheck, npm run build; see package.json) and publishes
-# dist/ to GitHub Pages. Runs on every push to main. The Pages source must be "GitHub Actions"
-# (Settings › Pages), not the branch.
+# dist/ to GitHub Pages. Runs on every push to main. On pull requests (including Dependabot's) it only
+# type-checks and builds, so each PR shows whether it is safe to merge; nothing is published.
+# The Pages source must be "GitHub Actions" (Settings › Pages), not the branch.
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 # Read-only by default. Only the deploy job may publish: the build job runs third-party code
@@ -13,10 +15,11 @@ on:
 permissions:
   contents: read
 
-# One deploy at a time; a newer push waits for the running one instead of cancelling it
+# One deploy at a time; a newer push waits for the running one instead of cancelling it.
+# Pull requests run apart, and a newer push to the same PR cancels its older check.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -39,10 +42,12 @@ jobs:
       - run: npm run build
 
       - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
         with:
           path: dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10

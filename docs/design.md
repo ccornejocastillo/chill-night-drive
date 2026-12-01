@@ -107,7 +107,7 @@ The `prototype` branch holds the original single-file prototype (one `index.html
 - `npm run dev` rebuilds the JS and CSS on save and serves at `localhost:8000`. Reload the browser by hand. Changes to `index.html`, `assets/` or `data/` need a restart of `npm run dev` (they are copied once). esbuild does not check types, so keep the editor's TypeScript checks on or run `npm run typecheck`.
 - Assets and city data are copied as whole folders with `cp -r`, so new images or cities need no script changes.
 - `.github/workflows/deploy.yml` is the same as in `listening-map-site`:
-  - runs on push to `main` and on manual dispatch
+  - runs on push to `main` and on manual dispatch; on pull requests it only type-checks and builds (no upload, no deploy), so Dependabot PRs show whether they are safe to merge
   - `actions/checkout`, then `actions/setup-node` (Node 22, npm cache)
   - `npm ci`, then `npm run typecheck` (the build fails on type errors), then `npm run build`
   - `actions/upload-pages-artifact` with `dist`, then `actions/deploy-pages`
