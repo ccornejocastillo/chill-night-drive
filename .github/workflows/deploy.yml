@@ -8,10 +8,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Read-only by default. Only the deploy job may publish: the build job runs third-party code
+# (npm install scripts), so it never holds the Pages and OIDC token permissions.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # One deploy at a time; a newer push waits for the running one instead of cancelling it
 concurrency:
@@ -46,6 +46,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

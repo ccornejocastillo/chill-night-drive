@@ -1,0 +1,19 @@
+# Weekly check for new versions of the npm dependencies and the GitHub Actions in the deploy
+# workflow. Dependabot opens one pull request per ecosystem; nothing changes until it is merged.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
