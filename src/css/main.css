@@ -1,4 +1,7 @@
 /* Base page: full-screen canvas and a small title. Look: night blue, warm light, cyan accents; Space Grotesk. */
+/* The font is served with the site (npm @fontsource/space-grotesk), not from Google Fonts. */
+@import "@fontsource/space-grotesk/400.css";
+@import "@fontsource/space-grotesk/600.css";
 @import "./screen.css";
 :root { color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }

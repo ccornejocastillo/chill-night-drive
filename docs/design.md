@@ -96,7 +96,7 @@ The `prototype` branch holds the original single-file prototype (one `index.html
 {
   "scripts": {
     "copy": "rm -rf dist && mkdir -p dist && cp -r index.html assets data dist/",
-    "bundle": "esbuild assets/js/main=src/ts/main.ts assets/css/main=src/css/main.css --bundle --sourcemap --target=es2020 --outdir=dist",
+    "bundle": "esbuild assets/js/main=src/ts/main.ts assets/css/main=src/css/main.css --bundle --sourcemap --target=es2020 --loader:.woff2=file --loader:.woff=file --asset-names=assets/fonts/[name]-[hash] --outdir=dist",
     "build": "npm run copy && npm run bundle -- --minify",
     "dev": "npm run copy && npm run bundle -- --watch --servedir=dist --serve=8000",
     "typecheck": "tsc --noEmit"
@@ -106,6 +106,7 @@ The `prototype` branch holds the original single-file prototype (one `index.html
 
 - `npm run dev` rebuilds the JS and CSS on save and serves at `localhost:8000`. Reload the browser by hand. Changes to `index.html`, `assets/` or `data/` need a restart of `npm run dev` (they are copied once). esbuild does not check types, so keep the editor's TypeScript checks on or run `npm run typecheck`.
 - Assets and city data are copied as whole folders with `cp -r`, so new images or cities need no script changes.
+- The font (Space Grotesk 400 and 600) comes from npm `@fontsource/space-grotesk`, imported in `src/css/main.css`; esbuild copies its font files to `dist/assets/fonts/`. The site makes no request to Google Fonts.
 - `.github/workflows/deploy.yml` is the same as in `listening-map-site`:
   - runs on push to `main` and on manual dispatch; on pull requests it only type-checks and builds (no upload, no deploy), so Dependabot PRs show whether they are safe to merge
   - `actions/checkout`, then `actions/setup-node` (Node 22, npm cache)
@@ -355,7 +356,7 @@ Goal: fix what the first full project review (2026-11-30) found before adding mo
 2. Keyboard and screen readers: hidden panel out of the Tab order; error messages announced, and the panel stays open if YouTube fails; play/pause label follows its state; Space on a focused button presses it; "New route" out of the tab list.
 3. Pause renders once instead of every frame.
 4. Deploy workflow: Pages permissions only on the deploy job; Dependabot for npm and Actions. Still to do: Actions pinned to commit SHAs (needs network to look them up).
-5. Ship Space Grotesk with the site instead of loading it from Google Fonts.
+5. Ship Space Grotesk with the site instead of loading it from Google Fonts (npm `@fontsource/space-grotesk`).
 6. Tests: Vitest with tests for the link parser, route search (no U-turns) and `Route`; CI runs them before deploy (needs npm with network).
 7. Three.js r147 → r187 (and `@types/three`): `colorSpace` instead of `encoding`, `colorspace_fragment` in the custom shaders, and the color pipeline in §5.1 so the look stays the same. Needs npm with network to update `package-lock.json`.
 
