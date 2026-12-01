@@ -63,9 +63,18 @@ export function createPost(
   width: number,
   height: number,
 ): Post {
-  const composer = new EffectComposer(renderer);
+  // 8-bit buffers, as in three.js r147: the scene is clamped to 1 before bloom and grading. (Newer
+  // three.js defaults to half-float buffers, which keep the over-bright windows and lights and make
+  // the bloom much stronger than the look was tuned for.)
+  const target = new THREE.WebGLRenderTarget(width, height, { type: THREE.UnsignedByteType });
+  const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(width, height), BLOOM.strength, BLOOM.radius, BLOOM.threshold));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(width, height), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
+  // the bloom's own buffers too: 8-bit clamps the glow of the brightest lights as in r147
+  for (const rt of [bloom.renderTargetBright, ...bloom.renderTargetsHorizontal, ...bloom.renderTargetsVertical]) {
+    rt.texture.type = THREE.UnsignedByteType;
+  }
+  composer.addPass(bloom);
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
 

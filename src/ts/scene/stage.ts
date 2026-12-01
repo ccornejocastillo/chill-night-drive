@@ -2,6 +2,14 @@ import * as THREE from 'three';
 import { CAMERA, FOG, FRAME, GROUND, LIGHTS, RENDER } from '../config';
 import { createSky } from './sky';
 
+/**
+ * The look was authored on three.js r147, before color management: hex colors, vertex colors and
+ * shader constants are used as they are, without converting them from sRGB to linear. Turning
+ * color management off keeps that (textures are still decoded with their colorSpace). The scene
+ * renders into the composer's linear render targets and the grading pass writes the final image.
+ */
+THREE.ColorManagement.enabled = false;
+
 /** Background behind the sky dome; only visible for a moment before the first frame. */
 const SKY_FALLBACK = 0x060a18;
 
@@ -44,7 +52,6 @@ export function createStage(container: HTMLElement): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, RENDER.maxPixelRatio));
   renderer.setSize(size.width, size.height);
-  renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   container.prepend(renderer.domElement);
 

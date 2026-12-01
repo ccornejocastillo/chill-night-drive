@@ -193,7 +193,8 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 ### 5.1 Scene and look
 - **Background:** the sky is a gradient sphere: navy at the top, lighter and slightly amber at the horizon. Fog is `FogExp2(0x182238, 0.0065)`.
 - **Lighting:** a dim blue hemisphere light and a weak directional light (moon). The real light sources are emissive: windows, bulbs and traffic lights.
-- **Post-processing:** `RenderPass` → `UnrealBloomPass(0.7, 0.5, 0.7)` → grading pass.
+- **Color pipeline:** the look was authored on three.js r147 and kept on r187 by turning `ColorManagement` off (hex and shader colors are used as they are; textures are still decoded with their `colorSpace`) and 8-bit composer and bloom buffers (the scene is clamped to 1 before bloom and grading).
+- **Post-processing:** `RenderPass` → `UnrealBloomPass(0.3, 0.25, 0.7)` → grading pass. (The bloom was retuned from `0.7, 0.5` on r147: the newer bloom pass blurs wider.)
   - The grading pass applies:
     - exposure ×1.45 and a soft S-curve
     - teal shadows and amber highlights
@@ -354,6 +355,7 @@ Goal: fix what the first full project review (2026-11-30) found before adding mo
 4. Deploy workflow: Pages permissions only on the deploy job; Dependabot for npm and Actions; Actions pinned to commit SHAs (needs network to look them up).
 5. Ship Space Grotesk with the site instead of loading it from Google Fonts.
 6. Tests: Vitest with tests for the link parser, route search (no U-turns) and `Route`; CI runs them before deploy (needs npm with network).
+7. Three.js r147 → r187 (and `@types/three`): `colorSpace` instead of `encoding`, `colorspace_fragment` in the custom shaders, and the color pipeline in §5.1 so the look stays the same. Needs npm with network to update `package-lock.json`.
 
 Open, no fix yet: car-screen buttons and text are small on phones and do not grow with browser zoom. Revisit together with the YouTube player size (§9).
 

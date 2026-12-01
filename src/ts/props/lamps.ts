@@ -34,7 +34,7 @@ void main() {
   float hot = smoothstep(0.55, 0.75, lum) * step(0.5, c.r);
   gl_FragColor = vec4(mix(c.rgb * 0.85, c.rgb * bulbTint * bulbGain, hot), 1.0);
   #include <tonemapping_fragment>
-  #include <encodings_fragment>
+  #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
 
@@ -86,7 +86,7 @@ export class RouteLamps {
     this.geometry.instanceCount = 0;
 
     const map = new THREE.TextureLoader().load('assets/lamps.webp');
-    map.encoding = THREE.sRGBEncoding;
+    map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 4;
     const material = new THREE.ShaderMaterial({
       uniforms: THREE.UniformsUtils.merge([

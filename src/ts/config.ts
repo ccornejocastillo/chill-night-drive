@@ -38,7 +38,7 @@ export const LIGHTS = {
 
 export const GROUND = { color: 0x05080f, size: 6000 };
 
-export const BLOOM = { strength: 0.7, radius: 0.5, threshold: 0.7 };
+export const BLOOM = { strength: 0.3, radius: 0.25, threshold: 0.7 };
 
 export const GRADE = {
   exposure: 1.45,

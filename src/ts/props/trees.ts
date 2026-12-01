@@ -33,7 +33,7 @@ void main() {
   if (c.a < 0.5) discard;
   gl_FragColor = vec4(c.rgb * vTint, 1.0);
   #include <tonemapping_fragment>
-  #include <encodings_fragment>
+  #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
 
@@ -86,7 +86,7 @@ export function createTrees(city: CityData, blocked: (x: number, z: number) => b
   geometry.instanceCount = count;
 
   const map = new THREE.TextureLoader().load('assets/trees.webp');
-  map.encoding = THREE.sRGBEncoding;
+  map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   const material = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null } }]),

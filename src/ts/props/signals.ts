@@ -201,7 +201,7 @@ export class TrafficSignals {
     };
 
     const map = new THREE.TextureLoader().load('assets/signals.webp');
-    map.encoding = THREE.sRGBEncoding;
+    map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 4;
     const faces = new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, color: SIGNALS.faceTint });
     instanced(headGeometry(false), faces, this.vehicleHeads, (h) => atHead(h));

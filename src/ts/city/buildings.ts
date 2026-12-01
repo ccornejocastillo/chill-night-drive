@@ -78,7 +78,7 @@ function facadeTexture(kind: BuildingKind): THREE.CanvasTexture {
   }
 
   const t = new THREE.CanvasTexture(c);
-  t.encoding = THREE.sRGBEncoding;
+  t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   // extrude UVs are in meters: one texture tile covers ~51 m wide and ~100 m tall
   t.repeat.set(1 / 51, kind === 0 ? 1 / 100 : 1 / 109);

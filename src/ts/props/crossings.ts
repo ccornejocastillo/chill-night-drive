@@ -41,7 +41,7 @@ function zebraSignTexture(): THREE.CanvasTexture {
     c.stroke();
   }
   const t = new THREE.CanvasTexture(canvas);
-  t.encoding = THREE.sRGBEncoding;
+  t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
