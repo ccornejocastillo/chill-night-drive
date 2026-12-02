@@ -11,7 +11,7 @@ import { createRoads } from './city/roads';
 import { Cockpit } from './cockpit/cockpit';
 import { CAR, DRIVE, SCREEN } from './config';
 import type { CarBounds } from './drive/car';
-import { Keyboard } from './drive/keyboard';
+import { bindKeyboard, bindTouchArrows, combine, isTouchScreen, Pad, readGamepads } from './drive/controls';
 import { ManualPilot } from './drive/manual';
 import type { Mode, Pilot } from './drive/pilot';
 import { RoadFinder } from './drive/roads';
@@ -162,9 +162,16 @@ function choosePilot() {
     return;
   }
   const p = driver.route.at(0);
-  const keyboard = new Keyboard();
+  // arrows or WASD, the on-screen arrows on touch screens, and any gamepad, all at once
+  const keys = new Pad();
+  bindKeyboard(keys);
+  const touch = new Pad();
+  const arrows = $('arrows');
+  bindTouchArrows(touch, arrows.querySelectorAll<HTMLElement>('[data-dir]'));
+  arrows.hidden = !isTouchScreen();
+  const input = () => combine(keys.read(), touch.read(), readGamepads());
   const { bounds, finder, roads } = driveKit;
-  manual = new ManualPilot({ x: p.x, z: p.y, heading: driver.route.heading(4) }, () => keyboard.read(), bounds, roads, finder);
+  manual = new ManualPilot({ x: p.x, z: p.y, heading: driver.route.heading(4) }, input, bounds, roads, finder);
   pilot = manual;
 }
 

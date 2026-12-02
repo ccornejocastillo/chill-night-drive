@@ -90,3 +90,32 @@ canvas { display: block; }
 #start button:hover:not(:disabled) { background: rgba(20, 52, 80, 0.95); border-color: #5ad8ff; }
 #start button:focus-visible { outline: 2px solid #5ad8ff; outline-offset: 2px; }
 #start button:disabled { opacity: 0.6; cursor: default; border-style: dashed; }
+/* On-screen arrows (Drive mode, touch screens): ◀ ▶ under the left thumb, ▲ ▼ under the right one */
+#arrows { position: fixed; inset: auto 0 0 0; z-index: 2; pointer-events: none; }
+#arrows[hidden] { display: none; }
+#arrows .pair {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 12px;
+  pointer-events: auto;
+}
+#arrows .left { left: max(14px, env(safe-area-inset-left)); }
+/* the right pair sits a little higher, clear of the OpenStreetMap credit */
+#arrows .right { right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 22px); flex-direction: column; }
+#arrows button {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 1px solid rgba(90, 216, 255, 0.45);
+  background: rgba(6, 16, 32, 0.45);
+  color: rgba(216, 243, 255, 0.85);
+  font-size: 22px;
+  line-height: 1;
+  /* a held finger must not scroll, zoom, select text or open a menu */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#arrows button.held { background: rgba(90, 216, 255, 0.35); border-color: #5ad8ff; }
