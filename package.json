@@ -4,7 +4,7 @@
   "description": "Chill Night Drive: a chill night-driving game through real cities (OpenStreetMap), deployed to GitHub Pages",
   "scripts": {
     "copy": "rm -rf dist && mkdir -p dist && cp -r index.html assets data dist/",
-    "bundle": "esbuild assets/js/main=src/ts/main.ts assets/css/main=src/css/main.css --bundle --sourcemap --target=es2020 --outdir=dist",
+    "bundle": "esbuild assets/js/main=src/ts/main.ts assets/css/main=src/css/main.css --bundle --sourcemap --target=es2020 --loader:.woff2=file --loader:.woff=file --asset-names=assets/fonts/[name]-[hash] --outdir=dist",
     "build": "npm run copy && npm run bundle -- --minify",
     "dev": "npm run copy && npm run bundle -- --watch --servedir=dist --serve=8000",
     "typecheck": "tsc --noEmit"
@@ -15,6 +15,7 @@
     "typescript": "7.0.2"
   },
   "dependencies": {
+    "@fontsource/space-grotesk": "5.3.0",
     "three": "0.187.0"
   }
 }
