@@ -4,6 +4,7 @@ name: deploy
 # dist/ to GitHub Pages. Runs on every push to main. On pull requests (including Dependabot's) it only
 # type-checks, tests and builds, so each PR shows whether it is safe to merge; nothing is published.
 # The Pages source must be "GitHub Actions" (Settings › Pages), not the branch.
+# Actions are pinned to commit SHAs (the version in the comment); Dependabot updates both.
 on:
   push:
     branches: [main]
@@ -26,9 +27,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -42,7 +43,7 @@ jobs:
 
       - run: npm run build
 
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         if: github.event_name != 'pull_request'
         with:
           path: dist
@@ -60,4 +61,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

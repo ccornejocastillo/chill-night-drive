@@ -115,6 +115,7 @@ The `prototype` branch holds the original single-file prototype (one `index.html
   - `actions/upload-pages-artifact` with `dist`, then `actions/deploy-pages`
   - `concurrency: pages` without cancelling the running deploy
   - permissions: read-only for the workflow; only the `deploy` job gets `pages: write` and `id-token: write`
+  - every action is pinned to a commit SHA, with its version in a comment; Dependabot updates both
 - `.github/dependabot.yml` checks npm and the GitHub Actions weekly and opens one grouped pull request per ecosystem.
 `tsconfig.json`:
 
@@ -356,7 +357,7 @@ Goal: fix what the first full project review (2026-11-30) found before adding mo
 1. Bugs: traffic lights stay in phase after a turn (`signals.ts`); links with "Https://" rejected (`link.ts`).
 2. Keyboard and screen readers: hidden panel out of the Tab order; error messages announced, and the panel stays open if YouTube fails; play/pause label follows its state; Space on a focused button presses it; "New route" out of the tab list.
 3. Pause renders once instead of every frame.
-4. Deploy workflow: Pages permissions only on the deploy job; Dependabot for npm and Actions. Still to do: Actions pinned to commit SHAs (needs network to look them up).
+4. Deploy workflow: Pages permissions only on the deploy job; Dependabot for npm and Actions; Actions pinned to commit SHAs.
 5. Ship Space Grotesk with the site instead of loading it from Google Fonts (npm `@fontsource/space-grotesk`).
 6. Tests: Vitest with tests for the link parser, route search (no U-turns) and `Route`; CI runs them before deploy and on every pull request. Tests live next to the code as `*.test.ts`.
 7. Three.js r147 → r187 (and `@types/three`): `colorSpace` instead of `encoding`, `colorspace_fragment` in the custom shaders, and the color pipeline in §5.1 so the look stays the same. Needs npm with network to update `package-lock.json`.
