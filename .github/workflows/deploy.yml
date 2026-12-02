@@ -1,8 +1,8 @@
 name: deploy
 
-# Type-checks and builds the game (npm run typecheck, npm run build; see package.json) and publishes
+# Type-checks, tests and builds the game (npm run typecheck, npm test, npm run build; see package.json) and publishes
 # dist/ to GitHub Pages. Runs on every push to main. On pull requests (including Dependabot's) it only
-# type-checks and builds, so each PR shows whether it is safe to merge; nothing is published.
+# type-checks, tests and builds, so each PR shows whether it is safe to merge; nothing is published.
 # The Pages source must be "GitHub Actions" (Settings › Pages), not the branch.
 on:
   push:
@@ -38,6 +38,7 @@ jobs:
 
       # esbuild does not check types; a type error stops the deploy
       - run: npm run typecheck
+      - run: npm test
 
       - run: npm run build
 

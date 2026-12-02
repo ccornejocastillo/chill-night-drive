@@ -99,7 +99,8 @@ The `prototype` branch holds the original single-file prototype (one `index.html
     "bundle": "esbuild assets/js/main=src/ts/main.ts assets/css/main=src/css/main.css --bundle --sourcemap --target=es2020 --loader:.woff2=file --loader:.woff=file --asset-names=assets/fonts/[name]-[hash] --outdir=dist",
     "build": "npm run copy && npm run bundle -- --minify",
     "dev": "npm run copy && npm run bundle -- --watch --servedir=dist --serve=8000",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   }
 }
 ```
@@ -110,7 +111,7 @@ The `prototype` branch holds the original single-file prototype (one `index.html
 - `.github/workflows/deploy.yml` is the same as in `listening-map-site`:
   - runs on push to `main` and on manual dispatch; on pull requests it only type-checks and builds (no upload, no deploy), so Dependabot PRs show whether they are safe to merge
   - `actions/checkout`, then `actions/setup-node` (Node 22, npm cache)
-  - `npm ci`, then `npm run typecheck` (the build fails on type errors), then `npm run build`
+  - `npm ci`, then `npm run typecheck` (the build fails on type errors), then `npm test`, then `npm run build`
   - `actions/upload-pages-artifact` with `dist`, then `actions/deploy-pages`
   - `concurrency: pages` without cancelling the running deploy
   - permissions: read-only for the workflow; only the `deploy` job gets `pages: write` and `id-token: write`
@@ -357,7 +358,7 @@ Goal: fix what the first full project review (2026-11-30) found before adding mo
 3. Pause renders once instead of every frame.
 4. Deploy workflow: Pages permissions only on the deploy job; Dependabot for npm and Actions. Still to do: Actions pinned to commit SHAs (needs network to look them up).
 5. Ship Space Grotesk with the site instead of loading it from Google Fonts (npm `@fontsource/space-grotesk`).
-6. Tests: Vitest with tests for the link parser, route search (no U-turns) and `Route`; CI runs them before deploy (needs npm with network).
+6. Tests: Vitest with tests for the link parser, route search (no U-turns) and `Route`; CI runs them before deploy and on every pull request. Tests live next to the code as `*.test.ts`.
 7. Three.js r147 → r187 (and `@types/three`): `colorSpace` instead of `encoding`, `colorspace_fragment` in the custom shaders, and the color pipeline in §5.1 so the look stays the same. Needs npm with network to update `package-lock.json`.
 
 Open, no fix yet: car-screen buttons and text are small on phones and do not grow with browser zoom. Revisit together with the YouTube player size (§9).

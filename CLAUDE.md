@@ -14,6 +14,7 @@
 - **Install dependencies:** `npm ci`
 - **Develop:** `npm run dev`. It serves `dist/` at `http://localhost:8000` and rebuilds the JS and CSS on save; reload the browser by hand. Restart it after changing `index.html`, `assets/` or `data/`.
 - **Type-check:** `npm run typecheck` (`tsc --noEmit`). esbuild does not check types; CI runs this before building.
+- **Test:** `npm test` (Vitest; tests live next to the code as `*.test.ts`). CI runs them after the type-check, on pushes to `main` and on pull requests.
 - **Build:** `npm run build`, which writes to `dist/`. Never commit `dist/`.
 - **Rebuild a city:** `python3 tools/build_city.py <export.geojson> data/<city>/city.json [--coast]`
 - **Key a Nano Banana asset:** `python3 tools/key_asset.py <image> <output.webp> [--screen]` (`--screen` also darkens magenta screen areas)
