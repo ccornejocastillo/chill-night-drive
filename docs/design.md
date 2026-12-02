@@ -199,7 +199,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 - **Background:** the sky is a gradient sphere: navy at the top, lighter and slightly amber at the horizon. Fog is `FogExp2(0x182238, 0.0065)`.
 - **Lighting:** a dim blue hemisphere light and a weak directional light (moon). The real light sources are emissive: windows, bulbs and traffic lights.
 - **Color pipeline:** the look was authored on three.js r147 and kept on r187 by turning `ColorManagement` off (hex and shader colors are used as they are; textures are still decoded with their `colorSpace`) and 8-bit composer and bloom buffers (the scene is clamped to 1 before bloom and grading).
-- **Post-processing:** `RenderPass` → `UnrealBloomPass(0.3, 0.25, 0.7)` → grading pass. (The bloom was retuned from `0.7, 0.5` on r147: the newer bloom pass blurs wider.)
+- **Post-processing:** `RenderPass` → `UnrealBloomPass(0.3, 0.25, 0.7)` → grading pass. The scene renders with 4× MSAA, and lane markings and crossings fade into the asphalt between 25 and 80 m, so thin far lines do not flicker as the car moves. (The bloom was retuned from `0.7, 0.5` on r147: the newer bloom pass blurs wider.)
   - The grading pass applies:
     - exposure ×1.45 and a soft S-curve
     - teal shadows and amber highlights

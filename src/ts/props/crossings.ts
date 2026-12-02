@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CROSSINGS } from '../config';
+import { paint as roadPaint } from '../city/roads';
 import type { Crossing } from '../types';
 
 /** Blue zebra-crossing sign: white triangle with a walking figure over stripes. */
@@ -82,7 +83,7 @@ export function createCrossings(crossings: Crossing[]): THREE.Group {
   const sc = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   const y = CROSSINGS.height;
-  const paint = new THREE.MeshBasicMaterial({ color: CROSSINGS.color });
+  const paint = roadPaint(CROSSINGS.color);
 
   const stripe = new THREE.PlaneGeometry(2.6, 0.55).rotateX(-Math.PI / 2);
   const zebra = new THREE.InstancedMesh(stripe, paint, Math.max(1, stripes.length));

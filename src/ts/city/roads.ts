@@ -28,6 +28,28 @@ function dashes(line: THREE.Vector2[], width: number, y: number, on: number, off
 }
 
 /**
+ * Paint for lane markings. Far away a 10 cm line is thinner than a pixel and flickers as the car
+ * moves (aliasing), so the paint fades into the asphalt between `ROADS.paintFade` meters.
+ */
+export function paint(color: number): THREE.MeshBasicMaterial {
+  const material = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+  const [near, far] = ROADS.paintFade;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.asphalt = { value: new THREE.Color(ROADS.asphalt) };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vPaintDist;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvPaintDist = -mvPosition.z;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 asphalt;\nvarying float vPaintDist;')
+      .replace(
+        '#include <opaque_fragment>',
+        `#include <opaque_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, asphalt, smoothstep(${near.toFixed(1)}, ${far.toFixed(1)}, vPaintDist));`,
+      );
+  };
+  return material;
+}
+
+/**
  * Asphalt for every road, plus lane markings on roads with two or more lanes and on main roads:
  * white dashes between lanes, a double yellow center line on two-way roads and edge lines on main roads.
  */
@@ -62,7 +84,7 @@ export function createRoads(roads: Road[]): THREE.Group {
       new THREE.MeshStandardMaterial({ color: ROADS.asphalt, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide }),
     ),
   );
-  group.add(meshFromTriangles(white, new THREE.MeshBasicMaterial({ color: ROADS.white, side: THREE.DoubleSide })));
-  group.add(meshFromTriangles(yellow, new THREE.MeshBasicMaterial({ color: ROADS.yellow, side: THREE.DoubleSide })));
+  group.add(meshFromTriangles(white, paint(ROADS.white)));
+  group.add(meshFromTriangles(yellow, paint(ROADS.yellow)));
   return group;
 }

@@ -66,7 +66,7 @@ export function createPost(
   // 8-bit buffers, as in three.js r147: the scene is clamped to 1 before bloom and grading. (Newer
   // three.js defaults to half-float buffers, which keep the over-bright windows and lights and make
   // the bloom much stronger than the look was tuned for.)
-  const target = new THREE.WebGLRenderTarget(width, height, { type: THREE.UnsignedByteType });
+  const target = new THREE.WebGLRenderTarget(width, height, { type: THREE.UnsignedByteType, samples: 4 });
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(width, height), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
