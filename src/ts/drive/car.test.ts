@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { CAR } from '../config';
+import { Car, type CarBounds, type CarInput } from './car';
+
+const open: CarBounds = () => true;
+const DT = 1 / 60;
+
+/** Runs the car for `seconds` with the same input. */
+function drive(car: Car, input: CarInput, seconds: number, bounds: CarBounds = open, each?: () => void) {
+  for (let t = 0; t < seconds; t += DT) {
+    car.step(DT, input, bounds);
+    each?.();
+  }
+}
+
+describe('Car', () => {
+  it('speeds up towards about 120 km/h and never goes faster', () => {
+    const car = new Car(0, 0, 0);
+    let top = 0;
+    drive(car, { accel: 1, steer: 0 }, 120, open, () => (top = Math.max(top, car.speed)));
+    expect(car.speed * 3.6).toBeGreaterThan(110);
+    expect(top <= CAR.topSpeed).toBe(true);
+    // driving east: x grows, z stays
+    expect(car.x).toBeGreaterThan(1000);
+    expect(car.z).toBeCloseTo(0);
+  });
+
+  it('brakes to a stop without rolling back, then reverses slowly', () => {
+    const car = new Car(0, 0, 0);
+    drive(car, { accel: 1, steer: 0 }, 10);
+    // holding down: the car stops (passes through exactly 0, no jump into reverse), then backs up
+    let stopped = false;
+    let last = car.speed;
+    drive(car, { accel: -1, steer: 0 }, 5, open, () => {
+      if (car.speed === 0) stopped = true;
+      expect(last - car.speed <= (CAR.brake + 1) / 60).toBe(true);
+      last = car.speed;
+    });
+    expect(stopped).toBe(true);
+    drive(car, { accel: -1, steer: 0 }, 10);
+    expect(car.speed).toBeCloseTo(-CAR.reverseSpeed, 0);
+  });
+
+  it('coasts to a stop with no pedal', () => {
+    const car = new Car(0, 0, 0);
+    drive(car, { accel: 1, steer: 0 }, 5);
+    drive(car, { accel: 0, steer: 0 }, 120);
+    expect(car.speed).toBe(0);
+  });
+
+  it('turns right with right steering (heading grows: east towards south)', () => {
+    const car = new Car(0, 0, 0);
+    drive(car, { accel: 1, steer: 0 }, 3);
+    drive(car, { accel: 0.3, steer: 1 }, 1);
+    expect(car.heading).toBeGreaterThan(0.2);
+    expect(car.wheel).toBeGreaterThan(0);
+    expect(car.z).toBeGreaterThan(0);
+  });
+
+  it('does not turn while standing still', () => {
+    const car = new Car(0, 0, 0);
+    drive(car, { accel: 0, steer: 1 }, 2);
+    expect(car.heading).toBe(0);
+  });
+
+  it('turns less at high speed: grip limits the sideways push', () => {
+    const car = new Car(0, 0, 0);
+    drive(car, { accel: 1, steer: 0 }, 60);
+    let push = 0;
+    drive(car, { accel: 1, steer: 1 }, 3, open, () => (push = Math.max(push, Math.abs(car.lateral))));
+    expect(push <= CAR.maxLateral + 1e-9).toBe(true);
+  });
+
+  it('slides along an edge instead of crossing it', () => {
+    // a wall along z = 5; the car heads south-east into it
+    const wall: CarBounds = (_x, z) => z < 5;
+    const car = new Car(0, 0, Math.PI / 4);
+    drive(car, { accel: 1, steer: 0 }, 6, wall);
+    expect(car.z < 5).toBe(true);
+    expect(car.x).toBeGreaterThan(10);
+    // and loses speed to the friction of the curb
+    const free = new Car(0, 0, Math.PI / 4);
+    drive(free, { accel: 1, steer: 0 }, 6);
+    expect(free.speed).toBeGreaterThan(car.speed);
+  });
+
+  it('stops when it drives straight into an edge', () => {
+    const wall: CarBounds = (x) => x < 10;
+    const car = new Car(0, 0, 0);
+    drive(car, { accel: 1, steer: 0 }, 5, wall);
+    expect(car.x < 10).toBe(true);
+    expect(car.speed).toBeCloseTo(0, 0);
+  });
+});
