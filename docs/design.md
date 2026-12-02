@@ -381,6 +381,15 @@ Goal: let the player drive the car, as an alternative to the autopilot. Phase 5 
 4. On-screen arrows for touch screens (left/right on one side, up/down on the other, semi-transparent, only on touch devices) and gamepad support (Gamepad API).
 5. Later: collisions with buildings, trees, poles, traffic lights and other obstacles. Building footprints and tree and pole positions are already in `city.json`. To decide then: simple collisions of our own (footprint polygons, circles for trees and poles) or a physics engine (Rapier); and what a crash does in a chill game (a soft bump and a stop, no damage, no score).
 
+### Phase C · Our own city
+Goal: a fictional city designed for the game, instead of a crop of a real one (decided 2026-12-02, see §8.1). Why: control of the mood (long avenues, a curved coast road, a neon district), streets designed for driving (no awkward corners or tight L-turns), size and density we choose, complete data (every street has a speed limit, every building a height), and a closed street network: the OSM crop cuts every street that crosses its edge, so the car can reach the end of a street and find nothing.
+The city is still a `city.json` (§4.3), so every game system works unchanged. Santiago stays in `data/` as an alternative city.
+1. **Skeleton format.** The hand-designed part: coastline and sea, a ring road that encloses the city, the main avenues (name, lanes, speed limit) and the districts (polygons with a kind: downtown, residential, coast, park, later neon). GeoJSON with our own properties, so it can be drawn in any GeoJSON editor (geojson.io, JOSM) and diffed in git: `data/<city>/skeleton.geojson`.
+2. **Generator.** Fills each district from the skeleton: local streets, blocks, buildings with heights by district, parks, trees, lamps, traffic lights at the main crossings, crossings, signs, street names, and the autopilot `route` (for example a loop along the ring and the coast). Written in TypeScript so it shares `src/ts/types.ts`, is tested with Vitest, and can later run in the browser for tiles (Phase 7). Seeded random numbers: the same skeleton and seed always give the same city.
+3. **Closed network, tested.** A test over the street graph: no dead ends (every intersection connects to at least two streets) and every point reachable from every other, respecting one-way streets. Beyond the ring there is sea, hills or a wall of dark buildings, never the end of the world.
+4. **First city.** A small city (about 1.5 × 1.5 km) with the coast road, the ring, a downtown, a residential district and a park; it becomes the default. Tune it by driving it in both modes. How to pick Santiago instead is decided here.
+5. **Later:** the neon district (its own lights and signs), and elevation: a tunnel, roads over roads, hills. Elevation is a change to the `city.json` format (today the city is flat, §9), so it gets its own design first.
+
 ### Phase 5 · Final look
 Frozen (2026-12-02) while Phase D is under way.
 1. Wet road: stretched reflections under lamps, traffic lights and signs.
@@ -413,17 +422,13 @@ Measure the frame rate on a phone first, and do it when a city large enough asks
 Ideas that are not committed to any phase yet. Each one gets decided later, with its own design notes.
 
 ### 8.1 Our own city
-At some point we may want to build our own city (our own map) instead of, or alongside, real cities from OpenStreetMap. Examples:
-- a fictional city designed for the game's mood
-- a stylized mix of real places
-- a hand-tuned version of a real neighborhood
+**Decided (2026-12-02):** build our own city, a fictional one designed for the game's mood, as Phase C. It is made from a hand-drawn skeleton (coast, ring road, avenues, districts) plus a generator that fills the districts. Real cities stay as an alternative: Santiago remains in `data/`, and Phase 7 (a city from OSM for an address the user types) still applies.
 
-**Not decided:** whether to do it, how the map would be made (a map editor, procedural generation, or hand-editing OSM data in a tool like JOSM), and whether it replaces or complements real cities.
-
-**What keeps the door open today:** the game only reads `city.json` (§4.3). As long as a custom map can be exported to that same format, every game system works unchanged. Changes to the format should keep this in mind and avoid depending on OSM-only details.
+**What keeps both working:** the game only reads `city.json` (§4.3). Changes to the format should not depend on OSM-only details.
 
 ## 9. Known issues
 - Flat terrain: no hills or slopes.
+- Streets that cross the edge of the OSM crop just end; Phase C's closed network fixes this for our own city.
 - Road widths without `lanes` are approximate, so some sidewalks or trees can look slightly off.
 - Some chained routes are short in areas with few avenues.
 - YouTube is blocked in the Claude preview.
