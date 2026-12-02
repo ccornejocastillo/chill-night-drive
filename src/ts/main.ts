@@ -1,5 +1,6 @@
-// Entry point (docs/design.md §7). Phase 4.1: the endless drive through Santiago from inside the
-// car, through a full streetscape, with your own music from YouTube on the car screen.
+// Entry point (docs/design.md §7). Phase D.1: the endless drive through Santiago from inside the
+// car, through a full streetscape, with your own music from YouTube on the car screen. On entry
+// the player picks Relaxed (the autopilot) or Drive (manual, coming in Phase D.2).
 
 import { createBuildings } from './city/buildings';
 import { ChannelMask, createChannels } from './city/channels';
@@ -9,6 +10,7 @@ import { roadMask } from './city/mask';
 import { createRoads } from './city/roads';
 import { Cockpit } from './cockpit/cockpit';
 import { DRIVE, SCREEN } from './config';
+import type { Mode, Pilot } from './drive/pilot';
 import { createCrossings } from './props/crossings';
 import { RouteLamps } from './props/lamps';
 import { createShopSigns } from './props/shops';
@@ -70,6 +72,10 @@ addEventListener('resize', () => {
 });
 
 let driver: Driver | null = null;
+/** Who drives: for now always the autopilot (the manual pilot arrives in Phase D.2). */
+let pilot: Pilot | null = null;
+/** Chosen on entry, fixed for the visit; nothing moves until it is chosen. */
+let mode: Mode | null = null;
 let planner: Planner | null = null;
 /** Whether the next route has already been requested for the current one. */
 let chained = false;
@@ -121,6 +127,8 @@ $('linkForm').addEventListener('submit', (e) => {
 });
 
 addEventListener('keydown', (e) => {
+  // the shortcuts work once a mode is chosen
+  if (!mode) return;
   // typing a link must not pause the game or start a new route, and Space on a focused button presses it
   if (e.target instanceof HTMLInputElement) return;
   if (e.key === ' ' && e.target instanceof HTMLButtonElement) return;
@@ -130,10 +138,17 @@ addEventListener('keydown', (e) => {
   } else if (e.key === 'h' || e.key === 'H') hud.classList.toggle('hidden');
   else if (e.key === 'r' || e.key === 'R') newRoute();
 });
-// hide the panel after a while, unless someone is using it with the keyboard
-setTimeout(() => {
-  if (!hud.contains(document.activeElement)) hud.classList.add('hidden');
-}, 6000);
+// choose how to drive; the panel hides after a while, unless someone is using it with the keyboard
+const start = $('start');
+const choose = (m: Mode) => {
+  mode = m;
+  start.remove();
+  setTimeout(() => {
+    if (!hud.contains(document.activeElement)) hud.classList.add('hidden');
+  }, 6000);
+};
+$('modeRelaxed').addEventListener('click', () => choose('relaxed'));
+$('modeRelaxed').focus();
 
 loadCity('santiago')
   .then((city) => {
@@ -159,6 +174,7 @@ loadCity('santiago')
     planner = new Planner(city);
     const first = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
     driver = new Driver(first, city.roads);
+    pilot = driver;
     screen = new CarScreen($('scr'), city);
     layout();
     msg.remove();
@@ -173,9 +189,10 @@ let last = performance.now();
 function tick(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (!paused) clock += dt;
-  if (driver) {
-    if (!paused) driver.update(dt);
+  const running = !paused && mode !== null;
+  if (running) clock += dt;
+  if (driver && pilot) {
+    if (running) pilot.update(dt);
     // chain the next route well before this one ends
     if (!chained && driver.s > driver.route.length - DRIVE.chainBeforeEnd) {
       chained = true;
@@ -195,13 +212,13 @@ function tick(now: number) {
         fading = false;
       }, 900);
     }
-    driver.placeCamera(stage.camera, dt);
-    cockpit.update(paused ? 0 : dt, driver.turn, driver.v * 3.6);
-    screen?.update(now, driver.route, driver.s, driver.limit);
+    pilot.placeCamera(stage.camera, dt);
+    cockpit.update(running ? dt : 0, pilot.steer, pilot.speed * 3.6);
+    screen?.update(now, driver.route, driver.s, pilot.limit);
     lamps?.follow(driver.route);
     signals?.update(now, clock, driver.route, driver.s);
   }
-  if (!paused || framesToDraw > 0) {
+  if (running || framesToDraw > 0) {
     framesToDraw--;
     stage.sky.position.copy(stage.camera.position);
     distance.update(stage.camera, now / 1000);

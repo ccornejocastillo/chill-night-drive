@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CAMERA, DRIVE } from '../config';
+import type { Pilot } from '../drive/pilot';
 import type { Road } from '../types';
 import type { Route } from './route';
 
@@ -28,10 +29,11 @@ function laneOffset(road: Road | undefined): number {
 }
 
 /**
- * Drives along a route: speed follows the OSM limit (slowing down before slower stretches and
- * curves), the camera sits in the lane at eye height, looks ahead and leans slightly in curves.
+ * The autopilot (Relaxed mode): drives along a route. Speed follows the OSM limit (slowing down
+ * before slower stretches and curves), the camera sits in the lane at eye height, looks ahead and
+ * leans slightly in curves.
  */
-export class Driver {
+export class Driver implements Pilot {
   /** Distance along the route, m. */
   s = 0;
   /** Speed, m/s. */
@@ -67,8 +69,12 @@ export class Driver {
     this.s += this.v * dt;
   }
 
+  get speed(): number {
+    return this.v;
+  }
+
   /** Change of heading over the next ~12 m, radians (positive = turning right). Drives the steering wheel. */
-  get turn(): number {
+  get steer(): number {
     return angleDiff(this.route.heading(this.s + 10), this.route.heading(this.s - 2));
   }
 
@@ -83,7 +89,7 @@ export class Driver {
     camera.position.set(p.x - Math.sin(hp) * this.lane, CAMERA.eyeHeight, p.y + Math.cos(hp) * this.lane);
     this.look.set(q.x - Math.sin(hq) * this.lane, 2.2, q.y + Math.cos(hq) * this.lane);
     camera.lookAt(this.look);
-    const dh = this.turn;
+    const dh = this.steer;
     const target = Math.max(-DRIVE.maxRoll, Math.min(DRIVE.maxRoll, Math.atan((this.v * this.v * dh) / 12 / 9.8) * 0.12));
     this.roll += (target - this.roll) * Math.min(1, dt * 2.5);
     camera.rotateZ(this.roll);
