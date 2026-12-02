@@ -367,7 +367,16 @@ Open, no fix yet: car-screen buttons and text are small on phones and do not gro
 
 Review memory lives in `.claude/review/PROJECT-REVIEW.md` (committed); the rest of `.claude/review/` is ignored.
 
+### Phase D · Take the wheel
+Goal: let the player drive the car, as an alternative to the autopilot. Phase 5 is frozen until this is done.
+1. Choose on entry: **Relaxed** (the autopilot, as today) or **Drive** (manual), fixed for the visit. "Who drives" becomes a pilot interface with two implementations that give the same outputs (position, heading, speed, steering), so the camera, wheel, needles and mirrors work with either. Relaxed must behave exactly as before; covered by tests.
+2. Keyboard driving: arrows or WASD (up accelerates, down brakes and then reverses, left/right steer). Simple car model: acceleration, braking, steering that depends on speed, inertia. Speed is free up to the car's top speed (about 120 km/h); the road's limit is a guide, not a cap: the sign on the car screen shows it and the speedometer needle turns amber above it, with no penalty. Any street of the map, not only the main roads. No crashes: leaving the carriageway slides the car softly along the curb. "Can the car be here?" is a separate piece, so D.5 can replace it.
+3. The city without a planned route, in Drive mode: lamps on the streets near the car; the map shows where the car is, with no route; the street name comes from the road under the car; traffic lights keep their real cycle (no green-ahead, so the car can meet a red).
+4. On-screen arrows for touch screens (left/right on one side, up/down on the other, semi-transparent, only on touch devices) and gamepad support (Gamepad API).
+5. Later: collisions with buildings, trees, poles, traffic lights and other obstacles. Building footprints and tree and pole positions are already in `city.json`. To decide then: simple collisions of our own (footprint polygons, circles for trees and poles) or a physics engine (Rapier); and what a crash does in a chill game (a soft bump and a stop, no damage, no score).
+
 ### Phase 5 · Final look
+Frozen (2026-12-02) while Phase D is under way.
 1. Wet road: stretched reflections under lamps, traffic lights and signs.
 2. Optional rain with drops on the windshield.
 3. Landmark buildings with their own lighting (Gran Torre Costanera, Titanium, etc.).
