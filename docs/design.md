@@ -230,12 +230,13 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
   - painted sprites (`trees.webp` atlas), cylindrical (rotate on Y only)
   - size depends on species, with random variation
   - if a trunk lands on a carriageway, it is moved up to 4.5 m or dropped
-- **Route lamps:** sprites from the `lamps.webp` atlas.
+- **Street lamps:** sprites from the `lamps.webp` atlas.
   - Type depends on the street:
     - double-arm on wide two-way avenues
     - heritage or short post on narrow streets
   - Mirrored by side so the arm points at the road.
   - Placed at half the road width plus the sidewalk; never on a carriageway or over a channel.
+  - Relaxed lights the current route. Drive lights every street within 240 m of the car (one lamp every 26 m, alternating sides, at most 500); each lamp has a fixed spot on its street, so moving on only adds lamps ahead and drops far ones in the fog. They are re-placed every 40 m.
   - Amber sodium bulb with a light pool on the ground.
 - **Traffic lights:** 3D heads with painted faces from the `signals.webp` atlas (front, back, profile, pedestrian head and its profile).
   - One head per traffic direction, mounted in front of the pole.

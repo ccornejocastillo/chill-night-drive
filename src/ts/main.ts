@@ -16,7 +16,7 @@ import { ManualPilot } from './drive/manual';
 import type { Mode, Pilot } from './drive/pilot';
 import { RoadFinder } from './drive/roads';
 import { createCrossings } from './props/crossings';
-import { RouteLamps } from './props/lamps';
+import { StreetLamps } from './props/lamps';
 import { createShopSigns } from './props/shops';
 import { TrafficSignals } from './props/signals';
 import { createTrees } from './props/trees';
@@ -47,7 +47,7 @@ const distance = new Distance();
 stage.scene.add(distance.group);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
 let screen: CarScreen | null = null;
-let lamps: RouteLamps | null = null;
+let lamps: StreetLamps | null = null;
 let signals: TrafficSignals | null = null;
 
 /** Lays the cockpit over the canvas and the touchscreen over the painted one. */
@@ -207,7 +207,7 @@ loadCity('santiago')
     const roads = roadMask(city.roads);
     const blocked = (x: number, z: number) => roads.at(x, z) || mask.holeAt(x, z);
     stage.scene.add(createTrees(city, blocked));
-    lamps = new RouteLamps(city.roads, blocked);
+    lamps = new StreetLamps(city.roads, blocked);
     stage.scene.add(lamps.group);
     stage.scene.add(createCrossings(city.cross));
     signals = new TrafficSignals(city.signals);
@@ -270,7 +270,8 @@ function tick(now: number) {
       screen?.update(now, driver.route, driver.s, pilot.limit);
       signals?.update(now, clock, driver.route, driver.s);
     }
-    lamps?.follow(driver.route);
+    if (manual) lamps?.around(manual.car.x, manual.car.z);
+    else lamps?.follow(driver.route);
   }
   if (running || framesToDraw > 0) {
     framesToDraw--;

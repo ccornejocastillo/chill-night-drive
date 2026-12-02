@@ -138,6 +138,9 @@ export const LAMPS = {
   /** One lamp every `spacing` meters along the route, alternating sides, at most `max`. */
   spacing: 26,
   max: 500,
+  /** Drive mode: lamps on every street within `radius` meters, re-placed after `refresh` meters. */
+  radius: 240,
+  refresh: 40,
   /**
    * Atlas `lamps.webp` (2048×768), by type: 0 LED single arm, 1 LED double arm, 2 heritage, 3 short post.
    * u0–u1 and v1 locate the picture, aspect is its width over height, pole the x of the pole (fraction

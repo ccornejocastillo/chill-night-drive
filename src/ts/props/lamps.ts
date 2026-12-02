@@ -38,9 +38,44 @@ void main() {
   #include <fog_fragment>
 }`;
 
+/** A lamp spot: a point on a road centerline, the road's direction there, and which side. */
+export interface Site {
+  x: number;
+  z: number;
+  h: number;
+  side: 1 | -1;
+  road: number;
+  /** Mixes the lamp types deterministically. */
+  seed: number;
+}
+
+/** Every lamp spot of the city: one every `spacing` meters along each street (the first 10 m in), alternating sides. */
+export function streetSites(roads: Road[], spacing: number): Site[] {
+  const sites: Site[] = [];
+  roads.forEach(([, flat], r) => {
+    let walked = 0;
+    let next = 10;
+    let k = 0;
+    for (let i = 0; i + 3 < flat.length; i += 2) {
+      const [ax, az, bx, bz] = [flat[i], flat[i + 1], flat[i + 2], flat[i + 3]];
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len === 0) continue;
+      const h = Math.atan2(bz - az, bx - ax);
+      while (next <= walked + len) {
+        const t = (next - walked) / len;
+        sites.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, h, side: k % 2 ? 1 : -1, road: r, seed: r * 4099 + k });
+        next += spacing;
+        k++;
+      }
+      walked += len;
+    }
+  });
+  return sites;
+}
+
 /**
  * Lamp type by street: double arm on wide two-way avenues, heritage lamps and short posts on
- * narrow streets, single-arm LED elsewhere. `i` mixes them deterministically along the route.
+ * narrow streets, single-arm LED elsewhere. `i` mixes them deterministically.
  */
 function lampType(road: Road | undefined, i: number): number {
   const lanes = road ? road[3] : 2;
@@ -53,12 +88,12 @@ function lampType(road: Road | undefined, i: number): number {
 }
 
 /**
- * Street lamps along the current route (docs/design.md §5.3): painted sprites from `lamps.webp`,
- * mirrored by side so the arm points at the road, with an amber light pool under each bulb.
- * They stand at the edge of the real road (half its width plus the sidewalk), never on a
- * carriageway or over a channel. Re-placed every time the route changes.
+ * Street lamps (docs/design.md §5.3): painted sprites from `lamps.webp`, mirrored by side so the
+ * arm points at the road, with an amber light pool under each bulb. They stand at the edge of the
+ * real road (half its width plus the sidewalk), never on a carriageway or over a channel. Relaxed
+ * mode lights the current route; Drive mode lights every street near the car.
  */
-export class RouteLamps {
+export class StreetLamps {
   readonly group = new THREE.Group();
   private readonly geometry = new THREE.InstancedBufferGeometry();
   private readonly offset: THREE.InstancedBufferAttribute;
@@ -66,6 +101,9 @@ export class RouteLamps {
   private readonly uv: THREE.InstancedBufferAttribute;
   private readonly pools: THREE.InstancedMesh;
   private route: Route | null = null;
+  /** Where the lamps were last placed around the car (Drive mode). */
+  private center: [number, number] | null = null;
+  private allSites: Site[] | null = null;
 
   constructor(
     private readonly roads: Road[],
@@ -124,22 +162,50 @@ export class RouteLamps {
   follow(route: Route) {
     if (route === this.route) return;
     this.route = route;
+    this.center = null;
     const n = Math.min(LAMPS.max, Math.floor(route.length / LAMPS.spacing));
+    const sites: Site[] = [];
+    for (let i = 0; i < n; i++) {
+      const s = i * LAMPS.spacing + 10;
+      const p = route.at(s);
+      sites.push({ x: p.x, z: p.y, h: route.heading(s), side: i % 2 ? 1 : -1, road: route.roadAt(s), seed: i });
+    }
+    this.place(sites);
+  }
+
+  /**
+   * Places the lamps on every street within `LAMPS.radius` of (x, z), for Drive mode, where there
+   * is no route. Each lamp has a fixed spot on its street, so moving on only adds lamps ahead and
+   * drops the ones far behind, out in the fog. Re-placed after the car moves `LAMPS.refresh` meters.
+   */
+  around(x: number, z: number) {
+    if (this.center && Math.hypot(x - this.center[0], z - this.center[1]) < LAMPS.refresh) return;
+    this.center = [x, z];
+    this.route = null;
+    this.allSites ??= streetSites(this.roads, LAMPS.spacing);
+    const r2 = LAMPS.radius * LAMPS.radius;
+    const near = this.allSites
+      .map((site) => ({ site, d: (site.x - x) ** 2 + (site.z - z) ** 2 }))
+      .filter(({ d }) => d < r2)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, LAMPS.max)
+      .map(({ site }) => site);
+    this.place(near);
+  }
+
+  /** Puts a lamp at each site, at the edge of its road, with a light pool under each bulb. */
+  private place(sites: Site[]) {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const pos = new THREE.Vector3();
     const scale = new THREE.Vector3();
     let pools = 0;
-    for (let i = 0; i < n; i++) {
-      const s = i * LAMPS.spacing + 10;
-      const p = route.at(s);
-      const h = route.heading(s);
-      const side = i % 2 ? 1 : -1;
+    sites.forEach(({ x: px, z: pz, h, side, road: r, seed }, i) => {
       // unit vector to the right of travel
       const rx = -Math.sin(h);
       const rz = Math.cos(h);
-      const road = this.roads[route.roadAt(s)];
-      const type = LAMPS.atlas[lampType(road, i)];
+      const road = this.roads[r];
+      const type = LAMPS.atlas[lampType(road, seed)];
       const w = type.height * type.aspect;
       // on the right, mirror the picture so the arm points back at the road
       const flip = side > 0;
@@ -149,8 +215,8 @@ export class RouteLamps {
       let x = NaN;
       let z = NaN;
       for (let k = 0; k < 3; k++, d += 3) {
-        const cx = p.x + rx * d * side;
-        const cz = p.y + rz * d * side;
+        const cx = px + rx * d * side;
+        const cz = pz + rz * d * side;
         if (!this.blocked(cx, cz)) {
           [x, z] = [cx, cz];
           break;
@@ -158,7 +224,7 @@ export class RouteLamps {
       }
       if (Number.isNaN(x)) {
         this.size.setXYZ(i, 0, 0, 0);
-        continue;
+        return;
       }
       this.offset.setXYZ(i, x, 0, z);
       this.size.setXYZ(i, w, type.height, flip ? 1 - type.pole : type.pole);
@@ -171,9 +237,9 @@ export class RouteLamps {
         m.compose(pos.set(x - rx * side * reach, LAMPS.pool.height, z - rz * side * reach), q, scale.set(size, 1, size));
         this.pools.setMatrixAt(pools++, m);
       }
-    }
+    });
     for (const a of [this.offset, this.size, this.uv]) a.needsUpdate = true;
-    this.geometry.instanceCount = n;
+    this.geometry.instanceCount = sites.length;
     this.pools.count = pools;
     this.pools.instanceMatrix.needsUpdate = true;
   }
