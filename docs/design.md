@@ -279,7 +279,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 - **Tabs:** Map / Music, plus a **New route** button.
 - **Map:** a 2D canvas with streets, parks and water, heading up around the car, the route in yellow, the current street name and the speed-limit sign.
 - **Music:** YouTube player.
-  - The link is pasted in the top panel (saved in `localStorage` from Phase 4.2). It can be a playlist, a single video (it loops) or a video inside a playlist (it starts there and goes on with the list).
+  - The link is pasted in the top panel and lasts for the visit; it is not saved. It can be a playlist, a single video (it loops) or a video inside a playlist (it starts there and goes on with the list).
   - Without a link, the Music tab shows how to add one; play opens the top panel and the other buttons are disabled.
   - The player always lives on the car screen, at any window size (decision for now, see §9).
 - **YouTube rules:**
@@ -350,10 +350,11 @@ Goal: the city feels alive and real.
 ### Phase 4 · Music
 Goal: drive with your own music.
 1. Music tab: paste a YouTube playlist, video or video inside a playlist; player on the touchscreen, previous/play/next, now-playing line.
-2. Fullscreen and the player's minimum size; remember the playlist and the last tab.
+
+Dropped (2026-12-02): fullscreen, and remembering the link and the last tab between visits.
 
 ### Phase R · Review fixes
-Goal: fix what the first full project review (2026-11-30) found before adding more features. Comes before Phase 4.2.
+Goal: fix what the first full project review (2026-11-30) found before adding more features.
 1. Bugs: traffic lights stay in phase after a turn (`signals.ts`); links with "Https://" rejected (`link.ts`).
 2. Keyboard and screen readers: hidden panel out of the Tab order; error messages announced, and the panel stays open if YouTube fails; play/pause label follows its state; Space on a focused button presses it; "New route" out of the tab list.
 3. Pause renders once instead of every frame.
