@@ -288,6 +288,8 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
   - minimum size is 200×200 px: the player on the car screen is shorter than that in most windows (see §9)
 
 ### 5.7 Controls
+On entry the player chooses **Relaxed** (the autopilot) or **Drive** (manual, Phase D), fixed for the visit. Nothing moves and the shortcuts below are off until a mode is chosen.
+
 | Input | Action |
 |---|---|
 | Space | Pause |

@@ -65,6 +65,13 @@
   <div id="fade"></div>
   <div id="rot">Turn your phone sideways to see the whole car.</div>
   <div id="msg" role="status">Loading the city…</div>
+  <div id="start" role="dialog" aria-modal="true" aria-labelledby="startTitle">
+    <h2 id="startTitle">How do you want to drive?</h2>
+    <div class="modes">
+      <button type="button" id="modeRelaxed"><b>Relaxed</b><span>The car drives itself. Just look at the city.</span></button>
+      <button type="button" id="modeDrive" disabled><b>Drive</b><span>Take the wheel. Coming soon.</span></button>
+    </div>
+  </div>
   <div id="osm">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div>
 </div>
 <script src="assets/js/main.js"></script>
