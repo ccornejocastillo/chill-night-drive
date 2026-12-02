@@ -14,8 +14,9 @@ function segmentDistance2(px: number, pz: number, ax: number, az: number, bx: nu
 }
 
 /**
- * Finds the road under a point, for Drive mode, where there is no planned route: its speed limit
- * and street name come from the nearest road centerline. Segments are bucketed in a 20 m grid.
+ * The roads for Drive mode, where there is no planned route: whether a point is on a carriageway,
+ * and which road is under it (for its speed limit and street name). Segments are bucketed in a
+ * 20 m grid; roads wider than 2 × 20 m minus the margin would need a bigger search.
  */
 export class RoadFinder {
   private readonly grid = new Map<string, [road: number, i: number][]>();
@@ -36,6 +37,23 @@ export class RoadFinder {
           }
       }
     });
+  }
+
+  /**
+   * Whether (x, z) is on a carriageway: within half its width plus `margin` of some road's
+   * centerline. Exact (no raster), so the edge is smooth at any angle.
+   */
+  onRoad(x: number, z: number, margin: number): boolean {
+    const cx = Math.floor(x / CELL);
+    const cz = Math.floor(z / CELL);
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++)
+        for (const [r, k] of this.grid.get(`${cx + i},${cz + j}`) ?? []) {
+          const [w, f] = this.roads[r];
+          const reach = w / 2 + margin;
+          if (segmentDistance2(x, z, f[k], f[k + 1], f[k + 2], f[k + 3]) <= reach * reach) return true;
+        }
+    return false;
   }
 
   /** Index of the road whose centerline is nearest to (x, z) within `max` meters, or -1. */

@@ -1,9 +1,13 @@
 import { CAR } from '../config';
 
-/** What the player asks for: `accel` from -1 (brake, then reverse) to 1 (throttle), `steer` from -1 (left) to 1 (right). */
+/**
+ * What the player asks for: `accel` from -1 (brake, then reverse) to 1 (throttle), `steer` from
+ * -1 (left) to 1 (right), and the speed limit of the road (m/s), past which the throttle eases off.
+ */
 export interface CarInput {
   accel: number;
   steer: number;
+  limit?: number;
 }
 
 /** Whether the car's center may be at (x, z). Drive mode keeps it on the carriageways (Phase D.5 adds obstacles). */
@@ -37,7 +41,10 @@ export class Car {
     let nv = v;
     if (a > 0) {
       if (v < 0) nv = Math.min(0, v + CAR.brake * a * dt);
-      else nv = v + CAR.accel * a * (1 - Math.max(v, 0) / CAR.topSpeed) * dt;
+      else {
+        const ease = input.limit !== undefined && v >= input.limit ? CAR.overLimitAccel : 1;
+        nv = v + CAR.accel * ease * a * (1 - Math.max(v, 0) / CAR.topSpeed) * dt;
+      }
     } else if (a < 0) {
       if (v > 0) nv = Math.max(0, v + CAR.brake * a * dt);
       else nv = v + CAR.reverseAccel * a * (1 - Math.max(-v, 0) / CAR.reverseSpeed) * dt;
@@ -67,13 +74,25 @@ export class Car {
       this.z += dz;
       return;
     }
-    // keep the part of the step along the edge; if almost nothing is left, it was head-on: stop
+    // slide: try directions turned 15°, 30° … 75° from the motion, either way, and keep the part of
+    // the step along the first free one (the edge's line); if none is free, it was head-on: stop
     const len = Math.hypot(dx, dz);
-    const alongX = Math.abs(dx) > 0.2 * len && bounds(this.x + dx, this.z);
-    const alongZ = Math.abs(dz) > 0.2 * len && bounds(this.x, this.z + dz);
-    if (alongX && (!alongZ || Math.abs(dx) >= Math.abs(dz))) this.x += dx;
-    else if (alongZ) this.z += dz;
-    else {
+    const dir = Math.atan2(dz, dx);
+    let moved = false;
+    for (let k = 1; k <= 5 && !moved; k++) {
+      const off = (k * Math.PI) / 12;
+      for (const a of [dir + off, dir - off]) {
+        const nx = this.x + Math.cos(a) * len * Math.cos(off);
+        const nz = this.z + Math.sin(a) * len * Math.cos(off);
+        if (bounds(nx, nz)) {
+          this.x = nx;
+          this.z = nz;
+          moved = true;
+          break;
+        }
+      }
+    }
+    if (!moved) {
       this.speed = 0;
       return;
     }

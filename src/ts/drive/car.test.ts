@@ -25,6 +25,23 @@ describe('Car', () => {
     expect(car.z).toBeCloseTo(0);
   });
 
+  it('with ↑ held, reaches the speed limit and then creeps past it slowly', () => {
+    const limit = 50 / 3.6;
+    const car = new Car(0, 0, 0);
+    let reached = -1;
+    let t = 0;
+    drive(car, { accel: 1, steer: 0, limit }, 15, open, () => {
+      t += DT;
+      if (reached < 0 && car.speed >= limit) reached = t;
+    });
+    expect(reached > 0 && reached < 10).toBe(true);
+    // five seconds after reaching it, still close to the limit
+    expect(car.speed * 3.6 < 58).toBe(true);
+    // but holding on, the car does go faster
+    drive(car, { accel: 1, steer: 0, limit }, 60);
+    expect(car.speed * 3.6).toBeGreaterThan(65);
+  });
+
   it('brakes to a stop without rolling back, then reverses slowly', () => {
     const car = new Car(0, 0, 0);
     drive(car, { accel: 1, steer: 0 }, 10);
@@ -82,6 +99,16 @@ describe('Car', () => {
     const free = new Car(0, 0, Math.PI / 4);
     drive(free, { accel: 1, steer: 0 }, 6);
     expect(free.speed).toBeGreaterThan(car.speed);
+  });
+
+  it('slides along an edge at any angle, not only along the x and z axes', () => {
+    // a wall along a line at 30°; the car heads into it at a shallow angle
+    const a = Math.PI / 6;
+    const wall: CarBounds = (x, z) => -Math.sin(a) * x + Math.cos(a) * z < 3;
+    const car = new Car(0, 0, a + 0.4);
+    drive(car, { accel: 1, steer: 0 }, 6, wall);
+    expect(Math.hypot(car.x, car.z)).toBeGreaterThan(15);
+    expect(car.speed).toBeGreaterThan(0);
   });
 
   it('stops when it drives straight into an edge', () => {

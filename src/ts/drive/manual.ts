@@ -39,7 +39,7 @@ export class ManualPilot implements Pilot {
   }
 
   update(dt: number) {
-    this.car.step(dt, this.input(), this.bounds);
+    this.car.step(dt, { ...this.input(), limit: this.limit / 3.6 }, this.bounds);
     const found = this.finder.nearest(this.car.x, this.car.z, CAR.roadSearch);
     if (found >= 0) this.road = found;
   }

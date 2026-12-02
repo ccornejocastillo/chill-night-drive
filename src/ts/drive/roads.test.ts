@@ -19,6 +19,16 @@ describe('RoadFinder', () => {
     expect(finder.nearest(50, -99, 15)).toBe(1);
   });
 
+  it('knows whether a point is on a carriageway, up to the margin past the edge', () => {
+    // the avenue is 10 m wide: its edge is 5 m from the centerline
+    expect(finder.onRoad(20, 4.9, 0)).toBe(true);
+    expect(finder.onRoad(20, 5.5, 0)).toBe(false);
+    expect(finder.onRoad(20, 5.5, 1)).toBe(true);
+    // the crossing is on both roads; a point in the block between them is on neither
+    expect(finder.onRoad(50, 0, 0)).toBe(true);
+    expect(finder.onRoad(30, 30, 1)).toBe(false);
+  });
+
   it('finds nothing farther than the search distance', () => {
     expect(finder.nearest(10, 40, 15)).toBe(-1);
   });

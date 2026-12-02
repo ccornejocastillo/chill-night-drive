@@ -9,7 +9,7 @@ import { loadCity } from './city/load';
 import { roadMask } from './city/mask';
 import { createRoads } from './city/roads';
 import { Cockpit } from './cockpit/cockpit';
-import { DRIVE, SCREEN } from './config';
+import { CAR, DRIVE, SCREEN } from './config';
 import type { CarBounds } from './drive/car';
 import { Keyboard } from './drive/keyboard';
 import { ManualPilot } from './drive/manual';
@@ -204,7 +204,8 @@ loadCity('santiago')
     planner = new Planner(city);
     const first = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
     driver = new Driver(first, city.roads);
-    driveKit = { bounds: (x, z) => roads.at(x, z), finder: new RoadFinder(city.roads), roads: city.roads, names: city.streetNames };
+    const finder = new RoadFinder(city.roads);
+    driveKit = { bounds: (x, z) => finder.onRoad(x, z, CAR.curbMargin), finder, roads: city.roads, names: city.streetNames };
     choosePilot();
     screen = new CarScreen($('scr'), city);
     layout();
