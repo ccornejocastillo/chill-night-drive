@@ -293,6 +293,8 @@ On entry the player chooses **Relaxed** (the autopilot) or **Drive** (manual, Ph
 | Input | Action |
 |---|---|
 | Arrows or WASD (Drive) | ↑ accelerate · ↓ brake, then reverse · ← → steer |
+| On-screen arrows (Drive, touch screens) | ◀ ▶ bottom left, ▲ ▼ bottom right; several fingers at once |
+| Gamepad (Drive) | left stick or d-pad steer · right trigger accelerate · left trigger brake, then reverse |
 | Space | Pause |
 | R | New route (Relaxed) |
 | H or tap on the scene | Show / hide the panel |

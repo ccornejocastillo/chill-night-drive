@@ -66,6 +66,10 @@
   <div id="fade"></div>
   <div id="rot">Turn your phone sideways to see the whole car.</div>
   <div id="msg" role="status">Loading the city…</div>
+  <div id="arrows" role="group" aria-label="Driving controls" hidden>
+    <div class="pair left"><button type="button" data-dir="left" aria-label="Steer left">◀</button><button type="button" data-dir="right" aria-label="Steer right">▶</button></div>
+    <div class="pair right"><button type="button" data-dir="up" aria-label="Accelerate">▲</button><button type="button" data-dir="down" aria-label="Brake or reverse">▼</button></div>
+  </div>
   <div id="start" role="dialog" aria-modal="true" aria-labelledby="startTitle">
     <h2 id="startTitle">How do you want to drive?</h2>
     <div class="modes">
