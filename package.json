@@ -7,7 +7,8 @@
     "bundle": "esbuild assets/js/main=src/ts/main.ts assets/css/main=src/css/main.css --bundle --sourcemap --target=es2020 --loader:.woff2=file --loader:.woff=file --asset-names=assets/fonts/[name]-[hash] --outdir=dist",
     "build": "npm run copy && npm run bundle -- --minify",
     "dev": "npm run copy && npm run bundle -- --watch --servedir=dist --serve=8000",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@types/three": "0.187.0",
