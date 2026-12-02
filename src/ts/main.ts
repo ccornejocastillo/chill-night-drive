@@ -113,6 +113,12 @@ function newRoute() {
 $('newroute').addEventListener('click', newRoute);
 $('scrRoute').addEventListener('click', newRoute);
 $('hide').addEventListener('click', () => hud.classList.add('hidden'));
+// a button clicked with the mouse or a finger lets go of the focus, so the keys go back to the
+// game: otherwise ← → on a focused car-screen tab would switch tabs instead of steering, and
+// Space would press the button again instead of pausing. Keyboard users keep the focus.
+document.addEventListener('click', (e) => {
+  if (e.detail > 0 && e.target instanceof Element) e.target.closest('button')?.blur();
+});
 stage.renderer.domElement.addEventListener('click', () => hud.classList.toggle('hidden'));
 // music: paste a link in the top panel, play it on the car screen
 const linkInput = $<HTMLInputElement>('link');
