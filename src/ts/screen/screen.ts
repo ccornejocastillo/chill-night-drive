@@ -105,7 +105,7 @@ export class CarScreen {
     this.lastDraw = -Infinity;
   }
 
-  /** Redraws the map (throttled) and refreshes the street name and limit sign. */
+  /** Redraws the map around the car on a route (Relaxed mode): throttled, with the route in yellow. */
   update(now: number, route: Route, s: number, limit: number) {
     if (route !== this.route) {
       this.route = route;
@@ -113,7 +113,20 @@ export class CarScreen {
       for (const p of route.points) flat.push(p.x, p.y);
       this.routePath = pathOf(flat);
     }
-    const name = route.nameAt(s);
+    const p = route.at(s);
+    this.show(now, p.x, p.y, route.heading(s), route.nameAt(s), limit);
+  }
+
+  /** Redraws the map around a car with no route (Drive mode). */
+  updateFree(now: number, x: number, z: number, heading: number, name: string, limit: number) {
+    if (this.route) {
+      this.route = null;
+      this.routePath = new Path2D();
+    }
+    this.show(now, x, z, heading, name, limit);
+  }
+
+  private show(now: number, x: number, z: number, heading: number, name: string, limit: number) {
     if (name !== this.lastName) {
       this.lastName = name;
       this.streetEl.textContent = name;
@@ -126,8 +139,7 @@ export class CarScreen {
     }
     if (!this.mapVisible || now - this.lastDraw < SCREEN.redrawMs) return;
     this.lastDraw = now;
-    const p = route.at(s);
-    this.draw(p.x, p.y, route.heading(s));
+    this.draw(x, z, heading);
   }
 
   /** The map, heading up: the car sits low in the middle and the city turns around it. */

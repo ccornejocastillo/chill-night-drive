@@ -1,0 +1,78 @@
+import type { Road } from '../types';
+
+const CELL = 20;
+
+/** Squared distance from (px, pz) to the segment (ax, az)–(bx, bz). */
+function segmentDistance2(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const l2 = dx * dx + dz * dz;
+  const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
+  const ex = ax + dx * t - px;
+  const ez = az + dz * t - pz;
+  return ex * ex + ez * ez;
+}
+
+/**
+ * The roads for Drive mode, where there is no planned route: whether a point is on a carriageway,
+ * and which road is under it (for its speed limit and street name). Segments are bucketed in a
+ * 20 m grid; roads wider than 2 × 20 m minus the margin would need a bigger search.
+ */
+export class RoadFinder {
+  private readonly grid = new Map<string, [road: number, i: number][]>();
+
+  constructor(private readonly roads: Road[]) {
+    roads.forEach(([, flat], r) => {
+      for (let i = 0; i + 3 < flat.length; i += 2) {
+        const x0 = Math.floor(Math.min(flat[i], flat[i + 2]) / CELL);
+        const x1 = Math.floor(Math.max(flat[i], flat[i + 2]) / CELL);
+        const z0 = Math.floor(Math.min(flat[i + 1], flat[i + 3]) / CELL);
+        const z1 = Math.floor(Math.max(flat[i + 1], flat[i + 3]) / CELL);
+        for (let cx = x0; cx <= x1; cx++)
+          for (let cz = z0; cz <= z1; cz++) {
+            const k = `${cx},${cz}`;
+            const list = this.grid.get(k);
+            if (list) list.push([r, i]);
+            else this.grid.set(k, [[r, i]]);
+          }
+      }
+    });
+  }
+
+  /**
+   * Whether (x, z) is on a carriageway: within half its width plus `margin` of some road's
+   * centerline. Exact (no raster), so the edge is smooth at any angle.
+   */
+  onRoad(x: number, z: number, margin: number): boolean {
+    const cx = Math.floor(x / CELL);
+    const cz = Math.floor(z / CELL);
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++)
+        for (const [r, k] of this.grid.get(`${cx + i},${cz + j}`) ?? []) {
+          const [w, f] = this.roads[r];
+          const reach = w / 2 + margin;
+          if (segmentDistance2(x, z, f[k], f[k + 1], f[k + 2], f[k + 3]) <= reach * reach) return true;
+        }
+    return false;
+  }
+
+  /** Index of the road whose centerline is nearest to (x, z) within `max` meters, or -1. */
+  nearest(x: number, z: number, max: number): number {
+    let best = -1;
+    let bd = max * max;
+    const reach = Math.ceil(max / CELL);
+    const cx = Math.floor(x / CELL);
+    const cz = Math.floor(z / CELL);
+    for (let i = -reach; i <= reach; i++)
+      for (let j = -reach; j <= reach; j++)
+        for (const [r, k] of this.grid.get(`${cx + i},${cz + j}`) ?? []) {
+          const f = this.roads[r][1];
+          const d = segmentDistance2(x, z, f[k], f[k + 1], f[k + 2], f[k + 3]);
+          if (d < bd) {
+            bd = d;
+            best = r;
+          }
+        }
+    return best;
+  }
+}

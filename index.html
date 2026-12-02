@@ -11,7 +11,8 @@
   <div id="hud">
     <h1>Chill Night Drive</h1>
     <p>A night drive through Santiago's real streets, from OpenStreetMap.</p>
-    <p class="keys"><kbd>Space</kbd> pause · <kbd>R</kbd> new route · <kbd>H</kbd> or tap: show or hide this panel</p>
+    <p class="keys" id="keys"><kbd>Space</kbd> pause · <kbd>R</kbd> new route · <kbd>H</kbd> or tap: show or hide this panel</p>
+    <p class="keys" id="keysDrive" hidden><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>WASD</kbd> drive · <kbd>Space</kbd> pause · <kbd>H</kbd> or tap: show or hide this panel</p>
     <div class="row"><button id="pause" type="button" aria-pressed="false">Pause</button><button id="newroute" type="button">New route</button><button id="hide" type="button">Hide</button></div>
     <form class="row" id="linkForm"><input id="link" type="url" inputmode="url" autocomplete="off" placeholder="Paste a YouTube playlist or video link" aria-label="YouTube playlist or video link"><button type="submit">Play</button></form>
     <p id="linkMsg" role="status"></p>
@@ -69,7 +70,7 @@
     <h2 id="startTitle">How do you want to drive?</h2>
     <div class="modes">
       <button type="button" id="modeRelaxed"><b>Relaxed</b><span>The car drives itself. Just look at the city.</span></button>
-      <button type="button" id="modeDrive" disabled><b>Drive</b><span>Take the wheel. Coming soon.</span></button>
+      <button type="button" id="modeDrive"><b>Drive</b><span>Take the wheel: arrows or WASD, on any street.</span></button>
     </div>
   </div>
   <div id="osm">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div>

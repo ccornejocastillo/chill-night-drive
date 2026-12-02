@@ -292,8 +292,9 @@ On entry the player chooses **Relaxed** (the autopilot) or **Drive** (manual, Ph
 
 | Input | Action |
 |---|---|
+| Arrows or WASD (Drive) | ↑ accelerate · ↓ brake, then reverse · ← → steer |
 | Space | Pause |
-| R | New route |
+| R | New route (Relaxed) |
 | H or tap on the scene | Show / hide the panel |
 | Car screen | Tabs, new route, previous / play / next |
 
@@ -391,6 +392,12 @@ Frozen (2026-12-02) while Phase D is under way.
 3. Screensaver / stream-background mode.
 
 ### Phase 7 · Drive your own city
+Before this phase: **load the city in tiles.** Today the whole `city.json` (a 3.1 × 2.3 km sector of Santiago, about 520 thousand vertices in 44 GPU objects, ~63 MB of JavaScript heap) is built once at load; nothing is created while driving, so memory stays flat. But the merged meshes span the whole area, so the GPU processes the whole city every frame, even what is behind the car or lost in the fog. A bigger city needs:
+- tiles of about 500 × 500 m, each with its own meshes per material, so the ones out of view are skipped;
+- tiles near the car built on demand and far ones freed with `dispose()` (geometries, materials, textures), by distance to the car, which also suits Drive mode;
+- the data split per tile instead of one `city.json`.
+Measure the frame rate on a phone first, and do it when a city large enough asks for it.
+
 1. Port `build_city.py` to TypeScript (Web Worker).
 2. Query Overpass from the browser for an address or city the user types.
 3. Start or end at an address.

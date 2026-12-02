@@ -13,6 +13,7 @@ export class Cockpit {
   private readonly svg: SVGSVGElement;
   private readonly steerEl: SVGGElement;
   private readonly speedoEl: SVGElement;
+  private overLimit = false;
   private readonly tachoEl: SVGElement;
   private readonly mirrors: MirrorLights[];
   private steer = 0;
@@ -63,10 +64,16 @@ export class Cockpit {
   }
 
   /**
-   * @param turn change of heading over the next meters (radians), from the driver
+   * @param turn steering from the pilot (radians, positive = right)
    * @param kmh current speed
+   * @param limitKmh speed limit; above it the speedometer needle turns amber
    */
-  update(dt: number, turn: number, kmh: number) {
+  update(dt: number, turn: number, kmh: number, limitKmh = Infinity) {
+    const over = kmh > limitKmh + 1;
+    if (over !== this.overLimit) {
+      this.overLimit = over;
+      this.speedoEl.setAttribute('stroke', over ? COCKPIT.needleOverLimit : COCKPIT.needle);
+    }
     const target = clamp(turn * COCKPIT.steerGain, -COCKPIT.maxSteer, COCKPIT.maxSteer);
     this.steer += (target - this.steer) * Math.min(1, dt * COCKPIT.steerSmoothing);
     // the wheel image turns as a circle; its parent group squashes it into the perspective ellipse

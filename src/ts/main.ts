@@ -1,6 +1,6 @@
-// Entry point (docs/design.md §7). Phase D.1: the endless drive through Santiago from inside the
+// Entry point (docs/design.md §7). Phase D.2: the endless drive through Santiago from inside the
 // car, through a full streetscape, with your own music from YouTube on the car screen. On entry
-// the player picks Relaxed (the autopilot) or Drive (manual, coming in Phase D.2).
+// the player picks Relaxed (the autopilot) or Drive (arrows or WASD, on any street).
 
 import { createBuildings } from './city/buildings';
 import { ChannelMask, createChannels } from './city/channels';
@@ -9,8 +9,12 @@ import { loadCity } from './city/load';
 import { roadMask } from './city/mask';
 import { createRoads } from './city/roads';
 import { Cockpit } from './cockpit/cockpit';
-import { DRIVE, SCREEN } from './config';
+import { CAR, DRIVE, SCREEN } from './config';
+import type { CarBounds } from './drive/car';
+import { Keyboard } from './drive/keyboard';
+import { ManualPilot } from './drive/manual';
 import type { Mode, Pilot } from './drive/pilot';
+import { RoadFinder } from './drive/roads';
 import { createCrossings } from './props/crossings';
 import { RouteLamps } from './props/lamps';
 import { createShopSigns } from './props/shops';
@@ -23,6 +27,7 @@ import { Distance } from './scene/distance';
 import { createPost } from './scene/post';
 import { createStage } from './scene/stage';
 import { Music } from './screen/music';
+import type { Road } from './types';
 import { CarScreen } from './screen/screen';
 
 const $ = <T extends HTMLElement>(id: string) => {
@@ -72,8 +77,11 @@ addEventListener('resize', () => {
 });
 
 let driver: Driver | null = null;
-/** Who drives: for now always the autopilot (the manual pilot arrives in Phase D.2). */
+/** Who drives: the autopilot (`driver`) in Relaxed mode, the player in Drive mode. */
 let pilot: Pilot | null = null;
+let manual: ManualPilot | null = null;
+/** Set when the city is loaded: what Drive mode needs (where the car may be, roads, street names). */
+let driveKit: { bounds: CarBounds; finder: RoadFinder; roads: Road[]; names: string[] } | null = null;
 /** Chosen on entry, fixed for the visit; nothing moves until it is chosen. */
 let mode: Mode | null = null;
 let planner: Planner | null = null;
@@ -94,7 +102,7 @@ pauseBtn.addEventListener('click', () => setPaused(!paused));
 
 /** Swaps in a new route that starts where the car is now, so there is no jump. */
 function newRoute() {
-  if (!driver || !planner) return;
+  if (!driver || !planner || mode === 'drive') return;
   const r = planner.next(driver.route, driver.s);
   if (!r) return;
   driver.route = r;
@@ -140,14 +148,36 @@ addEventListener('keydown', (e) => {
 });
 // choose how to drive; the panel hides after a while, unless someone is using it with the keyboard
 const start = $('start');
+/** Picks who drives, once both the mode and the city are known. Drive starts where the first route starts. */
+function choosePilot() {
+  if (!mode || !driver || pilot) return;
+  if (mode === 'relaxed' || !driveKit) {
+    pilot = driver;
+    return;
+  }
+  const p = driver.route.at(0);
+  const keyboard = new Keyboard();
+  const { bounds, finder, roads } = driveKit;
+  manual = new ManualPilot({ x: p.x, z: p.y, heading: driver.route.heading(4) }, () => keyboard.read(), bounds, roads, finder);
+  pilot = manual;
+}
+
 const choose = (m: Mode) => {
   mode = m;
   start.remove();
+  if (m === 'drive') {
+    // no planned route to change, and the panel shows the driving keys
+    for (const id of ['newroute', 'scrRoute']) $(id).hidden = true;
+    $('keys').hidden = true;
+    $('keysDrive').hidden = false;
+  }
+  choosePilot();
   setTimeout(() => {
     if (!hud.contains(document.activeElement)) hud.classList.add('hidden');
   }, 6000);
 };
 $('modeRelaxed').addEventListener('click', () => choose('relaxed'));
+$('modeDrive').addEventListener('click', () => choose('drive'));
 $('modeRelaxed').focus();
 
 loadCity('santiago')
@@ -174,7 +204,9 @@ loadCity('santiago')
     planner = new Planner(city);
     const first = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
     driver = new Driver(first, city.roads);
-    pilot = driver;
+    const finder = new RoadFinder(city.roads);
+    driveKit = { bounds: (x, z) => finder.onRoad(x, z, CAR.curbMargin), finder, roads: city.roads, names: city.streetNames };
+    choosePilot();
     screen = new CarScreen($('scr'), city);
     layout();
     msg.remove();
@@ -193,13 +225,13 @@ function tick(now: number) {
   if (running) clock += dt;
   if (driver && pilot) {
     if (running) pilot.update(dt);
-    // chain the next route well before this one ends
-    if (!chained && driver.s > driver.route.length - DRIVE.chainBeforeEnd) {
+    // chain the next route well before this one ends (Relaxed only)
+    if (pilot === driver && !chained && driver.s > driver.route.length - DRIVE.chainBeforeEnd) {
       chained = true;
       newRoute();
     }
     // fallback if no new route could be found: fade out, start over, fade in
-    if (driver.s > driver.route.length - DRIVE.fadeBeforeEnd && !fading) {
+    if (pilot === driver && driver.s > driver.route.length - DRIVE.fadeBeforeEnd && !fading) {
       fading = true;
       fade.style.opacity = '1';
       setTimeout(() => {
@@ -213,10 +245,19 @@ function tick(now: number) {
       }, 900);
     }
     pilot.placeCamera(stage.camera, dt);
-    cockpit.update(running ? dt : 0, pilot.steer, pilot.speed * 3.6);
-    screen?.update(now, driver.route, driver.s, pilot.limit);
+    if (manual && driveKit) {
+      const { x, z, heading } = manual.car;
+      const road = driveKit.roads[manual.road];
+      cockpit.update(running ? dt : 0, pilot.steer, pilot.speed * 3.6, pilot.limit);
+      screen?.updateFree(now, x, z, heading, road ? (driveKit.names[road[2]] ?? '') : '', pilot.limit);
+      // traffic lights keep their real cycle: nothing turns green for the player
+      signals?.update(now, clock, null, 0);
+    } else {
+      cockpit.update(running ? dt : 0, pilot.steer, pilot.speed * 3.6);
+      screen?.update(now, driver.route, driver.s, pilot.limit);
+      signals?.update(now, clock, driver.route, driver.s);
+    }
     lamps?.follow(driver.route);
-    signals?.update(now, clock, driver.route, driver.s);
   }
   if (running || framesToDraw > 0) {
     framesToDraw--;

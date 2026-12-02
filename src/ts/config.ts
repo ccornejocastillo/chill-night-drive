@@ -233,6 +233,44 @@ export const DRIVE = {
   fadeBeforeEnd: 25,
 };
 
+/** Manual driving (Drive mode, Phase D). Speeds in m/s, accelerations in m/s². */
+export const CAR = {
+  /** Top speed forward (about 120 km/h) and in reverse. */
+  topSpeed: 120 / 3.6,
+  reverseSpeed: 5,
+  accel: 2.2,
+  reverseAccel: 2,
+  brake: 8,
+  /** Rolling resistance and air drag when no pedal is pressed. */
+  coast: 0.35,
+  drag: 0.00015,
+  /**
+   * Above the speed limit the throttle pulls only this share as hard: holding ↑ reaches the
+   * limit and then creeps past it slowly, so you can cruise at the limit without tapping.
+   */
+  overLimitAccel: 0.15,
+  /** Holding ↓ goes from `brakeStart` to full brake in `brakeRamp` seconds, so braking is not abrupt. */
+  brakeStart: 0.5,
+  brakeRamp: 1,
+  /** Distance between axles (turning circle) and the front-wheel angle at standstill, radians. */
+  wheelbase: 2.7,
+  maxWheelAngle: 0.55,
+  /** The wheel angle shrinks with speed: maxWheelAngle / (1 + speed / steerFade). */
+  steerFade: 14,
+  /** How fast the front wheels turn towards the input, radians per second. */
+  steerRate: 1.4,
+  /** Grip: the most sideways acceleration the tires take; beyond it the car turns less (understeer). */
+  maxLateral: 7,
+  /** The car may go this far past the edge of the carriageway (over the curb), meters. */
+  curbMargin: 1.2,
+  /** Speed kept per second while sliding along a curb (the rest is lost to friction). */
+  curbFriction: 0.5,
+  /** The driver sits this far left of the car's center line, meters. */
+  seatOffset: 0.35,
+  /** A street counts as "the one under the car" within this distance, meters. */
+  roadSearch: 15,
+};
+
 export const COCKPIT = {
   /** Gauge centers in the 1376×768 cockpit frame. */
   speedo: { x: 416, y: 562, maxKmh: 120 },
@@ -244,6 +282,9 @@ export const COCKPIT = {
   maxSteer: 1.1,
   /** How fast the wheel and needles follow their targets (per second). */
   steerSmoothing: 3,
+  /** Speedometer needle color, and the color above the speed limit (Drive mode). */
+  needle: '#ff6a3d',
+  needleOverLimit: '#ffc83a',
   /** Mirror reflections: vanishing point (frame pixels), projection scale and number of lights. */
   rearMirror: { vanish: [906, 194] as [number, number], focal: 34, count: 26 },
   sideMirror: { vanish: [176, 452] as [number, number], focal: 26, count: 18 },
