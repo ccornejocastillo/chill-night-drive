@@ -266,10 +266,22 @@ export const CAR = {
   steerRate: 1.4,
   /** Grip: the most sideways acceleration the tires take; beyond it the car turns less (understeer). */
   maxLateral: 7,
-  /** The car may go this far past the edge of the carriageway (over the curb), meters. */
-  curbMargin: 1.2,
-  /** Speed kept per second while sliding along a curb (the rest is lost to friction). */
-  curbFriction: 0.5,
+  /** The body for collisions (Phase D.5), meters: three circles as wide as the car along its length. */
+  length: 4.4,
+  width: 1.8,
+  /** A touch within 15° × grazeSteps of the motion slides along the obstacle, keeping this much speed per second. */
+  grazeSteps: 2,
+  grazeFriction: 0.5,
+  /** A real hit stops the car and bounces it back at this share of its speed, at most maxRebound m/s. */
+  rebound: 0.15,
+  maxRebound: 1.5,
+  /** Radius of the round obstacles: tree trunks, and signal, lamp and sign poles, meters. */
+  trunkRadius: 0.35,
+  poleRadius: 0.15,
+  /** On a hit the camera nods forward by up to `jolt` radians (at `joltSpeed` m/s or more) and settles back. */
+  jolt: 0.06,
+  joltSpeed: 8,
+  joltFade: 6,
   /** The driver sits this far left of the car's center line, meters. */
   seatOffset: 0.35,
   /** A street counts as "the one under the car" within this distance, meters. */

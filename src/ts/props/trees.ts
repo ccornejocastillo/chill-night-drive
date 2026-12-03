@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TREES } from '../config';
-import type { CityData } from '../types';
+import type { CityData, Flat } from '../types';
 import { seeded } from './random';
 
 
@@ -40,9 +40,10 @@ void main() {
 /**
  * Real street trees from OSM (docs/design.md §5.3): painted sprites from `trees.webp`, one instanced
  * draw call. Species set the picture and the height; a trunk that lands on a carriageway or over a
- * channel is moved to the nearest free spot within a few meters, or dropped.
+ * channel is moved to the nearest free spot within a few meters, or dropped. Also returns where the
+ * trunks ended up, for collisions.
  */
-export function createTrees(city: CityData, blocked: (x: number, z: number) => boolean): THREE.Mesh {
+export function createTrees(city: CityData, blocked: (x: number, z: number) => boolean): { mesh: THREE.Mesh; trunks: Flat } {
   const random = seeded(1234);
   const between = ([lo, hi]: [number, number]) => lo + random() * (hi - lo);
 
@@ -51,6 +52,7 @@ export function createTrees(city: CityData, blocked: (x: number, z: number) => b
   const size = new Float32Array(count * 2);
   const uv = new Float32Array(count * 3);
   const tint = new Float32Array(count);
+  const trunks: Flat = [];
   for (let i = 0; i < count; i++) {
     const kind = TREES.atlas[city.treeKind[i] ?? 4] ?? TREES.atlas[4];
     const h = kind.height * between(TREES.scale);
@@ -67,6 +69,7 @@ export function createTrees(city: CityData, blocked: (x: number, z: number) => b
       }
     }
     const flip = random() < 0.5;
+    if (ok) trunks.push(x, z);
     offset.set([x, 0, z], i * 3);
     size.set(ok ? [h * aspect, h] : [0, 0], i * 2);
     uv.set(flip ? [kind.u1, kind.u0, kind.v1] : [kind.u0, kind.u1, kind.v1], i * 3);
@@ -100,5 +103,5 @@ export function createTrees(city: CityData, blocked: (x: number, z: number) => b
   const mesh = new THREE.Mesh(geometry, material);
   // instances are spread over the whole city; the base quad's bounds would cull them wrongly
   mesh.frustumCulled = false;
-  return mesh;
+  return { mesh, trunks };
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LAMPS } from '../config';
 import type { Route } from '../route/route';
-import type { Road } from '../types';
+import type { Flat, Road } from '../types';
 import { radialTexture } from './textures';
 
 const VERTEX = /* glsl */ `
@@ -102,6 +102,8 @@ export class StreetLamps {
   private readonly pools: THREE.InstancedMesh;
   private route: Route | null = null;
   /** Where the lamps were last placed around the car (Drive mode). */
+  /** Called with where the poles stand each time the lamps are placed, for collisions. */
+  onPlace?: (poles: Flat) => void;
   private center: [number, number] | null = null;
   private allSites: Site[] | null = null;
 
@@ -200,6 +202,7 @@ export class StreetLamps {
     const pos = new THREE.Vector3();
     const scale = new THREE.Vector3();
     let pools = 0;
+    const poles: Flat = [];
     sites.forEach(({ x: px, z: pz, h, side, road: r, seed }, i) => {
       // unit vector to the right of travel
       const rx = -Math.sin(h);
@@ -227,6 +230,7 @@ export class StreetLamps {
         return;
       }
       this.offset.setXYZ(i, x, 0, z);
+      poles.push(x, z);
       this.size.setXYZ(i, w, type.height, flip ? 1 - type.pole : type.pole);
       this.uv.setXYZ(i, flip ? type.u1 : type.u0, flip ? type.u0 : type.u1, type.v1);
       // a light pool on the ground under each bulb; the arm reaches towards the road
@@ -242,5 +246,6 @@ export class StreetLamps {
     this.geometry.instanceCount = sites.length;
     this.pools.count = pools;
     this.pools.instanceMatrix.needsUpdate = true;
+    this.onPlace?.(poles);
   }
 }

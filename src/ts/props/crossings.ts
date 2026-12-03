@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CROSSINGS } from '../config';
 import { paint as roadPaint } from '../city/roads';
-import type { Crossing } from '../types';
+import type { Crossing, Flat } from '../types';
 
 /** Blue zebra-crossing sign: white triangle with a walking figure over stripes. */
 function zebraSignTexture(): THREE.CanvasTexture {
@@ -51,8 +51,9 @@ function zebraSignTexture(): THREE.CanvasTexture {
  * - signalized: two parallel lines, plus a stop line on the approach half (full width on one-way roads)
  * - zebra: stripes, plus a blue sign on each side
  * - marked without signals: the two lines only
+ * Also returns the zebra sign posts, for collisions.
  */
-export function createCrossings(crossings: Crossing[]): THREE.Group {
+export function createCrossings(crossings: Crossing[]): { group: THREE.Group; posts: Flat } {
   const stripes: [number, number, number][] = [];
   const bars: [number, number, number, number, number][] = [];
   const signs: [number, number, number][] = [];
@@ -122,5 +123,5 @@ export function createCrossings(crossings: Crossing[]): THREE.Group {
   plates.count = posts.count = signs.length;
 
   group.add(zebra, lines, plates, posts);
-  return group;
+  return { group, posts: signs.flatMap(([x, z]) => [x, z]) };
 }

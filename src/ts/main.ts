@@ -14,6 +14,7 @@ import type { CarBounds } from './drive/car';
 import { bindKeyboard, bindTouchArrows, combine, isTouchScreen, Pad, readGamepads } from './drive/controls';
 import { ManualPilot } from './drive/manual';
 import type { Mode, Pilot } from './drive/pilot';
+import { carBody, cityExtent, Obstacles } from './drive/obstacles';
 import { RoadFinder } from './drive/roads';
 import { createCrossings } from './props/crossings';
 import { StreetLamps } from './props/lamps';
@@ -206,10 +207,12 @@ loadCity('santiago')
     // props keep off carriageways and channels
     const roads = roadMask(city.roads);
     const blocked = (x: number, z: number) => roads.at(x, z) || mask.holeAt(x, z);
-    stage.scene.add(createTrees(city, blocked));
+    const trees = createTrees(city, blocked);
+    stage.scene.add(trees.mesh);
     lamps = new StreetLamps(city.roads, blocked);
     stage.scene.add(lamps.group);
-    stage.scene.add(createCrossings(city.cross));
+    const crossings = createCrossings(city.cross);
+    stage.scene.add(crossings.group);
     signals = new TrafficSignals(city.signals);
     stage.scene.add(signals.group);
     stage.scene.add(createShopSigns(city.pois));
@@ -218,7 +221,20 @@ loadCity('santiago')
     const first = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
     driver = new Driver(first, city.roads);
     const finder = new RoadFinder(city.roads);
-    driveKit = { bounds: (x, z) => finder.onRoad(x, z, CAR.curbMargin), finder, roads: city.roads, names: city.streetNames };
+    // Drive mode: the car goes anywhere but through buildings, ponds, trunks, poles, channels (bridges
+    // span them) and the end of the map
+    const bridges = new RoadFinder([
+      ...city.roads.filter((r) => r[7]),
+      ...city.foot.filter((f) => f[2]).map(([w, flat]): Road => [w, flat, 0, 1, 0, 0, 0, 1]),
+    ]);
+    const obstacles = new Obstacles([...city.blds.map((b) => b[1]), ...city.water], cityExtent(city.roads), (x, z) =>
+      mask.holeAt(x, z) && !bridges.onRoad(x, z, 0.5),
+    );
+    obstacles.addPoints(trees.trunks, CAR.trunkRadius);
+    obstacles.addPoints(signals.poles, CAR.poleRadius);
+    obstacles.addPoints(crossings.posts, CAR.poleRadius);
+    lamps.onPlace = (poles) => obstacles.setMoving(poles, CAR.poleRadius);
+    driveKit = { bounds: carBody(obstacles, CAR.length, CAR.width), finder, roads: city.roads, names: city.streetNames };
     choosePilot();
     screen = new CarScreen($('scr'), city);
     layout();
