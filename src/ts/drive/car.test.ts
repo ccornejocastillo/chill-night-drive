@@ -88,20 +88,20 @@ describe('Car', () => {
     expect(push <= CAR.maxLateral + 1e-9).toBe(true);
   });
 
-  it('slides along an edge instead of crossing it', () => {
-    // a wall along z = 5; the car heads south-east into it
+  it('slides along a wall it grazes instead of crossing it', () => {
+    // a wall along z = 5; the car heads into it at a shallow angle
     const wall: CarBounds = (_x, z) => z < 5;
-    const car = new Car(0, 0, Math.PI / 4);
+    const car = new Car(0, 0, 0.3);
     drive(car, { accel: 1, steer: 0 }, 6, wall);
     expect(car.z < 5).toBe(true);
     expect(car.x).toBeGreaterThan(10);
-    // and loses speed to the friction of the curb
-    const free = new Car(0, 0, Math.PI / 4);
+    // and loses speed to the friction
+    const free = new Car(0, 0, 0.3);
     drive(free, { accel: 1, steer: 0 }, 6);
     expect(free.speed).toBeGreaterThan(car.speed);
   });
 
-  it('slides along an edge at any angle, not only along the x and z axes', () => {
+  it('slides along a wall at any angle, not only along the x and z axes', () => {
     // a wall along a line at 30°; the car heads into it at a shallow angle
     const a = Math.PI / 6;
     const wall: CarBounds = (x, z) => -Math.sin(a) * x + Math.cos(a) * z < 3;
@@ -111,11 +111,39 @@ describe('Car', () => {
     expect(car.speed).toBeGreaterThan(0);
   });
 
-  it('stops when it drives straight into an edge', () => {
-    const wall: CarBounds = (x) => x < 10;
+  it('bumps softly into what it hits head-on: it stops, bounces back a little and reports the hit', () => {
+    const wall: CarBounds = (x) => x < 30;
     const car = new Car(0, 0, 0);
-    drive(car, { accel: 1, steer: 0 }, 5, wall);
-    expect(car.x < 10).toBe(true);
-    expect(car.speed).toBeCloseTo(0, 0);
+    let hit = 0;
+    let rebound = 0;
+    drive(car, { accel: 1, steer: 0 }, 8, wall, () => {
+      if (car.bump > 0 && !hit) [hit, rebound] = [car.bump, car.speed];
+    });
+    expect(car.x < 30).toBe(true);
+    expect(hit).toBeGreaterThan(5);
+    expect(rebound < 0 && rebound >= -CAR.maxRebound).toBe(true);
+  });
+
+  it('a hit at 45° is a bump, not a slide', () => {
+    const wall: CarBounds = (_x, z) => z < 5;
+    const car = new Car(0, 0, Math.PI / 4);
+    let bumped = false;
+    drive(car, { accel: 1, steer: 0 }, 4, wall, () => (bumped ||= car.bump > 0));
+    expect(bumped).toBe(true);
+    expect(car.z < 5).toBe(true);
+  });
+
+  it('checks the turned body: it does not spin into a wall', () => {
+    // free only while the heading stays under 0.1 rad (as if the nose would swing into something)
+    const narrow: CarBounds = (_x, _z, h) => Math.abs(h) < 0.1;
+    const car = new Car(0, 0, 0);
+    drive(car, { accel: 1, steer: 1 }, 3, narrow);
+    expect(Math.abs(car.heading) < 0.1).toBe(true);
+  });
+
+  it('can always drive out of a pose that is already blocked', () => {
+    const car = new Car(0, 0, 0);
+    drive(car, { accel: 1, steer: 0 }, 2, () => false);
+    expect(car.x).toBeGreaterThan(1);
   });
 });

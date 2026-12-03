@@ -10,14 +10,15 @@ export interface CarInput {
   limit?: number;
 }
 
-/** Whether the car's center may be at (x, z). Drive mode keeps it on the carriageways (Phase D.5 adds obstacles). */
-export type CarBounds = (x: number, z: number) => boolean;
+/** Whether the car may stand at (x, z) facing `heading`: its whole body clear of obstacles (Phase D.5). */
+export type CarBounds = (x: number, z: number, heading: number) => boolean;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /**
  * A simple car for Drive mode (docs/design.md §7, Phase D.2): a bicycle model with throttle,
  * brakes, reverse, coasting, steering that tightens less at speed, and limited grip (understeer).
+ * It slides along what it grazes and bumps softly into what it hits head-on (Phase D.5).
  * Coordinates as everywhere: x east, z south; heading is atan2(dz, dx), so turning right raises it.
  */
 export class Car {
@@ -27,6 +28,8 @@ export class Car {
   wheel = 0;
   /** Sideways acceleration in the last step, m/s² (positive = pushed left in a right turn). */
   lateral = 0;
+  /** Speed of the last hit, m/s, until the camera reads it and sets it back to 0. */
+  bump = 0;
 
   constructor(
     public x: number,
@@ -55,6 +58,10 @@ export class Car {
     else nv -= Math.sign(nv) * resist * dt;
     this.speed = clamp(nv, -CAR.reverseSpeed, CAR.topSpeed);
 
+    // a pose that is already blocked (it should not happen) must not trap the car: let it move out
+    const h0 = this.heading;
+    const stuck = !bounds(this.x, this.z, h0);
+
     // steering: the front wheels turn towards the input; less lock at speed
     const lock = CAR.maxWheelAngle / (1 + Math.abs(this.speed) / CAR.steerFade);
     const target = clamp(input.steer, -1, 1) * lock;
@@ -66,36 +73,34 @@ export class Car {
     this.lateral = yaw * this.speed;
     this.heading += yaw * dt;
 
-    // move, sliding along the edge when the full step would leave the allowed area
-    const dx = Math.cos(this.heading) * this.speed * dt;
-    const dz = Math.sin(this.heading) * this.speed * dt;
-    if (bounds(this.x + dx, this.z + dz)) {
+    const h = this.heading;
+    const dx = Math.cos(h) * this.speed * dt;
+    const dz = Math.sin(h) * this.speed * dt;
+    if (stuck || bounds(this.x + dx, this.z + dz, h)) {
       this.x += dx;
       this.z += dz;
       return;
     }
-    // slide: try directions turned 15°, 30° … 75° from the motion, either way, and keep the part of
-    // the step along the first free one (the edge's line); if none is free, it was head-on: stop
+    // a glancing touch slides along the obstacle: try directions turned 15° and 30° from the motion,
+    // either way, and keep the part of the step along the first free one, losing some speed
     const len = Math.hypot(dx, dz);
     const dir = Math.atan2(dz, dx);
-    let moved = false;
-    for (let k = 1; k <= 5 && !moved; k++) {
+    for (let k = 1; k <= CAR.grazeSteps; k++) {
       const off = (k * Math.PI) / 12;
       for (const a of [dir + off, dir - off]) {
         const nx = this.x + Math.cos(a) * len * Math.cos(off);
         const nz = this.z + Math.sin(a) * len * Math.cos(off);
-        if (bounds(nx, nz)) {
+        if (bounds(nx, nz, h)) {
           this.x = nx;
           this.z = nz;
-          moved = true;
-          break;
+          this.speed *= Math.pow(CAR.grazeFriction, dt);
+          return;
         }
       }
     }
-    if (!moved) {
-      this.speed = 0;
-      return;
-    }
-    this.speed *= Math.pow(CAR.curbFriction, dt);
+    // a real hit: a soft bump. The car stays put, bounces back a little and the camera feels it
+    this.heading = h0;
+    this.bump = Math.abs(this.speed);
+    this.speed = -Math.sign(this.speed) * Math.min(Math.abs(this.speed) * CAR.rebound, CAR.maxRebound);
   }
 }

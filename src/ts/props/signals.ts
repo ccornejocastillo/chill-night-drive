@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SIGNALS } from '../config';
 import type { Route } from '../route/route';
-import type { Signal } from '../types';
+import type { Flat, Signal } from '../types';
 import { seeded } from './random';
 import { radialTexture } from './textures';
 
@@ -107,6 +107,8 @@ type Group = { x: number; z: number; a: number; offset: number };
  */
 export class TrafficSignals {
   readonly group = new THREE.Group();
+  /** Where the poles stand, for collisions. */
+  readonly poles: Flat = [];
   /** Kept signals: position and road direction. */
   private readonly signals: { x: number; z: number; a: number }[] = [];
   private readonly groupOf: Group[] = [];
@@ -179,6 +181,7 @@ export class TrafficSignals {
       }
     });
 
+    for (const [x, z] of posts) this.poles.push(x, z);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const p = new THREE.Vector3();
