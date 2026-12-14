@@ -206,6 +206,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
     - less saturation in the darks
     - vignette and grain
   - The cockpit SVG is not graded.
+  - **Looks** (`LOOKS` in `config.ts`, picked with `?look=<name>`): `warm` is the default above. `retro` is an experiment towards an 80s city-pop photo: amber and yellow lights fade into cyan, vivid reds get stronger, the bloom's wide layers are tinted red (halation), coarser grain with a few flashing dust specks, a little more saturation. Not decided yet whether it replaces `warm`; it goes against "don't oversaturate".
 - **Framing:** the camera uses `setViewOffset` on a 1376×768 frame, cropped the same way as the SVG. The street stays visible through the windshield at any window aspect ratio.
 
 ### 5.2 City

@@ -38,15 +38,66 @@ export const LIGHTS = {
 
 export const GROUND = { color: 0x05080f, size: 6000 };
 
-export const BLOOM = { strength: 0.3, radius: 0.25, threshold: 0.7 };
-
-export const GRADE = {
-  exposure: 1.45,
-  /** Strength of the film grain (0 = off). */
-  grain: 0.022,
+/**
+ * Post-processing looks (docs/design.md §5.1), picked with `?look=<name>` in the address (default
+ * `warm`). Bloom: strength, radius, threshold, and a tint for its wide layers (halation).
+ */
+export interface Look {
+  bloom: { strength: number; radius: number; threshold: number; tint: readonly [number, number, number] };
+  exposure: number;
+  /** Split toning: multipliers for the shadows and the highlights. */
+  shadows: readonly [number, number, number];
+  highlights: readonly [number, number, number];
+  /** Saturation in the darks and how much it rises towards the lights (film: less color in the darks). */
+  saturation: number;
+  saturationRise: number;
+  /** How far amber and yellow lights turn towards cyan (0 = not at all, 1 = fully). */
+  cool: number;
+  /** Extra saturation for reds (tail lights, signals), 0 = none. */
+  reds: number;
+  /** Film grain: strength, and size of its specks in pixels. */
+  grain: number;
+  grainSize: number;
+  /** Share of pixels that flash as bright dust specks each frame (0 = off). */
+  sparkle: number;
   /** How much the corners darken (0 = off). */
-  vignette: 0.25,
-};
+  vignette: number;
+}
+
+export const LOOKS = {
+  /** The original look: dark base, warm lights; it shifts the hue, not the saturation. */
+  warm: {
+    bloom: { strength: 0.3, radius: 0.25, threshold: 0.7, tint: [1, 1, 1] },
+    exposure: 1.45,
+    shadows: [0.9, 1.02, 1.1],
+    highlights: [1.1, 1.0, 0.86],
+    saturation: 0.8,
+    saturationRise: 0.3,
+    cool: 0,
+    reds: 0,
+    grain: 0.022,
+    grainSize: 1,
+    sparkle: 0,
+    vignette: 0.25,
+  },
+  /** Experiment: an 80s city-pop photo. Cyan light, red accents, red halation, coarse grain with dust. */
+  retro: {
+    bloom: { strength: 0.45, radius: 0.55, threshold: 0.66, tint: [1.15, 0.7, 0.65] },
+    exposure: 1.5,
+    shadows: [0.82, 1.0, 1.2],
+    highlights: [0.95, 1.04, 1.1],
+    saturation: 0.95,
+    saturationRise: 0.45,
+    cool: 0.8,
+    reds: 0.6,
+    grain: 0.05,
+    grainSize: 2,
+    sparkle: 0.0006,
+    vignette: 0.35,
+  },
+} satisfies Record<string, Look>;
+
+export type LookName = keyof typeof LOOKS;
 
 export const BUILDINGS = {
   /** Per kind: 0 house, 1 apartments, 2 office/commercial, 3 civic. Emissive drives how bright windows glow. */
