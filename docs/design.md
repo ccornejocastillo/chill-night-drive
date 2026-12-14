@@ -15,7 +15,7 @@ This document describes what the game is, how it is built, and the order in whic
 - **Look.** An 80s city-pop night photo (since 2026-12; before, a warm amber night):
   - dark blue base
   - cyan light (windows, street lamps) with red accents (traffic lights, tail lights)
-  - red-tinted halos (halation), coarse grain and a few dust specks
+  - red-tinted halos (halation) and coarse grain
   - color, but not garish: saturation only a little above the original
 - **Illustrated interior.** The cockpit is a 2D illustration (generated with Nano Banana) over the 3D scene. Its animated parts are the steering wheel, gauge needles, mirrors and touchscreen.
 
@@ -206,7 +206,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
     - less saturation in the darks
     - vignette and grain
   - The cockpit SVG is not graded.
-  - **Looks** (`LOOKS` in `config.ts`, picked with `?look=<name>`): `retro` is the default since 2026-12, an 80s city-pop photo: amber and yellow lights fade into cyan of the same brightness, vivid reds get stronger, the bloom's wide layers are tinted red (halation, bloom `0.45, 0.55, 0.66`), coarser grain with a few flashing dust specks, a little more saturation. `warm` is the original look described above, kept for comparison with `?look=warm`.
+  - **Looks** (`LOOKS` in `config.ts`, picked with `?look=<name>`): `retro` is the default since 2026-12, an 80s city-pop photo: amber and yellow lights fade into cyan of the same brightness, vivid reds get stronger, the bloom's wide layers are tinted red (halation, bloom `0.45, 0.55, 0.66`), coarser grain, a little more saturation (the flashing dust specks were dropped: in motion they looked like rain). `warm` is the original look described above, kept for comparison with `?look=warm`.
 - **Framing:** the camera uses `setViewOffset` on a 1376×768 frame, cropped the same way as the SVG. The street stays visible through the windshield at any window aspect ratio.
 
 ### 5.2 City
