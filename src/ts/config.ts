@@ -159,7 +159,7 @@ export const WEATHER = {
   ramp: 30,
 };
 
-/** Rain (Phase 5.2): falling streaks around the camera and drops on the windshield, at full strength. */
+/** Rain (Phase 5.2): falling streaks around the camera, at full strength. */
 export const RAIN = {
   /** Falling streaks in a box around the camera, meters: width, height, depth. */
   drops: 4500,
@@ -169,14 +169,6 @@ export const RAIN = {
   length: 0.7,
   wind: [0.8, 0.3] as [number, number],
   color: 0x3c4858,
-  /** Windshield: drops landing per second, at most this many on the glass. */
-  dropsPerSecond: 22,
-  maxDrops: 160,
-  /** Heavy drops run down at this speed (cockpit-frame pixels per second) while the car is slow. */
-  runSpeed: 26,
-  /** Above this speed (m/s) the airflow pushes the drops up the glass, faster the faster the car goes. */
-  blowSpeed: 6,
-  blowRate: 14,
 };
 
 export const STREETSCAPE = {

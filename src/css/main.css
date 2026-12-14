@@ -38,7 +38,6 @@ canvas { display: block; }
 #hud button[aria-pressed='true'] { background: rgba(90, 216, 255, 0.3); border-color: #5ad8ff; }
 #hud button:focus-visible { outline: 2px solid #5ad8ff; outline-offset: 2px; }
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.8s; z-index: 2; }
-#drops { position: fixed; pointer-events: none; z-index: 1; }
 #cockpit { position: fixed; pointer-events: none; overflow: hidden; z-index: 1; }
 #cockpit svg { display: block; }
 #rot { position: fixed; left: 0; right: 0; bottom: 28px; text-align: center; font-size: 14px; color: #a9c7e0; display: none; z-index: 3; }
