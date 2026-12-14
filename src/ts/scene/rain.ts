@@ -1,0 +1,116 @@
+import * as THREE from 'three';
+import { RAIN } from '../config';
+
+const VERTEX = /* glsl */ `
+attribute vec3 aSeed;
+attribute float aTop;
+uniform float time;
+uniform vec3 box;
+uniform vec3 center;
+uniform float speed;
+uniform float len;
+uniform vec2 wind;
+uniform float intensity;
+varying float vTop;
+varying float vFade;
+#include <fog_pars_vertex>
+void main() {
+  // each drop has a fixed place in a box that follows the camera, wrapping around its edges, so the
+  // rain stays put in the world as the car moves through it; it falls by wrapping in height too
+  // a lighter rain has fewer drops: each drop has its own threshold
+  if (fract(aSeed.x * 91.7 + aSeed.z * 47.3) > intensity) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  vec3 lo = center - box * 0.5;
+  vec3 p;
+  p.xz = lo.xz + mod(aSeed.xz * box.xz - lo.xz - wind * time, box.xz);
+  p.y = mod(aSeed.y * box.y - time * speed, box.y);
+  // the top end of the streak trails up and against the wind
+  p += vec3(-wind.x, speed, -wind.y) * (len / speed) * aTop;
+  vTop = aTop;
+  // fade the drops near the edges of the box, so none pop in or out
+  vec3 q = abs(p - center) / (box * 0.5);
+  vFade = (1.0 - smoothstep(0.7, 1.0, max(q.x, q.z))) * (1.0 - smoothstep(0.8, 1.0, p.y / box.y));
+  vec4 mvPosition = viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+
+const FRAGMENT = /* glsl */ `
+uniform vec3 color;
+varying float vTop;
+varying float vFade;
+#include <fog_pars_fragment>
+void main() {
+  // brighter at the falling end, faint at the tail
+  gl_FragColor = vec4(color * mix(1.0, 0.25, vTop) * vFade, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #ifdef FOG_EXP2
+    gl_FragColor.rgb *= exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+  #endif
+}`;
+
+/**
+ * Falling rain (docs/design.md §7, Phase 5.2): thin streaks in a box around the camera, moved
+ * entirely on the GPU (one draw call, no per-frame uploads). Additive, so it shows against the
+ * lights and vanishes in the dark, like rain at night.
+ */
+export class Rain {
+  readonly mesh: THREE.LineSegments;
+  private readonly material: THREE.ShaderMaterial;
+
+  constructor() {
+    const n = RAIN.drops;
+    const seed = new Float32Array(n * 6);
+    const top = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const s = [Math.random(), Math.random(), Math.random()];
+      seed.set(s, i * 6);
+      seed.set(s, i * 6 + 3);
+      top[i * 2 + 1] = 1;
+    }
+    const geometry = new THREE.BufferGeometry();
+    // the positions are made in the shader; this attribute only gives the vertex count
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+    geometry.setAttribute('aSeed', new THREE.BufferAttribute(seed, 3));
+    geometry.setAttribute('aTop', new THREE.BufferAttribute(top, 1));
+    this.material = new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.merge([
+        THREE.UniformsLib.fog,
+        {
+          time: { value: 0 },
+          box: { value: new THREE.Vector3(...RAIN.box) },
+          center: { value: new THREE.Vector3() },
+          speed: { value: RAIN.speed },
+          len: { value: RAIN.length },
+          wind: { value: new THREE.Vector2(...RAIN.wind) },
+          intensity: { value: 0 },
+          color: { value: new THREE.Color(RAIN.color) },
+        },
+      ]),
+      vertexShader: VERTEX,
+      fragmentShader: FRAGMENT,
+      fog: true,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.mesh = new THREE.LineSegments(geometry, this.material);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+  }
+
+  /** `time` is the game clock, so the rain stops when the game is paused; `intensity` 0–1. */
+  update(time: number, intensity: number, camera: THREE.Camera) {
+    this.mesh.visible = intensity > 0;
+    this.material.uniforms.intensity.value = intensity;
+    this.material.uniforms.time.value = time;
+    // the box sits a little ahead of the camera: that is where rain can be seen
+    const c = this.material.uniforms.center.value as THREE.Vector3;
+    camera.getWorldDirection(c);
+    c.multiplyScalar(RAIN.box[0] * 0.3).add(camera.position);
+    c.y = 0;
+  }
+}

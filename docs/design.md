@@ -301,6 +301,7 @@ On entry the player chooses **Relaxed** (the autopilot) or **Drive** (manual, Ph
 | Space | Pause |
 | R | New route (Relaxed) |
 | M | Switch mode: take the wheel (Relaxed) · autopilot (Drive) |
+| L | Rain: start a shower now, or end the current one |
 | H or tap on the scene | Show / hide the panel |
 | Car screen | Tabs, new route, previous / play / next |
 
@@ -397,14 +398,14 @@ The city is still a `city.json` (§4.3), so every game system works unchanged. S
 ### Phase 5 · Final look
 Frozen (2026-12-02) while Phase D was under way; the wet road was taken out of it on 2026-12-14, for the retro look.
 1. Wet road (done): every street lamp bulb, traffic-light head and shop sign leaves a long, soft, additive streak on the asphalt, along the line from the point under the light towards the viewer, around where a mirror would show it (`d · h / (h + eye)` from its foot), brightest near the foot so it shows over the dashboard. Traffic lights take the color of their lit lens and show no streak from behind. One instanced draw call per kind of light (`Streaks`, `props/wet.ts`); the fog fades them out. Streaks are cut short (lights within 110 m, at most 30 m long, ending 6 m before the car): longer ones overlapped at the bottom of the screen and made the game several times slower. The asphalt also has a wet sheen: it mirrors the sky's glow near the horizon, more the flatter it is seen (Fresnel), so the road brightens towards the distance. Windows have no reflections yet.
-2. Optional rain with drops on the windshield.
+2. Rain (done). It comes and goes at random (`Weather`, `scene/weather.ts`, on the game clock): dry spells of 6–15 minutes and showers of 3–8 minutes, about a third of the time raining; the first shower comes 1–7 minutes in. Each shower has its own strength, and it eases in and out over about 30 s (first a few drops on the glass, then heavier rain). The panel's *Rain* button or `L` starts a shower now or ends the current one; then the weather goes on as usual. Falling streaks in a 60 × 18 × 60 m box that follows the camera (`Rain`, `scene/rain.ts`): up to 4,500 additive line segments moved entirely in the vertex shader, wrapping around the box so the rain stays put in the world; a lighter shower shows fewer of them. Drops on the windshield (`WindshieldDrops`, `cockpit/drops.ts`): a 2D canvas between the 3D view and the cockpit illustration, so the car's frame covers drops off the glass. Drops land at random, more the harder it rains; heavy ones run down while the car is slow, and above about 20 km/h the airflow pushes them up and off the glass. No wipers yet.
 3. Landmark buildings with their own lighting (Gran Torre Costanera, Titanium, etc.).
 4. Road surface: concrete with joints, cobblestones with vibration.
 5. Bike lanes and lane arrows (`turn:lanes`).
 
 ### Phase 6 · Focus mode
 1. Fullscreen with no UI and a discreet pomodoro on the dashboard.
-2. Real time of day (dusk, night, dawn) and real weather (Open-Meteo): rain when it's raining.
+2. Real time of day (dusk, night, dawn). Real weather was dropped (2026-12-14): rain comes at random instead (Phase 5.2).
 3. Screensaver / stream-background mode.
 
 ### Phase 7 · Drive your own city
