@@ -19,6 +19,8 @@ export const CAMERA = {
   far: 1400,
   /** Driver's eye height above the road, in meters. */
   eyeHeight: 1.15,
+  /** The driver looks at a point 16 m ahead at this height: above the eye looks up a little, at it looks level (more road in view). */
+  lookHeight: 1.15,
 };
 
 export const SKY = {
@@ -123,9 +125,30 @@ export const ROADS = {
   yellow: 0xe6c75a,
 };
 
+/** Reflections of lights on the wet road (Phase 5.1). */
+export const WET = {
+  /** Streak width near the viewer, meters (it widens with distance). */
+  width: 2,
+  /** A streak runs from spread[0] to spread[1] times the mirror point's distance from the light's foot. */
+  spread: [0.05, 1.6] as [number, number],
+  /** Just above the asphalt, under the sidewalks. */
+  height: 0.09,
+  /** Lights farther than this leave no streak (the fog hides them), and a streak is at most maxLength long, meters. */
+  maxDistance: 110,
+  maxLength: 30,
+  /** Brightness of the streaks of each kind of light. */
+  lamps: 1.4,
+  signals: 1.6,
+  shops: 1.3,
+  lampColor: 0xffa046,
+  /** The sheen of the wet asphalt: the color it reflects when looked at flat (towards the horizon), and how fast it fades looking down. */
+  sheen: [0.09, 0.11, 0.17] as [number, number, number],
+  sheenPower: 6,
+};
+
 export const STREETSCAPE = {
-  /** Sidewalks: a slab this high over the ground, with a light curb. Narrow OSM sidewalks are widened to `minWidth`. */
-  sidewalk: { height: 0.15, minWidth: 2.4, color: 0x141a26, curb: 0x2c3446, curbGlow: 0x0c101a },
+  /** Sidewalks: a slab of gray concrete this high over the ground, with a lighter curb. Narrow OSM sidewalks are widened to `minWidth`. */
+  sidewalk: { height: 0.15, minWidth: 2.4, color: 0x3a3d42, curb: 0x575b62, curbGlow: 0x101214 },
   /** Footpaths and pedestrian streets, flush with the ground. */
   footpath: { height: 0.055, color: 0x10151f },
   /** Parks by OSM kind (0 plaza, 1 park/garden, 2 forest/pitch), slightly emissive so they read at night. */

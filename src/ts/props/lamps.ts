@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { LAMPS } from '../config';
+import { LAMPS, WET } from '../config';
 import type { Route } from '../route/route';
 import type { Flat, Road } from '../types';
 import { radialTexture } from './textures';
+import { Streaks } from './wet';
 
 const VERTEX = /* glsl */ `
 attribute vec3 aOffset;
@@ -101,9 +102,11 @@ export class StreetLamps {
   private readonly uv: THREE.InstancedBufferAttribute;
   private readonly pools: THREE.InstancedMesh;
   private route: Route | null = null;
-  /** Where the lamps were last placed around the car (Drive mode). */
+  /** Their reflections on the wet road, one per bulb. */
+  readonly streaks = new Streaks(LAMPS.max * 2, WET.lamps);
   /** Called with where the poles stand each time the lamps are placed, for collisions. */
   onPlace?: (poles: Flat) => void;
+  /** Where the lamps were last placed around the car (Drive mode). */
   private center: [number, number] | null = null;
   private allSites: Site[] | null = null;
 
@@ -157,7 +160,7 @@ export class StreetLamps {
     this.pools = new THREE.InstancedMesh(poolGeometry, poolMaterial, n * 2);
     this.pools.count = 0;
     this.pools.frustumCulled = false;
-    this.group.add(lamps, this.pools);
+    this.group.add(lamps, this.pools, this.streaks.mesh);
   }
 
   /** Places the lamps along `route` (does nothing if it is the route they already follow). */
@@ -238,13 +241,17 @@ export class StreetLamps {
         if (pools >= LAMPS.max * 2) break;
         const reach = (fx - type.pole) * w;
         const size = Math.max(LAMPS.pool.minSize, fy * type.height * 1.05);
-        m.compose(pos.set(x - rx * side * reach, LAMPS.pool.height, z - rz * side * reach), q, scale.set(size, 1, size));
+        const bx = x - rx * side * reach;
+        const bz = z - rz * side * reach;
+        m.compose(pos.set(bx, LAMPS.pool.height, bz), q, scale.set(size, 1, size));
+        this.streaks.set(pools, bx, fy * type.height, bz, WET.lampColor);
         this.pools.setMatrixAt(pools++, m);
       }
     });
     for (const a of [this.offset, this.size, this.uv]) a.needsUpdate = true;
     this.geometry.instanceCount = sites.length;
     this.pools.count = pools;
+    this.streaks.commit(pools);
     this.pools.instanceMatrix.needsUpdate = true;
     this.onPlace?.(poles);
   }

@@ -1,0 +1,134 @@
+import * as THREE from 'three';
+import { CAMERA, WET } from '../config';
+
+const VERTEX = /* glsl */ `
+attribute vec4 aSource;
+attribute vec3 aColor;
+uniform float eye;
+uniform float width;
+uniform vec2 spread;
+uniform float y;
+uniform float maxDistance;
+uniform float maxLength;
+varying vec2 vQuad;
+varying vec3 vColor;
+#include <fog_pars_vertex>
+void main() {
+  // position.x in [-0.5, 0.5] across the streak, position.y in [0, 1] along it
+  vec2 foot = aSource.xz;
+  vec2 toCam = cameraPosition.xz - foot;
+  float d = max(length(toCam), 0.001);
+  vec2 dir = toCam / d;
+  vec2 side = vec2(-dir.y, dir.x);
+  // a mirror would show the light at d * h / (h + eye) from its foot, towards the viewer; a wet,
+  // rough road smears that point into a streak along the same line, from spread.x to spread.y times it
+  float mirror = d * aSource.y / (aSource.y + eye);
+  float a = mirror * spread.x;
+  // short enough not to cover the screen near the viewer: every pixel a streak covers is paid for,
+  // and the road closer than about 6 m is behind the dashboard anyway
+  float b = min(min(mirror * spread.y, d - 6.0), a + maxLength);
+  vColor = aColor;
+  // a light that faces one way (a traffic light) shows no reflection from behind
+  if (aSource.w < 10.0) vColor *= smoothstep(0.0, 0.5, dot(vec2(sin(aSource.w), cos(aSource.w)), dir));
+  vQuad = vec2(position.x * 2.0, position.y);
+  // nothing to draw (too far, too short, dark or seen from behind): put the quad outside the view
+  if (d > maxDistance || b < a + 0.5 || dot(vColor, vec3(1.0)) < 0.003) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  vec2 p = foot + dir * mix(a, b, position.y) + side * position.x * width * (1.0 + d / 80.0);
+  vec4 mvPosition = viewMatrix * vec4(p.x, y, p.y, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+
+const FRAGMENT = /* glsl */ `
+varying vec2 vQuad;
+varying vec3 vColor;
+#include <fog_pars_fragment>
+void main() {
+  // soft across; brightest near the light's foot (the part a driver sees over the dashboard),
+  // fading out towards the viewer
+  float across = exp(-vQuad.x * vQuad.x * 5.0);
+  float along = smoothstep(0.0, 0.06, vQuad.y) * (1.0 - smoothstep(0.15, 1.0, vQuad.y));
+  gl_FragColor = vec4(vColor * across * along, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  // additive: the fog fades the streak to nothing, not to the fog color (FogExp2)
+  #ifdef FOG_EXP2
+    gl_FragColor.rgb *= exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+  #endif
+}`;
+
+/**
+ * Reflections of lights on the wet road (docs/design.md §7, Phase 5.1): one long, soft, additive
+ * streak per light, lying on the asphalt between the point under the light and the viewer, where a
+ * wet road shows it. Each light source keeps its own set (street lamps, traffic lights, shop signs)
+ * and sets position, height and color per light.
+ */
+export class Streaks {
+  readonly mesh: THREE.Mesh;
+  private readonly geometry = new THREE.InstancedBufferGeometry();
+  private readonly source: THREE.InstancedBufferAttribute;
+  private readonly color: THREE.InstancedBufferAttribute;
+  private readonly tmp = new THREE.Color();
+
+  /** `max` lights at most; `gain` scales their colors. */
+  constructor(
+    max: number,
+    private readonly gain: number,
+  ) {
+    const base = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+    this.geometry.index = base.index;
+    this.geometry.setAttribute('position', base.getAttribute('position'));
+    this.source = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, max) * 4), 4);
+    this.color = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, max) * 3), 3);
+    this.geometry.setAttribute('aSource', this.source);
+    this.geometry.setAttribute('aColor', this.color);
+    this.geometry.instanceCount = 0;
+    const material = new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.merge([
+        THREE.UniformsLib.fog,
+        {
+          eye: { value: CAMERA.eyeHeight },
+          width: { value: WET.width },
+          spread: { value: new THREE.Vector2(...WET.spread) },
+          y: { value: WET.height },
+          maxDistance: { value: WET.maxDistance },
+          maxLength: { value: WET.maxLength },
+        },
+      ]),
+      vertexShader: VERTEX,
+      fragmentShader: FRAGMENT,
+      fog: true,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.mesh = new THREE.Mesh(this.geometry, material);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+  }
+
+  /**
+   * Light `i`: under (x, z), `h` meters high, of this color. `face` is the direction it shines
+   * towards, (sin, cos) of the angle as for the traffic-light heads; leave it out for all around.
+   */
+  set(i: number, x: number, h: number, z: number, color: THREE.ColorRepresentation, face = 99) {
+    this.source.setXYZW(i, x, h, z, face);
+    this.recolor(i, color);
+  }
+
+  /** Changes only the color of light `i` (traffic lights). */
+  recolor(i: number, color: THREE.ColorRepresentation) {
+    const c = this.tmp.set(color).multiplyScalar(this.gain);
+    this.color.setXYZ(i, c.r, c.g, c.b);
+  }
+
+  /** How many lights are in use; uploads the changes. */
+  commit(count: number) {
+    this.geometry.instanceCount = count;
+    this.source.needsUpdate = true;
+    this.color.needsUpdate = true;
+  }
+}

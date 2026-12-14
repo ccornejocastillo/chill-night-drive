@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { SIGNALS } from '../config';
+import { SIGNALS, WET } from '../config';
 import type { Route } from '../route/route';
 import type { Flat, Signal } from '../types';
 import { seeded } from './random';
 import { radialTexture } from './textures';
+import { Streaks } from './wet';
 
 const CYCLE = SIGNALS.green + SIGNALS.amber + SIGNALS.red;
 type Face = keyof typeof SIGNALS.atlas;
@@ -130,6 +131,8 @@ export class TrafficSignals {
   private readonly stopColor = new THREE.Color(SIGNALS.pedStop);
   private readonly walkColor = new THREE.Color(SIGNALS.pedWalk);
   private lastUpdate = -Infinity;
+  /** Reflections on the wet road, one per vehicle head, in the color of its lit lens. */
+  private readonly streaks: Streaks;
 
   constructor(signals: Signal[]) {
     const random = seeded(4321);
@@ -182,6 +185,10 @@ export class TrafficSignals {
     });
 
     for (const [x, z] of posts) this.poles.push(x, z);
+    this.streaks = new Streaks(this.vehicleHeads.length, WET.signals);
+    this.vehicleHeads.forEach((h, i) => this.streaks.set(i, h.x, h.y, h.z, 0, h.face));
+    this.streaks.commit(this.vehicleHeads.length);
+    this.group.add(this.streaks.mesh);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const p = new THREE.Vector3();
@@ -311,7 +318,10 @@ export class TrafficSignals {
       // lens 0 red, 1 amber, 2 green
       const on = c < green ? 2 : c < green + amber ? 1 : 0;
       this.lenses.setColorAt(i, lens === on ? this.lit[lens] : this.dim[lens]);
+      // lensOwner holds three lenses per head, in order
+      if (lens === on) this.streaks.recolor(Math.floor(i / 3), this.lit[lens]);
     });
+    this.streaks.commit(this.vehicleHeads.length);
     this.pedHeads.forEach((head, i) => {
       const c = this.phase(head.signal, t);
       // pedestrians cross while this road is red; the walking figure blinks for the last few seconds

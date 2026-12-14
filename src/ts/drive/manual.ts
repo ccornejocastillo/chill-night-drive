@@ -59,7 +59,7 @@ export class ManualPilot implements Pilot {
     const sx = x + fz * CAR.seatOffset;
     const sz = z - fx * CAR.seatOffset;
     camera.position.set(sx, CAMERA.eyeHeight, sz);
-    this.look.set(sx + fx * 16, 2.2, sz + fz * 16);
+    this.look.set(sx + fx * 16, CAMERA.lookHeight, sz + fz * 16);
     camera.lookAt(this.look);
     const target = Math.max(-DRIVE.maxRoll, Math.min(DRIVE.maxRoll, (this.car.lateral / 9.8) * 0.12));
     this.roll += (target - this.roll) * Math.min(1, dt * 2.5);
