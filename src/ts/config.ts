@@ -148,6 +148,37 @@ export const WET = {
   sheenPower: 6,
 };
 
+/** Random weather (Phase 5.2), seconds of game time: about a third of the time it rains. */
+export const WEATHER = {
+  firstRain: [60, 420] as [number, number],
+  dry: [360, 900] as [number, number],
+  rain: [180, 480] as [number, number],
+  /** How hard a shower is, 0–1 (the number of drops scales with it). */
+  strength: [0.45, 1] as [number, number],
+  /** Seconds to go from dry to the heaviest rain, or back. */
+  ramp: 30,
+};
+
+/** Rain (Phase 5.2): falling streaks around the camera and drops on the windshield, at full strength. */
+export const RAIN = {
+  /** Falling streaks in a box around the camera, meters: width, height, depth. */
+  drops: 4500,
+  box: [60, 18, 60] as [number, number, number],
+  /** Fall speed, m/s, streak length, m, and wind drift (x, z), m/s. */
+  speed: 9,
+  length: 0.7,
+  wind: [0.8, 0.3] as [number, number],
+  color: 0x3c4858,
+  /** Windshield: drops landing per second, at most this many on the glass. */
+  dropsPerSecond: 22,
+  maxDrops: 160,
+  /** Heavy drops run down at this speed (cockpit-frame pixels per second) while the car is slow. */
+  runSpeed: 26,
+  /** Above this speed (m/s) the airflow pushes the drops up the glass, faster the faster the car goes. */
+  blowSpeed: 6,
+  blowRate: 14,
+};
+
 export const STREETSCAPE = {
   /** Sidewalks: a slab of gray concrete this high over the ground, with a lighter curb. Narrow OSM sidewalks are widened to `minWidth`. */
   sidewalk: { height: 0.15, minWidth: 2.4, color: 0x3a3d42, curb: 0x575b62, curbGlow: 0x101214 },

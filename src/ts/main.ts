@@ -10,6 +10,7 @@ import { loadCity } from './city/load';
 import { roadMask } from './city/mask';
 import { createRoads } from './city/roads';
 import { Cockpit } from './cockpit/cockpit';
+import { WindshieldDrops } from './cockpit/drops';
 import { CAR, DRIVE, LOOKS, type LookName, SCREEN } from './config';
 import type { CarBounds, CarInput } from './drive/car';
 import { bindKeyboard, bindTouchArrows, combine, isTouchScreen, Pad, readGamepads } from './drive/controls';
@@ -27,7 +28,9 @@ import { Planner } from './route/planner';
 import { Route } from './route/route';
 import { Distance } from './scene/distance';
 import { createPost } from './scene/post';
+import { Rain } from './scene/rain';
 import { createStage } from './scene/stage';
+import { Weather } from './scene/weather';
 import { Music } from './screen/music';
 import type { Road } from './types';
 import { CarScreen } from './screen/screen';
@@ -51,13 +54,26 @@ const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.wi
 const distance = new Distance();
 stage.scene.add(distance.group);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
+// rain comes and goes at random: falling streaks in the 3D view and drops on the windshield
+const weather = new Weather();
+const rain = new Rain();
+stage.scene.add(rain.mesh);
+const drops = new WindshieldDrops($<HTMLCanvasElement>('drops'));
+const rainBtn = $('rain');
+/** The Rain button starts a shower now or ends the current one. */
+const toggleRain = () => {
+  weather.toggle();
+  redraw();
+};
+rainBtn.addEventListener('click', toggleRain);
 let screen: CarScreen | null = null;
 let lamps: StreetLamps | null = null;
 let signals: TrafficSignals | null = null;
 
-/** Lays the cockpit over the canvas and the touchscreen over the painted one. */
+/** Lays the cockpit and the windshield drops over the canvas, and the touchscreen over the painted one. */
 function layout() {
   cockpit.layout();
+  drops.layout(stage.renderer.domElement.getBoundingClientRect());
   const f = SCREEN.frame;
   screen?.layout(cockpit.frameRect(f.x, f.y, f.width, f.height));
 }
@@ -157,6 +173,7 @@ addEventListener('keydown', (e) => {
   } else if (e.key === 'h' || e.key === 'H') hud.classList.toggle('hidden');
   else if (e.key === 'r' || e.key === 'R') newRoute();
   else if (e.key === 'm' || e.key === 'M') switchMode();
+  else if (e.key === 'l' || e.key === 'L') toggleRain();
 });
 // choose how to drive; the panel hides after a while, unless someone is using it with the keyboard
 const start = $('start');
@@ -326,7 +343,11 @@ function tick(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const running = !paused && mode !== null;
-  if (running) clock += dt;
+  if (running) {
+    clock += dt;
+    weather.update(dt);
+  }
+  if (rainBtn.getAttribute('aria-pressed') !== String(weather.raining)) rainBtn.setAttribute('aria-pressed', String(weather.raining));
   if (driver && pilot) {
     if (running) pilot.update(dt);
     // chain the next route well before this one ends (Relaxed only)
@@ -361,12 +382,14 @@ function tick(now: number) {
       screen?.update(now, driver.route, driver.s, pilot.limit);
       signals?.update(now, clock, driver.route, driver.s);
     }
+    drops.update(running ? dt : 0, pilot.speed, weather.intensity);
     if (manual) lamps?.around(manual.car.x, manual.car.z);
     else lamps?.follow(driver.route);
   }
   if (running || framesToDraw > 0) {
     framesToDraw--;
     stage.sky.position.copy(stage.camera.position);
+    rain.update(clock, weather.intensity, stage.camera);
     distance.update(stage.camera, now / 1000);
     post.render(now / 1000);
   }
