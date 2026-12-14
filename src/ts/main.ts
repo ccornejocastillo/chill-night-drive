@@ -10,7 +10,6 @@ import { loadCity } from './city/load';
 import { roadMask } from './city/mask';
 import { createRoads } from './city/roads';
 import { Cockpit } from './cockpit/cockpit';
-import { WindshieldDrops } from './cockpit/drops';
 import { CAR, DRIVE, LOOKS, type LookName, SCREEN } from './config';
 import type { CarBounds, CarInput } from './drive/car';
 import { bindKeyboard, bindTouchArrows, combine, isTouchScreen, Pad, readGamepads } from './drive/controls';
@@ -54,11 +53,10 @@ const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.wi
 const distance = new Distance();
 stage.scene.add(distance.group);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
-// rain comes and goes at random: falling streaks in the 3D view and drops on the windshield
+// rain comes and goes at random
 const weather = new Weather();
 const rain = new Rain();
 stage.scene.add(rain.mesh);
-const drops = new WindshieldDrops($<HTMLCanvasElement>('drops'));
 const rainBtn = $('rain');
 /** The Rain button starts a shower now or ends the current one. */
 const toggleRain = () => {
@@ -70,10 +68,9 @@ let screen: CarScreen | null = null;
 let lamps: StreetLamps | null = null;
 let signals: TrafficSignals | null = null;
 
-/** Lays the cockpit and the windshield drops over the canvas, and the touchscreen over the painted one. */
+/** Lays the cockpit over the canvas and the touchscreen over the painted one. */
 function layout() {
   cockpit.layout();
-  drops.layout(stage.renderer.domElement.getBoundingClientRect());
   const f = SCREEN.frame;
   screen?.layout(cockpit.frameRect(f.x, f.y, f.width, f.height));
 }
@@ -382,7 +379,6 @@ function tick(now: number) {
       screen?.update(now, driver.route, driver.s, pilot.limit);
       signals?.update(now, clock, driver.route, driver.s);
     }
-    drops.update(running ? dt : 0, pilot.speed, weather.intensity);
     if (manual) lamps?.around(manual.car.x, manual.car.z);
     else lamps?.follow(driver.route);
   }
