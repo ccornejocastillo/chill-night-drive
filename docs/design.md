@@ -58,13 +58,17 @@ This document describes what the game is, how it is built, and the order in whic
 ├─ index.html              # loads assets/js/main.js and styles; containers for cockpit and screen
 ├─ src/
 │  ├─ ts/
-│  │  ├─ main.ts           # entry point: boot, main loop, window sizing
-│  │  ├─ config.ts         # visual parameters (colors, intensities, fog, grading)
+│  │  ├─ main.ts           # entry point: wires stage, cockpit, panel and city; the frame loop
+│  │  ├─ config.ts         # tunables (colors, intensities, fog, grading, car, rain, …)
 │  │  ├─ types.ts          # city.json types and shared types (see §4.3)
 │  │  ├─ scene/            # renderer, camera, sky, fog, lights, post-processing (bloom + grading)
 │  │  ├─ city/             # buildings, roads, sidewalks, parks, water/channels, bridges
 │  │  ├─ props/            # trees, lamps, traffic lights, crossings, signs, far city, mountains
+│  │  ├─ world/            # build.ts: a city into the scene, plus the planner and Drive's obstacles
+│  │  ├─ game/             # session.ts: mode, who drives, pause, clock, route chaining (no DOM, tested)
+│  │  ├─ ui/               # hud.ts: top panel, start dialog, keyboard shortcuts
 │  │  ├─ route/            # road graph, random routes, chaining, driving
+│  │  ├─ drive/            # Drive mode: car model, obstacles, controls, the player's pilot
 │  │  ├─ cockpit/          # cockpit SVG, steering wheel, needles, mirrors
 │  │  └─ screen/           # touchscreen: map, tabs, YouTube, controls
 │  └─ css/

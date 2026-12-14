@@ -1,0 +1,82 @@
+import type * as THREE from 'three';
+import { createBuildings } from '../city/buildings';
+import { ChannelMask, createChannels } from '../city/channels';
+import { createBridges, createParksAndWater, createSidewalks, waterMaterial } from '../city/ground';
+import { roadMask } from '../city/mask';
+import { createRoads } from '../city/roads';
+import { CAR } from '../config';
+import type { DriveKit } from '../game/session';
+import { carBody, cityExtent, Obstacles } from '../drive/obstacles';
+import { RoadFinder } from '../drive/roads';
+import { createCrossings } from '../props/crossings';
+import { StreetLamps } from '../props/lamps';
+import { createShopSigns } from '../props/shops';
+import { TrafficSignals } from '../props/signals';
+import { createTrees } from '../props/trees';
+import { Planner } from '../route/planner';
+import { Route } from '../route/route';
+import type { CityData, Road } from '../types';
+
+/** The parts of a built city the game talks to every frame. */
+export interface World {
+  lamps: StreetLamps;
+  signals: TrafficSignals;
+  planner: Planner;
+  /** Where the autopilot starts. */
+  firstRoute: Route;
+  /** What Drive mode needs. */
+  drive: DriveKit;
+}
+
+/**
+ * Builds a city into the scene (docs/design.md §5): ground, water, streets, props and buildings,
+ * plus the route planner and what Drive mode needs to know where the car may be. `ground` is the
+ * stage's ground material, which gets holes where the channels run.
+ */
+export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Material): World {
+  const mask = new ChannelMask(city.rivers);
+  mask.cut(ground);
+  const water = waterMaterial();
+  scene.add(createParksAndWater(city, mask, water));
+  scene.add(createChannels(city.rivers, water));
+  scene.add(createSidewalks(city, mask));
+  scene.add(createBridges(city));
+  scene.add(createRoads(city.roads));
+  // props keep off carriageways and channels
+  const roads = roadMask(city.roads);
+  const blocked = (x: number, z: number) => roads.at(x, z) || mask.holeAt(x, z);
+  const trees = createTrees(city, blocked);
+  scene.add(trees.mesh);
+  const lamps = new StreetLamps(city.roads, blocked);
+  scene.add(lamps.group);
+  const crossings = createCrossings(city.cross);
+  scene.add(crossings.group);
+  const signals = new TrafficSignals(city.signals);
+  scene.add(signals.group);
+  scene.add(createShopSigns(city.pois));
+  scene.add(createBuildings(city.blds));
+
+  const planner = new Planner(city);
+  const firstRoute = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
+
+  // Drive mode: the car goes anywhere but through buildings, ponds, trunks, poles, channels (bridges
+  // span them) and the end of the map
+  const bridges = new RoadFinder([
+    ...city.roads.filter((r) => r[7]),
+    ...city.foot.filter((f) => f[2]).map(([w, flat]): Road => [w, flat, 0, 1, 0, 0, 0, 1]),
+  ]);
+  const obstacles = new Obstacles([...city.blds.map((b) => b[1]), ...city.water], cityExtent(city.roads), (x, z) =>
+    mask.holeAt(x, z) && !bridges.onRoad(x, z, 0.5),
+  );
+  obstacles.addPoints(trees.trunks, CAR.trunkRadius);
+  obstacles.addPoints(signals.poles, CAR.poleRadius);
+  obstacles.addPoints(crossings.posts, CAR.poleRadius);
+  lamps.onPlace = (poles) => obstacles.setMoving(poles, CAR.poleRadius);
+  const drive: DriveKit = {
+    bounds: carBody(obstacles, CAR.length, CAR.width),
+    finder: new RoadFinder(city.roads),
+    roads: city.roads,
+    names: city.streetNames,
+  };
+  return { lamps, signals, planner, firstRoute, drive };
+}
