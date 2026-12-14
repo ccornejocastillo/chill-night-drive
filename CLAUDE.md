@@ -25,7 +25,7 @@
 - **TypeScript:** `strict`. No `any` without a comment explaining why. `city.json` shapes live in `src/ts/types.ts`; use them instead of raw indexes.
 - **Language:** code comments and docs in English. In-game UI text in English too.
 - **Performance:** merge geometry per material, use `InstancedMesh` for anything repeated and sprites for anything organic.
-- **Look:** dark base, warm lights. Shift the hue, don't oversaturate. The cockpit is not color-graded.
+- **Look:** dark base, cyan light with red accents, red halation and coarse grain (`LOOKS.retro`). Color, but not garish. The cockpit is not color-graded.
 - **New art:** follow `docs/design.md` §6:
   - chroma `#00FF00`
   - magenta `#FF00FF` for screens

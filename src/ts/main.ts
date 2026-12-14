@@ -9,7 +9,7 @@ import { loadCity } from './city/load';
 import { roadMask } from './city/mask';
 import { createRoads } from './city/roads';
 import { Cockpit } from './cockpit/cockpit';
-import { CAR, DRIVE, SCREEN } from './config';
+import { CAR, DRIVE, LOOKS, type LookName, SCREEN } from './config';
 import type { CarBounds } from './drive/car';
 import { bindKeyboard, bindTouchArrows, combine, isTouchScreen, Pad, readGamepads } from './drive/controls';
 import { ManualPilot } from './drive/manual';
@@ -43,7 +43,10 @@ const fade = $('fade');
 const pauseBtn = $<HTMLButtonElement>('pause');
 
 const stage = createStage(app);
-const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height);
+// ?look=warm shows the original post-processing look (docs/design.md §5.1)
+const lookName = new URLSearchParams(location.search).get('look');
+const look = lookName && lookName in LOOKS ? LOOKS[lookName as LookName] : LOOKS.retro;
+const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height, look);
 const distance = new Distance();
 stage.scene.add(distance.group);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
