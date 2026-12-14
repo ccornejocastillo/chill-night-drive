@@ -82,7 +82,7 @@ export const LOOKS = {
     sparkle: 0,
     vignette: 0.25,
   },
-  /** The default: an 80s city-pop photo. Cyan light, red accents, red halation, coarse grain with dust. */
+  /** The default: an 80s city-pop photo. Cyan light, red accents, red halation, coarse grain. */
   retro: {
     bloom: { strength: 0.45, radius: 0.55, threshold: 0.66, tint: [1.15, 0.7, 0.65] },
     exposure: 1.5,
@@ -94,7 +94,7 @@ export const LOOKS = {
     reds: 0.6,
     grain: 0.05,
     grainSize: 2,
-    sparkle: 0.0006,
+    sparkle: 0,
     vignette: 0.35,
   },
 } satisfies Record<string, Look>;
