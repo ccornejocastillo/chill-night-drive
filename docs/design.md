@@ -12,11 +12,11 @@ This document describes what the game is, how it is built, and the order in whic
 
 - **Chill, not competitive.** No score, crashes, traffic or goals. You drive, look at the city and listen to music.
 - **Real cities.** Streets, buildings, trees, traffic lights, crossings, bridges and rivers come from OpenStreetMap. Anything invented (filler buildings, extra trees in parks) is flagged as such.
-- **Look.** A warm, high-contrast night with a film-photo feel:
-  - dark teal-blue base
-  - amber lights (windows, sodium street lamps)
-  - bloom halos and fine grain
-  - shift the hue, don't oversaturate
+- **Look.** An 80s city-pop night photo (since 2026-12; before, a warm amber night):
+  - dark blue base
+  - cyan light (windows, street lamps) with red accents (traffic lights, tail lights)
+  - red-tinted halos (halation), coarse grain and a few dust specks
+  - color, but not garish: saturation only a little above the original
 - **Illustrated interior.** The cockpit is a 2D illustration (generated with Nano Banana) over the 3D scene. Its animated parts are the steering wheel, gauge needles, mirrors and touchscreen.
 
 ### Principles
@@ -200,13 +200,13 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 - **Lighting:** a dim blue hemisphere light and a weak directional light (moon). The real light sources are emissive: windows, bulbs and traffic lights.
 - **Color pipeline:** the look was authored on three.js r147 and kept on r187 by turning `ColorManagement` off (hex and shader colors are used as they are; textures are still decoded with their `colorSpace`) and 8-bit composer and bloom buffers (the scene is clamped to 1 before bloom and grading).
 - **Post-processing:** `RenderPass` → `UnrealBloomPass(0.3, 0.25, 0.7)` → grading pass. The scene renders with 4× MSAA, and lane markings and crossings fade into the asphalt between 25 and 80 m, so thin far lines do not flicker as the car moves. (The bloom was retuned from `0.7, 0.5` on r147: the newer bloom pass blurs wider.)
-  - The grading pass applies:
+  - The grading pass applies (numbers of the `warm` look; `retro` below):
     - exposure ×1.45 and a soft S-curve
     - teal shadows and amber highlights
     - less saturation in the darks
     - vignette and grain
   - The cockpit SVG is not graded.
-  - **Looks** (`LOOKS` in `config.ts`, picked with `?look=<name>`): `warm` is the default above. `retro` is an experiment towards an 80s city-pop photo: amber and yellow lights fade into cyan, vivid reds get stronger, the bloom's wide layers are tinted red (halation), coarser grain with a few flashing dust specks, a little more saturation. Not decided yet whether it replaces `warm`; it goes against "don't oversaturate".
+  - **Looks** (`LOOKS` in `config.ts`, picked with `?look=<name>`): `retro` is the default since 2026-12, an 80s city-pop photo: amber and yellow lights fade into cyan of the same brightness, vivid reds get stronger, the bloom's wide layers are tinted red (halation, bloom `0.45, 0.55, 0.66`), coarser grain with a few flashing dust specks, a little more saturation. `warm` is the original look described above, kept for comparison with `?look=warm`.
 - **Framing:** the camera uses `setViewOffset` on a 1376×768 frame, cropped the same way as the SVG. The street stays visible through the windshield at any window aspect ratio.
 
 ### 5.2 City

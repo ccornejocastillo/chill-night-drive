@@ -40,7 +40,7 @@ export const GROUND = { color: 0x05080f, size: 6000 };
 
 /**
  * Post-processing looks (docs/design.md §5.1), picked with `?look=<name>` in the address (default
- * `warm`). Bloom: strength, radius, threshold, and a tint for its wide layers (halation).
+ * `retro`). Bloom: strength, radius, threshold, and a tint for its wide layers (halation).
  */
 export interface Look {
   bloom: { strength: number; radius: number; threshold: number; tint: readonly [number, number, number] };
@@ -65,7 +65,7 @@ export interface Look {
 }
 
 export const LOOKS = {
-  /** The original look: dark base, warm lights; it shifts the hue, not the saturation. */
+  /** The original look (until 2026-12): dark base, warm lights; it shifts the hue, not the saturation. */
   warm: {
     bloom: { strength: 0.3, radius: 0.25, threshold: 0.7, tint: [1, 1, 1] },
     exposure: 1.45,
@@ -80,7 +80,7 @@ export const LOOKS = {
     sparkle: 0,
     vignette: 0.25,
   },
-  /** Experiment: an 80s city-pop photo. Cyan light, red accents, red halation, coarse grain with dust. */
+  /** The default: an 80s city-pop photo. Cyan light, red accents, red halation, coarse grain with dust. */
   retro: {
     bloom: { strength: 0.45, radius: 0.55, threshold: 0.66, tint: [1.15, 0.7, 0.65] },
     exposure: 1.5,

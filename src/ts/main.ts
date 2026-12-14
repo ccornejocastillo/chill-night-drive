@@ -43,9 +43,9 @@ const fade = $('fade');
 const pauseBtn = $<HTMLButtonElement>('pause');
 
 const stage = createStage(app);
-// ?look=retro tries another post-processing look (docs/design.md §5.1)
+// ?look=warm shows the original post-processing look (docs/design.md §5.1)
 const lookName = new URLSearchParams(location.search).get('look');
-const look = lookName && lookName in LOOKS ? LOOKS[lookName as LookName] : LOOKS.warm;
+const look = lookName && lookName in LOOKS ? LOOKS[lookName as LookName] : LOOKS.retro;
 const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height, look);
 const distance = new Distance();
 stage.scene.add(distance.group);
