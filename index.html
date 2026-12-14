@@ -51,7 +51,7 @@
       <div class="tablist" role="tablist" aria-label="Car screen"><button type="button" role="tab" id="tabMap" aria-selected="true" aria-controls="map" data-tab="map">Map</button><button type="button" role="tab" id="tabMusic" aria-selected="false" aria-controls="music" tabindex="-1" data-tab="music">Music</button></div>
       <span class="sp"></span><button type="button" id="scrRoute">New route</button>
     </div>
-    <div class="pane" id="map" role="tabpanel" aria-labelledby="tabMap" data-pane="map"><canvas></canvas><div class="street" aria-live="polite"></div><div class="limit" role="img"></div></div>
+    <div class="pane" id="map" role="tabpanel" aria-labelledby="tabMap" data-pane="map"><canvas role="img" aria-label="Map of the streets around the car, heading up; the planned route is in yellow"></canvas><div class="street" aria-live="polite"></div><div class="limit" role="img"></div></div>
     <div class="pane music" id="music" role="tabpanel" aria-labelledby="tabMusic" data-pane="music" hidden>
       <div class="player"></div>
       <div class="message"><p aria-live="polite">Paste a YouTube playlist or video link in the top panel.</p><button type="button" class="add">Add a link</button></div>

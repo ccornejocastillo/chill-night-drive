@@ -48,7 +48,8 @@ const pauseBtn = $<HTMLButtonElement>('pause');
 const stage = createStage(app);
 // ?look=warm shows the original post-processing look (docs/design.md §5.1)
 const lookName = new URLSearchParams(location.search).get('look');
-const look = lookName && lookName in LOOKS ? LOOKS[lookName as LookName] : LOOKS.retro;
+// own keys only: `in` would also accept names inherited from Object, like toString
+const look = lookName && Object.prototype.hasOwnProperty.call(LOOKS, lookName) ? LOOKS[lookName as LookName] : LOOKS.retro;
 const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height, look);
 const distance = new Distance();
 stage.scene.add(distance.group);
@@ -113,7 +114,6 @@ let fading = false;
 const setPaused = (p: boolean) => {
   paused = p;
   redraw();
-  pauseBtn.textContent = p ? 'Resume' : 'Pause';
   pauseBtn.setAttribute('aria-pressed', String(p));
 };
 pauseBtn.addEventListener('click', () => setPaused(!paused));
@@ -271,9 +271,13 @@ function switchMode() {
 const switchBtn = $('switchMode');
 switchBtn.addEventListener('click', switchMode);
 
+// the mode dialog is modal: what lies behind it leaves the Tab order until a mode is chosen
+const behindStart = ['hud', 'scr', 'osm'].map((id) => $(id));
+for (const el of behindStart) el.inert = true;
 const choose = (m: Mode) => {
   mode = m;
   start.remove();
+  for (const el of behindStart) el.inert = false;
   choosePilot();
   setTimeout(() => {
     if (!hud.contains(document.activeElement)) hud.classList.add('hidden');
