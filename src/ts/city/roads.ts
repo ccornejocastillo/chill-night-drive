@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROADS } from '../config';
+import { ROADS, WET } from '../config';
 import type { Road } from '../types';
 import { meshFromTriangles, offsetLine, ribbon, toPoints } from './geometry';
 
@@ -28,6 +28,24 @@ function dashes(line: THREE.Vector2[], width: number, y: number, on: number, off
 }
 
 /**
+ * The wet sheen: wet asphalt mirrors the glow of the sky near the horizon, more the flatter you look
+ * at it (Fresnel), so the road brightens towards the distance. GLSL, with the world position and the
+ * camera at hand; used by the asphalt and by the paint where it fades into the asphalt.
+ */
+const SHEEN = (pos: string) =>
+  `vec3 wetSheen = vec3(${WET.sheen.map((c) => c.toFixed(3)).join(', ')}) * pow(1.0 - clamp((cameraPosition.y - ${pos}.y) / max(distance(cameraPosition, ${pos}), 0.001), 0.0, 1.0), ${WET.sheenPower.toFixed(1)});`;
+
+/** Adds the wet sheen to a material, before `<opaque_fragment>`, onto the variable `target`. */
+function addSheen(shader: THREE.WebGLProgramParametersWithUniforms, target: string) {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;')
+    .replace('#include <opaque_fragment>', `${SHEEN('vWorldPos')}\n${target} += wetSheen;\n#include <opaque_fragment>`);
+}
+
+/**
  * Paint for lane markings. Far away a 10 cm line is thinner than a pixel and flickers as the car
  * moves (aliasing), so the paint fades into the asphalt between `ROADS.paintFade` meters.
  */
@@ -43,8 +61,10 @@ export function paint(color: number): THREE.MeshBasicMaterial {
       .replace('#include <common>', '#include <common>\nuniform vec3 asphalt;\nvarying float vPaintDist;')
       .replace(
         '#include <opaque_fragment>',
-        `#include <opaque_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, asphalt, smoothstep(${near.toFixed(1)}, ${far.toFixed(1)}, vPaintDist));`,
+        `#include <opaque_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, asphalt + wetSheen, smoothstep(${near.toFixed(1)}, ${far.toFixed(1)}, vPaintDist));`,
       );
+    // the sheen is computed (and added to the paint itself, a little) before the fade
+    addSheen(shader, 'outgoingLight');
   };
   return material;
 }
@@ -78,12 +98,9 @@ export function createRoads(roads: Road[]): THREE.Group {
     if (main && lanes >= 2) for (const e of [-half + 0.25, half - 0.25]) ribbon(offsetLine(pts, e), 0.1, y, white);
   }
 
-  group.add(
-    meshFromTriangles(
-      asphalt,
-      new THREE.MeshStandardMaterial({ color: ROADS.asphalt, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide }),
-    ),
-  );
+  const wet = new THREE.MeshStandardMaterial({ color: ROADS.asphalt, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide });
+  wet.onBeforeCompile = (shader) => addSheen(shader, 'outgoingLight');
+  group.add(meshFromTriangles(asphalt, wet));
   group.add(meshFromTriangles(white, paint(ROADS.white)));
   group.add(meshFromTriangles(yellow, paint(ROADS.yellow)));
   return group;

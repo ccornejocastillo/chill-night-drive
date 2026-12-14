@@ -264,7 +264,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
   - OSM limit of the current segment, looking 25 and 50 m ahead to slow down before a slower zone
   - slows down for curves
   - the car always drives at the limit; there is no manual speed control for now
-- **Camera:** at 1.15 m height, offset into the lane, with slight body roll. The steering wheel follows the curvature.
+- **Camera:** at 1.15 m height, offset into the lane, with slight body roll, looking level 16 m ahead (it looked slightly up until 2026-12; level shows more of the wet road). The steering wheel follows the curvature.
 
 ### 5.5 Cockpit (SVG 1376×768 coordinates)
 - **Base image:** `cabin8.webp`, with the windows keyed out and the screen painted dark.
@@ -393,7 +393,7 @@ The city is still a `city.json` (§4.3), so every game system works unchanged. S
 
 ### Phase 5 · Final look
 Frozen (2026-12-02) while Phase D was under way; the wet road was taken out of it on 2026-12-14, for the retro look.
-1. Wet road (done): every street lamp bulb, traffic-light head and shop sign leaves a long, soft, additive streak on the asphalt, along the line from the point under the light towards the viewer, around where a mirror would show it (`d · h / (h + eye)` from its foot), brightest near the foot so it shows over the dashboard. Traffic lights take the color of their lit lens and show no streak from behind. One instanced draw call per kind of light (`Streaks`, `props/wet.ts`); the fog fades them out. Windows have no reflections yet.
+1. Wet road (done): every street lamp bulb, traffic-light head and shop sign leaves a long, soft, additive streak on the asphalt, along the line from the point under the light towards the viewer, around where a mirror would show it (`d · h / (h + eye)` from its foot), brightest near the foot so it shows over the dashboard. Traffic lights take the color of their lit lens and show no streak from behind. One instanced draw call per kind of light (`Streaks`, `props/wet.ts`); the fog fades them out. Streaks are cut short (lights within 110 m, at most 30 m long, ending 6 m before the car): longer ones overlapped at the bottom of the screen and made the game several times slower. The asphalt also has a wet sheen: it mirrors the sky's glow near the horizon, more the flatter it is seen (Fresnel), so the road brightens towards the distance. Windows have no reflections yet.
 2. Optional rain with drops on the windshield.
 3. Landmark buildings with their own lighting (Gran Torre Costanera, Titanium, etc.).
 4. Road surface: concrete with joints, cobblestones with vibration.

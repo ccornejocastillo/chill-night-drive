@@ -87,7 +87,7 @@ export class Driver implements Pilot {
     const hp = r.heading(this.s);
     const hq = r.heading(this.s + 16);
     camera.position.set(p.x - Math.sin(hp) * this.lane, CAMERA.eyeHeight, p.y + Math.cos(hp) * this.lane);
-    this.look.set(q.x - Math.sin(hq) * this.lane, 2.2, q.y + Math.cos(hq) * this.lane);
+    this.look.set(q.x - Math.sin(hq) * this.lane, CAMERA.lookHeight, q.y + Math.cos(hq) * this.lane);
     camera.lookAt(this.look);
     const dh = this.steer;
     const target = Math.max(-DRIVE.maxRoll, Math.min(DRIVE.maxRoll, Math.atan((this.v * this.v * dh) / 12 / 9.8) * 0.12));

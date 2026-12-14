@@ -19,6 +19,8 @@ export const CAMERA = {
   far: 1400,
   /** Driver's eye height above the road, in meters. */
   eyeHeight: 1.15,
+  /** The driver looks at a point 16 m ahead at this height: above the eye looks up a little, at it looks level (more road in view). */
+  lookHeight: 1.15,
 };
 
 export const SKY = {
@@ -126,19 +128,22 @@ export const ROADS = {
 /** Reflections of lights on the wet road (Phase 5.1). */
 export const WET = {
   /** Streak width near the viewer, meters (it widens with distance). */
-  width: 1.4,
+  width: 2,
   /** A streak runs from spread[0] to spread[1] times the mirror point's distance from the light's foot. */
   spread: [0.05, 1.6] as [number, number],
   /** Just above the asphalt, under the sidewalks. */
   height: 0.09,
   /** Lights farther than this leave no streak (the fog hides them), and a streak is at most maxLength long, meters. */
   maxDistance: 110,
-  maxLength: 18,
+  maxLength: 30,
   /** Brightness of the streaks of each kind of light. */
-  lamps: 0.7,
-  signals: 0.9,
-  shops: 0.7,
+  lamps: 1.4,
+  signals: 1.6,
+  shops: 1.3,
   lampColor: 0xffa046,
+  /** The sheen of the wet asphalt: the color it reflects when looked at flat (towards the horizon), and how fast it fades looking down. */
+  sheen: [0.09, 0.11, 0.17] as [number, number, number],
+  sheenPower: 6,
 };
 
 export const STREETSCAPE = {
