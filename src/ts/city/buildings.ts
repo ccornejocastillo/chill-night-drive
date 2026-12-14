@@ -9,10 +9,10 @@ type Rgba = (alpha: number) => string;
  * Procedural facade texture for a building kind: a dark wall with a few lit windows.
  * The same texture is used as color and emissive map, so lit windows glow (and bloom) at night.
  */
-function facadeTexture(kind: BuildingKind): THREE.CanvasTexture {
+function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 512;
+  c.width = kind === 'tower' ? 512 : 256;
+  c.height = kind === 'tower' ? 1024 : 512;
   const g = c.getContext('2d');
   if (!g) throw new Error('2D canvas not available');
   const R = Math.random;
@@ -23,7 +23,24 @@ function facadeTexture(kind: BuildingKind): THREE.CanvasTexture {
   const cool: Rgba = (a) => `rgba(${200 + ((R() * 30) | 0)},${225 + ((R() * 20) | 0)},255,${a})`;
   const vivid: Rgba = (a) => `rgba(${['190,110,255', '80,255,170', '255,80,200', '120,140,255'][(R() * 4) | 0]},${a})`;
 
-  if (kind === 0) {
+  if (kind === 'tower') {
+    // towers: many small windows, about 1.6 m apart on floors 3.3 m high, lit in long runs on
+    // the floors still in use, mostly cool white
+    g.fillStyle = '#05080f';
+    g.fillRect(0, 0, 512, 1024);
+    for (let y = 0; y < 33; y++) {
+      const busy = R() < 0.55;
+      const coolFloor = R() < 0.7;
+      let on = R() < 0.5;
+      for (let x = 0; x < 32; x++) {
+        // runs: a lit window tends to have lit neighbours
+        if (R() < 0.18) on = R() < (busy ? 0.75 : 0.15);
+        const lit = on && R() < 0.92;
+        g.fillStyle = lit ? (coolFloor ? cool(0.55 + R() * 0.45) : warm(0.55 + R() * 0.45)) : '#0a1222';
+        g.fillRect(x * 16 + 3, y * 31 + 7, 10, 17);
+      }
+    }
+  } else if (kind === 0) {
     // houses: few, large, warm windows
     g.fillStyle = '#0c0a10';
     g.fillRect(0, 0, 256, 512);
@@ -82,16 +99,21 @@ function facadeTexture(kind: BuildingKind): THREE.CanvasTexture {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   // extrude UVs are in meters: one texture tile covers ~51 m wide and ~100 m tall
   t.repeat.set(1 / 51, kind === 0 ? 1 / 100 : 1 / 109);
+  // small windows far away: mipmaps alone would blur them into a gray wall
+  t.anisotropy = 8;
   return t;
 }
 
 /**
- * Buildings extruded from their OSM footprints, merged into one mesh per kind. Office towers over
- * 35 m get a cyan light crown; anything over 55 m gets a red aviation beacon.
+ * Buildings extruded from their OSM footprints, merged into one mesh per kind. Apartment and office
+ * buildings from `BUILDINGS.tower.minHeight` up are towers, with many small windows. Office towers
+ * over 35 m get a cyan light crown; anything over 55 m gets a red aviation beacon.
  */
 export function createBuildings(blds: Building[]): THREE.Group {
   const group = new THREE.Group();
-  const buckets: THREE.BufferGeometry[][] = [[], [], [], []];
+  // one bucket per kind, plus towers last
+  const buckets: THREE.BufferGeometry[][] = [[], [], [], [], []];
+  const TOWER = 4;
   const crowns: THREE.BufferGeometry[] = [];
   const beacons: THREE.Vector3[] = [];
 
@@ -114,7 +136,7 @@ export function createBuildings(blds: Building[]): THREE.Group {
       continue; // degenerate footprint
     }
     geo.rotateX(-Math.PI / 2);
-    buckets[kind].push(geo);
+    buckets[(kind === 1 || kind === 2) && h >= BUILDINGS.tower.minHeight ? TOWER : kind].push(geo);
 
     if (kind === 2 && h > BUILDINGS.crownMinHeight) {
       try {
@@ -133,8 +155,8 @@ export function createBuildings(blds: Building[]): THREE.Group {
 
   buckets.forEach((list, kind) => {
     if (!list.length) return;
-    const style = BUILDINGS.kinds[kind];
-    const tex = facadeTexture(kind as BuildingKind);
+    const style = kind === TOWER ? BUILDINGS.tower : BUILDINGS.kinds[kind];
+    const tex = facadeTexture(kind === TOWER ? 'tower' : (kind as BuildingKind));
     const material = new THREE.MeshStandardMaterial({
       color: style.color,
       map: tex,

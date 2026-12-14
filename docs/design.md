@@ -213,6 +213,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 - **Buildings:**
   - Extruded and merged per kind.
   - Each kind has a procedural facade texture with randomly lit warm windows. The windows are emissive and bright enough to trigger bloom.
+  - Apartment and office buildings 28 m or taller are towers: their own texture with many small windows (about 1.6 m apart on 3.3 m floors), lit in runs on busy floors, mostly cool white, with anisotropic filtering so they stay crisp far away.
   - Offices over 35 m get a cyan crown; buildings over 55 m get red beacons.
 - **Roads:** one ribbon per segment, with lane markings:
   - white dashes

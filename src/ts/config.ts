@@ -109,6 +109,8 @@ export const BUILDINGS = {
     { color: 0x071224, emissive: 2.0, roughness: 0.35 },
     { color: 0x161014, emissive: 2.0, roughness: 0.9 },
   ],
+  /** Apartment and office buildings this tall or taller are towers: many small windows, mostly cool. */
+  tower: { minHeight: 28, color: 0x060a14, emissive: 2.4, roughness: 0.5 },
   crownMinHeight: 35,
   crownColor: 0x6fd8ff,
   beaconMinHeight: 55,
