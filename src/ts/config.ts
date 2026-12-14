@@ -131,6 +131,9 @@ export const WET = {
   spread: [0.05, 1.6] as [number, number],
   /** Just above the asphalt, under the sidewalks. */
   height: 0.09,
+  /** Lights farther than this leave no streak (the fog hides them), and a streak is at most maxLength long, meters. */
+  maxDistance: 110,
+  maxLength: 18,
   /** Brightness of the streaks of each kind of light. */
   lamps: 0.7,
   signals: 0.9,

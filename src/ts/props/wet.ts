@@ -8,6 +8,8 @@ uniform float eye;
 uniform float width;
 uniform vec2 spread;
 uniform float y;
+uniform float maxDistance;
+uniform float maxLength;
 varying vec2 vQuad;
 varying vec3 vColor;
 #include <fog_pars_vertex>
@@ -22,12 +24,19 @@ void main() {
   // rough road smears that point into a streak along the same line, from spread.x to spread.y times it
   float mirror = d * aSource.y / (aSource.y + eye);
   float a = mirror * spread.x;
-  float b = min(mirror * spread.y, d - 1.5);
-  vec2 p = foot + dir * mix(a, b, position.y) + side * position.x * width * (1.0 + d / 80.0);
-  vQuad = vec2(position.x * 2.0, position.y);
-  vColor = aColor * step(a + 0.5, b);
+  // short enough not to cover the screen near the viewer: every pixel a streak covers is paid for,
+  // and the road closer than about 6 m is behind the dashboard anyway
+  float b = min(min(mirror * spread.y, d - 6.0), a + maxLength);
+  vColor = aColor;
   // a light that faces one way (a traffic light) shows no reflection from behind
   if (aSource.w < 10.0) vColor *= smoothstep(0.0, 0.5, dot(vec2(sin(aSource.w), cos(aSource.w)), dir));
+  vQuad = vec2(position.x * 2.0, position.y);
+  // nothing to draw (too far, too short, dark or seen from behind): put the quad outside the view
+  if (d > maxDistance || b < a + 0.5 || dot(vColor, vec3(1.0)) < 0.003) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  vec2 p = foot + dir * mix(a, b, position.y) + side * position.x * width * (1.0 + d / 80.0);
   vec4 mvPosition = viewMatrix * vec4(p.x, y, p.y, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -85,6 +94,8 @@ export class Streaks {
           width: { value: WET.width },
           spread: { value: new THREE.Vector2(...WET.spread) },
           y: { value: WET.height },
+          maxDistance: { value: WET.maxDistance },
+          maxLength: { value: WET.maxLength },
         },
       ]),
       vertexShader: VERTEX,
