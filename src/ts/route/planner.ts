@@ -231,51 +231,92 @@ export class Planner {
     top.sort(() => Math.random() - 0.5);
 
     for (const [, u0, v0] of top) {
-      // seed: keep going straight along the same street for ~120 m
-      let u = u0;
-      let v = v0;
-      let len = 0;
-      const seq = [u, v];
-      for (;;) {
-        const [ax, az] = g.xy(u);
-        const [bx, bz] = g.xy(v);
-        len += Math.hypot(bx - ax, bz - az);
-        if (len >= 120) break;
-        let nextNode: NodeId | null = null;
-        let bestCos = -2;
-        for (const [w] of g.edges(v)) {
-          if (w === u || !g.isDrivable(v, w)) continue;
-          const [wx, wz] = g.xy(w);
-          const c = ((bx - ax) * (wx - bx) + (bz - az) * (wz - bz)) / ((Math.hypot(bx - ax, bz - az) || 1) * (Math.hypot(wx - bx, wz - bz) || 1));
-          if (c > bestCos) {
-            bestCos = c;
-            nextNode = w;
-          }
-        }
-        if (!nextNode || bestCos < 0.7) break;
-        seq.push(nextNode);
-        u = v;
-        v = nextNode;
-      }
-      if (len < 40) continue;
-      const flat: number[] = [];
-      const roadIdx: number[] = [];
-      for (let i = 0; i + 1 < seq.length; i++) {
-        const [ax, az] = g.xy(seq[i]);
-        const [bx, bz] = g.xy(seq[i + 1]);
-        const n = Math.max(1, (Math.hypot(bx - ax, bz - az) / 2) | 0);
-        for (let k = 0; k < n; k++) {
-          flat.push(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n);
-          roadIdx.push(g.roadOf(seq[i], seq[i + 1]));
-        }
-      }
-      flat.push(...g.xy(seq[seq.length - 1]));
-      roadIdx.push(roadIdx[roadIdx.length - 1]);
-      const seed = new Route(flat, [[0, this.city.streetNames[g.nameOf(seq[0], seq[1])] ?? '']], roadIdx);
-      const r = this.next(seed, 0);
+      const r = this.seeded(u0, v0);
       if (r) return r;
     }
     // fallback: continue from the precomputed route
     return this.next(new Route(this.city.route, this.city.names, this.city.routeRoad), 0);
+  }
+
+  /**
+   * A route that starts on the segment u0 → v0: keep going straight along the same street for
+   * ~120 m, then continue with `next`. Null if the street is too short or no route was found.
+   */
+  private seeded(u0: NodeId, v0: NodeId): Route | null {
+    const g = this.graph;
+    // seed: keep going straight along the same street for ~120 m
+    let u = u0;
+    let v = v0;
+    let len = 0;
+    const seq = [u, v];
+    for (;;) {
+      const [ax, az] = g.xy(u);
+      const [bx, bz] = g.xy(v);
+      len += Math.hypot(bx - ax, bz - az);
+      if (len >= 120) break;
+      let nextNode: NodeId | null = null;
+      let bestCos = -2;
+      for (const [w] of g.edges(v)) {
+        if (w === u || !g.isDrivable(v, w)) continue;
+        const [wx, wz] = g.xy(w);
+        const c = ((bx - ax) * (wx - bx) + (bz - az) * (wz - bz)) / ((Math.hypot(bx - ax, bz - az) || 1) * (Math.hypot(wx - bx, wz - bz) || 1));
+        if (c > bestCos) {
+          bestCos = c;
+          nextNode = w;
+        }
+      }
+      if (!nextNode || bestCos < 0.7) break;
+      seq.push(nextNode);
+      u = v;
+      v = nextNode;
+    }
+    if (len < 40) return null;
+    const flat: number[] = [];
+    const roadIdx: number[] = [];
+    for (let i = 0; i + 1 < seq.length; i++) {
+      const [ax, az] = g.xy(seq[i]);
+      const [bx, bz] = g.xy(seq[i + 1]);
+      const n = Math.max(1, (Math.hypot(bx - ax, bz - az) / 2) | 0);
+      for (let k = 0; k < n; k++) {
+        flat.push(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n);
+        roadIdx.push(g.roadOf(seq[i], seq[i + 1]));
+      }
+    }
+    flat.push(...g.xy(seq[seq.length - 1]));
+    roadIdx.push(roadIdx[roadIdx.length - 1]);
+    const seed = new Route(flat, [[0, this.city.streetNames[g.nameOf(seq[0], seq[1])] ?? '']], roadIdx);
+    return this.next(seed, 0);
+  }
+
+  /**
+   * A route from where the car is (switching from Drive to Relaxed): the nearest drivable segment
+   * within 80 m that goes roughly the way the car faces, then on as `seeded`. Falls back to `first`.
+   */
+  from(x: number, z: number, heading: number): Route | null {
+    const g = this.graph;
+    const hx = Math.cos(heading);
+    const hz = Math.sin(heading);
+    const near: [number, NodeId, NodeId][] = [];
+    for (const st of g.drivable) {
+      const [u, v] = st.split('>');
+      const [ux, uz] = g.xy(u);
+      const [vx, vz] = g.xy(v);
+      const dx = vx - ux;
+      const dz = vz - uz;
+      const len = Math.hypot(dx, dz);
+      if (len < 1) continue;
+      const along = (dx * hx + dz * hz) / len;
+      if (along < 0.5) continue;
+      const t = Math.max(0, Math.min(1, ((x - ux) * dx + (z - uz) * dz) / (len * len)));
+      const d = Math.hypot(ux + dx * t - x, uz + dz * t - z);
+      // close and aligned: a street right under the car beats a better-aligned one across the block
+      if (d < 80) near.push([d + (1 - along) * 30, u, v]);
+    }
+    near.sort((a, b) => a[0] - b[0]);
+    for (const [, u, v] of near.slice(0, 6)) {
+      const r = this.seeded(u, v);
+      if (r) return r;
+    }
+    return this.first();
   }
 }

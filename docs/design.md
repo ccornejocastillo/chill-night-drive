@@ -291,7 +291,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
   - minimum size is 200×200 px: the player on the car screen is shorter than that in most windows (see §9)
 
 ### 5.7 Controls
-On entry the player chooses **Relaxed** (the autopilot) or **Drive** (manual, Phase D), fixed for the visit. Nothing moves and the shortcuts below are off until a mode is chosen.
+On entry the player chooses **Relaxed** (the autopilot) or **Drive** (manual, Phase D), and can switch at any time with the panel's *Take the wheel* / *Autopilot* button or `M`. Nothing moves and the shortcuts below are off until a mode is chosen.
 
 | Input | Action |
 |---|---|
@@ -300,6 +300,7 @@ On entry the player chooses **Relaxed** (the autopilot) or **Drive** (manual, Ph
 | Gamepad (Drive) | left stick or d-pad steer · right trigger accelerate · left trigger brake, then reverse |
 | Space | Pause |
 | R | New route (Relaxed) |
+| M | Switch mode: take the wheel (Relaxed) · autopilot (Drive) |
 | H or tap on the scene | Show / hide the panel |
 | Car screen | Tabs, new route, previous / play / next |
 
@@ -377,11 +378,12 @@ Review memory lives in `.claude/review/PROJECT-REVIEW.md` (committed); the rest 
 
 ### Phase D · Take the wheel
 Goal: let the player drive the car, as an alternative to the autopilot. Phase 5 is frozen until this is done.
-1. Choose on entry: **Relaxed** (the autopilot, as today) or **Drive** (manual), fixed for the visit. "Who drives" becomes a pilot interface with two implementations that give the same outputs (position, heading, speed, steering), so the camera, wheel, needles and mirrors work with either. Relaxed must behave exactly as before; covered by tests.
+1. Choose on entry: **Relaxed** (the autopilot, as today) or **Drive** (manual). At first it was fixed for the visit; since 2026-12 the mode switches live (step 6). "Who drives" becomes a pilot interface with two implementations that give the same outputs (position, heading, speed, steering), so the camera, wheel, needles and mirrors work with either. Relaxed must behave exactly as before; covered by tests.
 2. Keyboard driving: arrows or WASD (up accelerates, down brakes and then reverses, left/right steer). Simple car model: acceleration, braking, steering that depends on speed, inertia. Speed is free up to the car's top speed (about 120 km/h); the road's limit is a guide, not a cap: the sign on the car screen shows it and the speedometer needle turns amber above it, with no penalty. Any street of the map, not only the main roads. At first there were no crashes: leaving the carriageway slid the car softly along the curb. "Can the car be here?" is a separate piece, so D.5 replaced it.
 3. The city without a planned route, in Drive mode: lamps on the streets near the car; the map shows where the car is, with no route; the street name comes from the road under the car; traffic lights keep their real cycle (no green-ahead, so the car can meet a red).
 4. On-screen arrows for touch screens (left/right on one side, up/down on the other, semi-transparent, only on touch devices) and gamepad support (Gamepad API).
 5. Collisions. The car goes anywhere: streets, sidewalks, squares and parks. What stops it: building footprints and ponds (polygons), tree trunks and the poles of signals, lamps and zebra signs (circles), channels (except under bridges) and the end of the map (the box around every street). Our own geometry, no physics engine: the body is three circles as wide as the car along its length, and every move checks them, turned. A glancing touch (within 30° of the motion) slides along the obstacle, losing speed; a real hit is a soft bump: the car stops, bounces back at 15% of its speed (at most 1.5 m/s) and the camera nods forward a little. No damage, no score. Known: a few short OSM streets run into or under buildings (about 0.5% of all street length), and those parts are blocked like any building.
+6. Switch mode without reloading: a *Take the wheel* / *Autopilot* button in the panel, or `M`. Relaxed → Drive: the player takes the car where the autopilot has it, at the same speed, with no jump. Drive → Relaxed: the planner starts a route on the nearest street within 80 m that goes the car's way (`Planner.from`), and the car moves onto it behind a short fade.
 
 ### Phase C · Our own city
 Goal: a fictional city designed for the game, instead of a crop of a real one (decided 2026-12-02, see §8.1). Why: control of the mood (long avenues, a curved coast road, a neon district), streets designed for driving (no awkward corners or tight L-turns), size and density we choose, complete data (every street has a speed limit, every building a height), and a closed street network: the OSM crop cuts every street that crosses its edge, so the car can reach the end of a street and find nothing.
