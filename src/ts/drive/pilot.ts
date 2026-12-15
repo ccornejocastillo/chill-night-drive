@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-/** How the car is driven, chosen on entry and fixed for the visit (docs/design.md §7, Phase D). */
+/** How the car is driven: chosen on entry, switched at any time (docs/design.md §7, Phase D). */
 export type Mode = 'relaxed' | 'drive';
 
 /**
