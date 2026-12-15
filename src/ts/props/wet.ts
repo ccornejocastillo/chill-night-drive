@@ -12,6 +12,7 @@ uniform float maxDistance;
 uniform float maxLength;
 varying vec2 vQuad;
 varying vec3 vColor;
+varying float vAlong;
 #include <fog_pars_vertex>
 void main() {
   // position.x in [-0.5, 0.5] across the streak, position.y in [0, 1] along it
@@ -36,7 +37,8 @@ void main() {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
-  vec2 p = foot + dir * mix(a, b, position.y) + side * position.x * width * (1.0 + d / 80.0);
+  vAlong = mix(a, b, position.y) + aSource.x * 0.37;
+  vec2 p = foot + dir * mix(a, b, position.y) + side * position.x * width * (1.0 + d / 120.0);
   vec4 mvPosition = viewMatrix * vec4(p.x, y, p.y, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -45,13 +47,16 @@ void main() {
 const FRAGMENT = /* glsl */ `
 varying vec2 vQuad;
 varying vec3 vColor;
+varying float vAlong;
 #include <fog_pars_fragment>
 void main() {
-  // soft across; brightest near the light's foot (the part a driver sees over the dashboard),
-  // fading out towards the viewer
-  float across = exp(-vQuad.x * vQuad.x * 5.0);
-  float along = smoothstep(0.0, 0.06, vQuad.y) * (1.0 - smoothstep(0.15, 1.0, vQuad.y));
-  gl_FragColor = vec4(vColor * across * along, 1.0);
+  // a narrow, soft line: in near the light's foot, even along most of its length, fading out
+  // towards the viewer, so it reads as a streak and not as a pool
+  float across = exp(-vQuad.x * vQuad.x * 6.0);
+  float along = smoothstep(0.0, 0.08, vQuad.y) * (1.0 - smoothstep(0.45, 1.0, vQuad.y));
+  // the wet asphalt breaks the streak into uneven bands (fixed in the world, by meters along it)
+  float ripple = 0.6 + 0.4 * sin(vAlong * 2.3) * sin(vAlong * 0.9 + 1.7);
+  gl_FragColor = vec4(vColor * across * along * ripple, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   // additive: the fog fades the streak to nothing, not to the fog color (FogExp2)
