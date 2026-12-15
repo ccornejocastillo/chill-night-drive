@@ -4,9 +4,9 @@ import type { Route } from '../route/route';
 import type { Flat, Signal } from '../types';
 import { seeded } from './random';
 import { radialTexture } from './textures';
+import { CYCLE, SignalTiming } from './timing';
 import { Streaks } from './wet';
 
-const CYCLE = SIGNALS.green + SIGNALS.amber + SIGNALS.red;
 type Face = keyof typeof SIGNALS.atlas;
 
 /**
@@ -97,28 +97,19 @@ function figureTexture(walking: boolean): THREE.CanvasTexture {
 /** A head placed in the world: position, facing angle and the signal it belongs to. */
 type Head = { x: number; y: number; z: number; face: number; signal: number };
 /** An intersection: signals within `groupRadius` share one clock. */
-type Group = { x: number; z: number; a: number; offset: number };
-
 /**
  * Traffic lights (docs/design.md §5.3). Each OSM signal gets one head per traffic direction, on a
  * pole at the right of the incoming cars and, on wide roads, also hanging from a mast arm over the
  * lanes; pedestrian heads sit lower on the same poles, facing across the road. The 30 s cycle is
  * shared per intersection, with the cross street half a cycle out of phase. The car never runs a
- * red: signals ahead on the route turn green in time.
+ * red: signals ahead on the route turn green in time (the timing lives in `SignalTiming`).
  */
 export class TrafficSignals {
   readonly group = new THREE.Group();
   /** Where the poles stand, for collisions. */
   readonly poles: Flat = [];
-  /** Kept signals: position and road direction. */
-  private readonly signals: { x: number; z: number; a: number }[] = [];
-  private readonly groupOf: Group[] = [];
-  /** 0 for signals along their intersection's main axis, half a cycle for the cross street. */
-  private readonly baseAxisOffset: number[] = [];
-  /** The axis offset in use: the base one, or the leader's while a signal follows it (clearAhead). */
-  private readonly axisOffset: number[] = [];
-  /** Signals currently following another signal of their intersection. */
-  private readonly following = new Set<number>();
+  /** When each kept signal is green, amber or red. */
+  private readonly timing: SignalTiming;
   private readonly vehicleHeads: Head[] = [];
   private readonly pedHeads: Head[] = [];
   private readonly lensOwner: { head: Head; lens: number }[] = [];
@@ -143,16 +134,13 @@ export class TrafficSignals {
       if (kept.some(([kx, kz, ka]) => Math.hypot(kx - x, kz - z) < 14 && Math.abs(Math.sin(ka - a)) < 0.5)) continue;
       kept.push(sg);
     }
-    const groups: Group[] = [];
+    this.timing = new SignalTiming(
+      kept.map(([x, z, a]) => [x, z, a]),
+      random,
+    );
     const posts: [number, number, number][] = [];
     const arms: [number, number, number, number][] = [];
     kept.forEach(([cx, cz, a, w, oneway], si) => {
-      let g = groups.find((G) => Math.hypot(G.x - cx, G.z - cz) < SIGNALS.groupRadius);
-      if (!g) groups.push((g = { x: cx, z: cz, a, offset: random() * CYCLE }));
-      this.groupOf.push(g);
-      this.baseAxisOffset.push(Math.abs(Math.cos(a - g.a)) > 0.7 ? 0 : CYCLE / 2);
-      this.axisOffset.push(this.baseAxisOffset[si]);
-      this.signals.push({ x: cx, z: cz, a });
 
       const ux = Math.cos(a);
       const uz = Math.sin(a);
@@ -257,64 +245,11 @@ export class TrafficSignals {
     this.paint(0);
   }
 
-  /** Where signal `i` is in its cycle at time `t`, in seconds from the start of its green. */
-  private phase(i: number, t: number): number {
-    return (t + this.groupOf[i].offset + this.axisOffset[i]) % CYCLE;
-  }
-
-  /** Shifts signal `i`'s intersection so that, at time `t`, the signal is at `target` in its cycle. */
-  private setPhase(i: number, t: number, target: number) {
-    this.groupOf[i].offset = (((target - t - this.axisOffset[i]) % CYCLE) + 2 * CYCLE) % CYCLE;
-  }
-
-  /**
-   * The car never runs a red. Signals ahead on the route, facing the car's direction: red or amber
-   * at ~85 m skips to a few seconds before green (the cross street still gets its amber); under
-   * 60 m, a green about to end is stretched. When the route turns inside an intersection and passes
-   * two of its signals on different axes, the farther one follows the nearer one, so both are green;
-   * once the car is past it, it goes back to its own axis, so the cross streets alternate again.
-   */
-  private clearAhead(t: number, route: Route, s: number) {
-    const { green, lookAhead, skipTo, extendWithin } = SIGNALS;
-    const leaders = new Map<Group, number>();
-    const seen = new Set<number>();
-    for (let d = 8; d <= lookAhead; d += 6) {
-      const q = route.at(s + d);
-      const h = route.heading(s + d);
-      this.signals.forEach(({ x, z, a }, i) => {
-        if (seen.has(i)) return;
-        if (Math.abs(x - q.x) > 10 || Math.abs(z - q.y) > 10 || Math.hypot(x - q.x, z - q.y) > 10) return;
-        if (Math.abs(Math.cos(a - h)) < 0.7) return;
-        seen.add(i);
-        const group = this.groupOf[i];
-        const leader = leaders.get(group);
-        if (leader !== undefined) {
-          this.axisOffset[i] = this.axisOffset[leader];
-          this.following.add(i);
-          return;
-        }
-        leaders.set(group, i);
-        const c = this.phase(i, t);
-        if (c >= green && c < CYCLE - skipTo) this.setPhase(i, t, CYCLE - skipTo);
-        else if (d < extendWithin && c >= green - 3) this.setPhase(i, t, 5);
-      });
-    }
-    // a follower that is no longer ahead and is not right next to the car has been passed (or the
-    // route went elsewhere): back to its own axis
-    const car = route.at(s);
-    for (const i of this.following) {
-      const { x, z } = this.signals[i];
-      if (seen.has(i) || Math.hypot(x - car.x, z - car.y) < 15) continue;
-      this.axisOffset[i] = this.baseAxisOffset[i];
-      this.following.delete(i);
-    }
-  }
-
   /** Lights every lens and pedestrian figure for time `t`. */
   private paint(t: number) {
     const { green, amber } = SIGNALS;
     this.lensOwner.forEach(({ head, lens }, i) => {
-      const c = this.phase(head.signal, t);
+      const c = this.timing.phase(head.signal, t);
       // lens 0 red, 1 amber, 2 green
       const on = c < green ? 2 : c < green + amber ? 1 : 0;
       this.lenses.setColorAt(i, lens === on ? this.lit[lens] : this.dim[lens]);
@@ -323,7 +258,7 @@ export class TrafficSignals {
     });
     this.streaks.commit(this.vehicleHeads.length);
     this.pedHeads.forEach((head, i) => {
-      const c = this.phase(head.signal, t);
+      const c = this.timing.phase(head.signal, t);
       // pedestrians cross while this road is red; the walking figure blinks for the last few seconds
       const redStart = green + amber;
       const walk = c >= redStart + 0.5 && c < CYCLE - 0.5 && (c < CYCLE - 4 || Math.floor(c * 2) % 2 === 0);
@@ -337,7 +272,7 @@ export class TrafficSignals {
   update(now: number, t: number, route: Route | null, s: number) {
     if (now - this.lastUpdate < SIGNALS.updateMs) return;
     this.lastUpdate = now;
-    if (route) this.clearAhead(t, route, s);
+    if (route) this.timing.clearAhead(t, route, s);
     this.paint(t);
   }
 }
