@@ -101,12 +101,13 @@ export const LOOKS = {
     saturationRise: 0.45,
     cool: 0.8,
     reds: 0.6,
-    // grain and vignette are on the film layer, over the cockpit too
-    grain: 0,
+    // the vignette and most of the grain are on the film layer, over the cockpit too; a little
+    // grain stays on the 3D view only, so the street gets more of it than the cabin
+    grain: 0.03,
     grainSize: 2,
     sparkle: 0,
     vignette: 0,
-    film: { grain: 0.5, vignette: 0.4 },
+    film: { grain: 0.25, vignette: 0.4 },
   },
 } satisfies Record<string, Look>;
 

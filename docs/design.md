@@ -283,7 +283,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 
   The clip paths are traced from the glass in `cabin9.webp`; retrace them if the cockpit image changes.
 - **Part of the scene:** the cockpit is not color-graded, so three things tie it to the street:
-  - the film grain and vignette of the `retro` look lie over the whole screen, cockpit included (`scene/film.ts`: a noise tile blended with `soft-light`, moved every drawn frame, and a radial gradient);
+  - the film grain and vignette of the `retro` look lie over the whole screen, cockpit included (`scene/film.ts`: a noise tile blended with `soft-light`, moved every drawn frame, and a radial gradient); the street gets a little more grain of its own, so the cabin is less grainy than the street;
   - the light of the street lamps falls into the cabin (`cockpit/light.ts`): a soft cyan spot, blended with `screen` and masked to the car's own pixels (not the windows), lights the top of the dashboard when a lamp is ahead and slides down over the wheel as the car passes under it; left lamps light the left of the cabin;
   - the gauges are backlit: a faint green glow over each dial, and the needles glow.
 
