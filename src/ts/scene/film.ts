@@ -1,10 +1,14 @@
 /**
  * Film grain and vignette over the whole screen, the cockpit included (docs/design.md §5.1), so the
  * illustrated cabin and the 3D street look like one photo. The grain is one tile of gray noise,
- * blended with `soft-light` and shifted to a random place every frame; nothing is redrawn.
+ * blended with `soft-light`, shifted to a random place by a CSS transform (the compositor moves it,
+ * nothing is redrawn) at most `FILM_FPS` times a second, like film running through a projector.
  */
+const FILM_FPS = 24;
+
 export class Film {
   private readonly tile = 256;
+  private lastShift = -Infinity;
 
   constructor(
     private readonly grain: HTMLElement,
@@ -33,10 +37,13 @@ export class Film {
     grain.hidden = vignette.hidden = false;
   }
 
-  /** A new grain pattern: call once per drawn frame (not while the view stands still). */
-  update() {
+  /** A new grain pattern, at most `FILM_FPS` times a second: call per drawn frame with the time in ms. */
+  update(now: number) {
+    if (now - this.lastShift < 1000 / FILM_FPS) return;
+    this.lastShift = now;
+    // the layer reaches a tile past every edge (main.css), so any shift up to a tile still covers the screen
     const x = Math.floor(Math.random() * this.tile);
     const y = Math.floor(Math.random() * this.tile);
-    this.grain.style.backgroundPosition = `${x}px ${y}px`;
+    this.grain.style.transform = `translate(${-x}px, ${-y}px)`;
   }
 }

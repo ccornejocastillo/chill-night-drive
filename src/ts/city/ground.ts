@@ -3,6 +3,7 @@ import { BRIDGES, STREETSCAPE } from '../config';
 import type { CityData } from '../types';
 import type { ChannelMask } from './channels';
 import { flatPolygons, meshFromTriangles, ribbon, toPoints, wallQuads } from './geometry';
+import { tiledTriangles } from './tiles';
 
 /** Shared material for open water (ponds, the estuary) and the water in the channels. */
 export function waterMaterial(): THREE.MeshStandardMaterial {
@@ -63,9 +64,10 @@ export function createSidewalks(city: CityData, mask: ChannelMask): THREE.Group 
 
   const group = new THREE.Group();
   const side = THREE.DoubleSide;
-  group.add(meshFromTriangles(top, mask.cut(new THREE.MeshStandardMaterial({ color: sidewalk.color, roughness: 0.85, side }))));
+  // the two biggest meshes of the city, in tiles: only the ones near the camera are drawn
+  group.add(tiledTriangles(top, mask.cut(new THREE.MeshStandardMaterial({ color: sidewalk.color, roughness: 0.85, side }))));
   group.add(
-    meshFromTriangles(
+    tiledTriangles(
       curb,
       mask.cut(
         new THREE.MeshStandardMaterial({

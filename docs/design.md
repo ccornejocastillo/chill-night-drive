@@ -24,9 +24,11 @@ This document describes what the game is, how it is built, and the order in whic
 2. Light build, same setup as `listening-map-site`: dependencies come from npm, and **esbuild** bundles `src/` into `dist/`. A GitHub Action builds and deploys `dist/` to Pages. There is no framework and no config file beyond `package.json`.
 3. City data is prepared offline (`tools/`: the Lowlight generator in TypeScript, the old OSM pipeline in Python). The browser only reads `city.json`. Later (Phase 7) it can also be generated in the browser.
 4. Performance first:
-   - merge geometry per material
+   - merge geometry per material, split into 300 m tiles for big meshes (`city/tiles.ts`): only tiles in view and within 450 m are drawn, as the fog hides the rest
    - use `InstancedMesh` for anything repeated
    - use sprites for anything organic
+   - at most 60 frames a second, and nothing drawn while nothing moves (pause, start panel)
+   - the HTML overlay (cockpit, grain) changes by CSS transforms and opacity only, so the browser moves layers instead of redrawing them every frame
 
 ---
 
@@ -300,8 +302,8 @@ Earlier ideas: a 2.3 × 1.9 km coastal city after Viña del Mar and Providencia 
 
   The clip paths are traced from the glass in `cabin9.webp`; retrace them if the cockpit image changes.
 - **Part of the scene:** the cockpit is not color-graded, so three things tie it to the street:
-  - the film grain and vignette of the `retro` look lie over the whole screen, cockpit included (`scene/film.ts`: a noise tile blended with `soft-light`, moved every drawn frame, and a radial gradient); the street gets a little more grain of its own, so the cabin is less grainy than the street;
-  - the light of the street lamps falls into the cabin (`cockpit/light.ts`): a soft cyan spot, blended with `screen`, lights the top of the dashboard when a lamp is ahead and slides down over the wheel as the car passes under it; left lamps light the left of the cabin. For a sense of volume it is weighed by how light each part of the drawing is (a luminance mask of the art, lifted ×3.2), so raised, lit edges catch it and recesses stay dark, and never the windows. A moving shadow of the wheel on the dashboard was tried and dropped (2026-12-16): it looked off;
+  - the film grain and vignette of the `retro` look lie over the whole screen, cockpit included (`scene/film.ts`: a noise tile blended with `soft-light`, moved by a CSS transform up to 24 times a second, and a radial gradient); the street gets a little more grain of its own, so the cabin is less grainy than the street;
+  - the light of the street lamps falls into the cabin (`cockpit/light.ts`): a soft cyan spot, blended with `screen`, lights the top of the dashboard when a lamp is ahead and slides down over the wheel as the car passes under it; left lamps light the left of the cabin. For a sense of volume it is weighed by how light each part of the drawing is (a luminance mask of the art and the straight wheel, lifted ×3.2, made once at load), so raised, lit edges catch it and recesses stay dark, and never the windows. The wheel and the spot are HTML layers over the SVG in its frame, moved by CSS transforms: until 2026-12-16 they were SVG (an SVG mask with a filter), redrawn every frame, which cost more than the 3D view itself. A moving shadow of the wheel on the dashboard was tried and dropped (2026-12-16): it looked off;
   - the gauges are backlit: a faint green glow over each dial, and the needles glow.
 
 ### 5.6 Minimap

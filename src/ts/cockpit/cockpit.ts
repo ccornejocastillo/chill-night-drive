@@ -7,17 +7,20 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
 /**
  * The cockpit overlay (docs/design.md §5.5): an SVG with the illustrated car interior, laid exactly
  * over the 3D canvas. Its viewBox is the same 1376×768 frame the camera uses, so both crop alike.
- * The steering wheel turns with the road ahead, the gauge needles follow the speed, the mirrors
- * show lights receding behind the car, and the light of the street lamps sweeps over the cabin.
+ * The gauge needles follow the speed and the mirrors show lights receding behind the car (small
+ * SVG changes). The steering wheel, which turns with the road ahead, and the light of the street
+ * lamps sweeping over the cabin are HTML layers over the SVG in the same frame, moved by CSS
+ * transforms: the compositor moves them without redrawing the drawing every frame.
  */
 export class Cockpit {
   private readonly svg: SVGSVGElement;
-  private readonly steerEl: SVGGElement;
+  private readonly frameEl: HTMLElement;
+  private readonly wheelEl: HTMLElement;
   private readonly speedoEl: SVGElement;
   private overLimit = false;
   private readonly tachoEl: SVGElement;
   private readonly mirrors: MirrorLights[];
-  private readonly sweepEl: SVGElement;
+  private readonly spotEl: HTMLElement;
   private sweep = { x: COCKPIT.cabinLight.centerX, y: COCKPIT.cabinLight.topY, intensity: 0 };
   private steer = 0;
   private lastKmh = -1;
@@ -32,10 +35,12 @@ export class Cockpit {
       return found;
     };
     this.svg = q<SVGSVGElement>('svg');
-    this.steerEl = q<SVGGElement>('#steer');
+    this.frameEl = q<HTMLElement>('.frame');
+    this.wheelEl = q<HTMLElement>('.wheel');
     this.speedoEl = q<SVGElement>('#speedo');
     this.tachoEl = q<SVGElement>('#tacho');
-    this.sweepEl = q<SVGElement>('#sweep');
+    this.spotEl = q<HTMLElement>('.spot');
+    void cabinMask(q<HTMLElement>('.sweep'));
     this.mirrors = [
       new MirrorLights(q<SVGGElement>('#rvLights'), { ...COCKPIT.rearMirror, side: false }),
       new MirrorLights(q<SVGGElement>('#smLights'), { ...COCKPIT.sideMirror, side: true }),
@@ -56,6 +61,10 @@ export class Cockpit {
       width: `${r.width + 2 * bleed}px`,
       height: `${r.height + bleed}px`,
     });
+    // the HTML frame follows the SVG's viewBox: its scale and offset inside the overlay
+    const m = this.svg.getScreenCTM();
+    const box = this.el.getBoundingClientRect();
+    if (m) this.frameEl.style.transform = `translate(${(m.e - box.left).toFixed(1)}px, ${(m.f - box.top).toFixed(1)}px) scale(${m.a.toFixed(5)})`;
   }
 
   /** Client rect of a box given in cockpit-frame coordinates (1376×768), e.g. the painted screen. */
@@ -83,7 +92,7 @@ export class Cockpit {
     const target = clamp(turn * COCKPIT.steerGain, -COCKPIT.maxSteer, COCKPIT.maxSteer);
     this.steer += (target - this.steer) * Math.min(1, dt * COCKPIT.steerSmoothing);
     // the wheel image turns as a circle; its parent group squashes it into the perspective ellipse
-    this.steerEl.setAttribute('transform', `rotate(${((this.steer * 180) / Math.PI).toFixed(1)})`);
+    this.wheelEl.style.transform = `scale(1.04, 0.94) rotate(${((this.steer * 180) / Math.PI).toFixed(1)}deg)`;
     for (const m of this.mirrors) m.update(dt, kmh / 3.6);
     if (Math.abs(kmh - this.lastKmh) > 0.2) {
       this.lastKmh = kmh;
@@ -98,9 +107,9 @@ export class Cockpit {
     w.x += (light.x - w.x) * k;
     w.y += (light.y - w.y) * k;
     w.intensity += (light.intensity - w.intensity) * k;
-    this.sweepEl.setAttribute('cx', w.x.toFixed(0));
-    this.sweepEl.setAttribute('cy', w.y.toFixed(0));
-    this.sweepEl.setAttribute('opacity', (w.intensity * COCKPIT.cabinLight.max).toFixed(3));
+    // the spot is 1120 × 600 frame pixels: centered on (x, y)
+    this.spotEl.style.transform = `translate(${(w.x - 560).toFixed(0)}px, ${(w.y - 300).toFixed(0)}px)`;
+    this.spotEl.style.opacity = (w.intensity * COCKPIT.cabinLight.max).toFixed(3);
   }
 
   /** Speedometer from 0 to 140 km/h; the tachometer climbs through a gear every 20 km/h. */
@@ -112,4 +121,43 @@ export class Cockpit {
     const rpm = kmh < 2 ? 0.12 : 0.22 + Math.min(1, (kmh - (gear - 1) * 20) / 20) * 0.55;
     this.tachoEl.setAttribute('transform', `rotate(${angle(tacho, rpm)} ${tacho.x} ${tacho.y})`);
   }
+}
+
+const loadImage = (src: string) =>
+  new Promise<HTMLImageElement>((ok, fail) => {
+    const img = new Image();
+    img.onload = () => ok(img);
+    img.onerror = fail;
+    img.src = src;
+  });
+
+/**
+ * The mask that weighs the street light on the cabin: how light each part of the drawing (cabin and
+ * wheel, as it stands straight) is, lifted ×`COCKPIT.cabinLight.lift`, as alpha. Made once at load
+ * (it used to be an SVG mask with a filter, redrawn every frame). Transparent windows give 0: the
+ * light never falls on them.
+ */
+async function cabinMask(el: HTMLElement): Promise<void> {
+  const [cabin, wheel] = await Promise.all([loadImage('assets/cabin9.webp'), loadImage('assets/wheel9.webp')]);
+  const c = document.createElement('canvas');
+  c.width = 1376;
+  c.height = 768;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  if (!g) return;
+  g.drawImage(cabin, 0, 0, 1376, 768);
+  g.setTransform(1.04, 0, 0, 0.94, 581, 601);
+  g.drawImage(wheel, -256, -256, 512, 512);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const img = g.getImageData(0, 0, 1376, 768);
+  const d = img.data;
+  const lift = COCKPIT.cabinLight.lift;
+  for (let i = 0; i < d.length; i += 4) {
+    // luminance (sRGB weights), premultiplied by the drawing's own alpha, lifted and clamped
+    const lum = ((0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) * d[i + 3]) / 255;
+    d[i] = d[i + 1] = d[i + 2] = 255;
+    d[i + 3] = Math.min(255, lum * lift);
+  }
+  g.putImageData(img, 0, 0);
+  const url = URL.createObjectURL(await new Promise<Blob>((ok) => c.toBlob((b) => ok(b ?? new Blob()), 'image/png')));
+  el.style.maskImage = el.style.webkitMaskImage = `url(${url})`;
 }

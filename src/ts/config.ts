@@ -36,6 +36,12 @@ export const SKY = {
 
 export const FOG = { color: 0x182238, density: 0.0065 };
 
+/**
+ * Big merged meshes are split into square tiles of `size` meters; a tile farther than `far` meters
+ * from the camera is not drawn (the fog leaves under 0.1% of anything past ~400 m).
+ */
+export const TILES = { size: 300, far: 450 };
+
 export const LIGHTS = {
   hemisphere: { sky: 0x4a5c94, ground: 0x06080e, intensity: 0.5 },
   moon: { color: 0x9fc8ff, intensity: 0.3, position: [-200, 300, 100] as const },
@@ -440,7 +446,7 @@ export const COCKPIT = {
    * top of the dashboard, down perMeter for each meter the lamp comes closer, to bottomY) and its
    * strongest opacity. The spot is a soft ellipse blended over the cabin (screen; its color is in index.html).
    */
-  cabinLight: { reachAhead: 12, reachSide: 7, centerX: 688, sideScale: 420, topY: 390, perMeter: 18, bottomY: 760, max: 0.55 },
+  cabinLight: { reachAhead: 12, reachSide: 7, centerX: 688, sideScale: 420, topY: 390, perMeter: 18, bottomY: 760, max: 0.55, lift: 3.2 },
   /** Mirror reflections: vanishing point (frame pixels), projection scale and number of lights. */
   rearMirror: { vanish: [949, 168] as [number, number], focal: 32, count: 26 },
   sideMirror: { vanish: [182, 432] as [number, number], focal: 26, count: 18 },

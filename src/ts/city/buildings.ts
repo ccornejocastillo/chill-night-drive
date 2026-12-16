@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BUILDINGS } from '../config';
 import type { Building, BuildingKind } from '../types';
 import { mergeGeometries } from './geometry';
+import { farCull, tileOf } from './tiles';
 
 type Rgba = (alpha: number) => string;
 
@@ -122,15 +123,21 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
 }
 
 /**
- * Buildings extruded from their OSM footprints, merged into one mesh per kind. Apartment and office
+ * Buildings extruded from their OSM footprints, merged into one mesh per kind and tile (so only the
+ * tiles near and in front of the camera are drawn, see tiles.ts). Apartment and office
  * buildings from `BUILDINGS.tower.minHeight` up are towers, with many small windows. Office towers
  * over 35 m get a cyan light crown; anything over 55 m gets a red aviation beacon.
  */
 export function createBuildings(blds: Building[]): THREE.Group {
   const group = new THREE.Group();
-  // one bucket per kind, plus towers last
-  const buckets: THREE.BufferGeometry[][] = [[], [], [], [], [], []];
+  // one bucket per kind (towers last), each split by tile
+  const buckets: Map<string, THREE.BufferGeometry[]>[] = [0, 1, 2, 3, 4, 5].map(() => new Map());
   const TOWER = 5;
+  const add = (kind: number, tile: string, geo: THREE.BufferGeometry) => {
+    const list = buckets[kind].get(tile);
+    if (list) list.push(geo);
+    else buckets[kind].set(tile, [geo]);
+  };
   const crowns: THREE.BufferGeometry[] = [];
   const beacons: THREE.Vector3[] = [];
 
@@ -153,7 +160,7 @@ export function createBuildings(blds: Building[]): THREE.Group {
       continue; // degenerate footprint
     }
     geo.rotateX(-Math.PI / 2);
-    buckets[(kind === 1 || kind === 2) && h >= BUILDINGS.tower.minHeight ? TOWER : kind].push(geo);
+    add((kind === 1 || kind === 2) && h >= BUILDINGS.tower.minHeight ? TOWER : kind, tileOf(cx, cz), geo);
 
     if (kind === 2 && h > BUILDINGS.crownMinHeight) {
       try {
@@ -170,8 +177,8 @@ export function createBuildings(blds: Building[]): THREE.Group {
     if (h > BUILDINGS.beaconMinHeight) beacons.push(new THREE.Vector3(cx, h + 0.8, cz));
   }
 
-  buckets.forEach((list, kind) => {
-    if (!list.length) return;
+  buckets.forEach((tiles, kind) => {
+    if (!tiles.size) return;
     const style = kind === TOWER ? BUILDINGS.tower : BUILDINGS.kinds[kind];
     const tex = facadeTexture(kind === TOWER ? 'tower' : (kind as BuildingKind));
     const material = new THREE.MeshStandardMaterial({
@@ -183,7 +190,11 @@ export function createBuildings(blds: Building[]): THREE.Group {
       roughness: style.roughness,
       metalness: style.roughness < 0.5 ? 0.4 : 0,
     });
-    group.add(new THREE.Mesh(mergeGeometries(list), material));
+    for (const list of tiles.values()) {
+      const mesh = new THREE.Mesh(mergeGeometries(list), material);
+      farCull.add(mesh);
+      group.add(mesh);
+    }
   });
 
   if (crowns.length) group.add(new THREE.Mesh(mergeGeometries(crowns), new THREE.MeshBasicMaterial({ color: BUILDINGS.crownColor })));
