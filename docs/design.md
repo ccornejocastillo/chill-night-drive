@@ -274,7 +274,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 
 ### 5.5 Cockpit (SVG 1376×768 coordinates)
 - **The car:** a 1980s Japanese sedan, left-hand drive (since 2026-12-16; before, a modern car with a touchscreen). Two Nano Banana images (§6): the cabin without its steering wheel, and the wheel alone, front on.
-- **Base image:** `cabin9.webp`: the windows keyed out, the radio-cassette's display painted dark (`key_asset.py --screen`), then tinted for the night (RGB × 0.62, 0.70, 0.86), since the cockpit is not color-graded.
+- **Base image:** `cabin9.webp`: the windows keyed out, the radio-cassette's display painted dark (`key_asset.py --screen`), then tinted for the night (RGB × 0.50, 0.57, 0.72), since the cockpit is not color-graded.
 - **Gauges:** speedometer at (530, 495), 0–140 km/h from −123° to +98° (Nano Banana painted 0…100, 100, 120; the last two labels were repainted as 120 and 140); tachometer at (661, 495), from −123° to +123° (degrees clockwise from up, read off the painted dials). Needles follow speed.
 - **Steering wheel:** `wheel9.webp` (same tint; the horn icon on the right spoke was painted out, one horn is enough), drawn as a perfect circle centered on the column's hub. It rotates as a circle, and an outer group squashes it into the perspective ellipse: `translate(581 601) scale(1.04 0.94)`.
 - **Mirrors:** fake receding lights driven by speed, clipped to:
