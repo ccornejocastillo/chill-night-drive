@@ -55,13 +55,12 @@
       <filter id="silhouette" x="-20%" y="-20%" width="140%" height="140%"><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/><feGaussianBlur stdDeviation="6"/></filter>
       <filter id="lift" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="linear" slope="3.2"/><feFuncG type="linear" slope="3.2"/><feFuncB type="linear" slope="3.2"/></feComponentTransfer></filter>
       <mask id="cabinMask" style="mask-type: luminance">
-        <g filter="url(#lift)">
-          <image href="assets/cabin9.webp" x="0" y="0" width="1376" height="768"/>
-          <g transform="translate(581 601) scale(1.04 0.94)"><use href="#steer"/></g>
-        </g>
+        <image href="assets/cabin9.webp" x="0" y="0" width="1376" height="768" filter="url(#lift)"/>
         <g id="wheelShadow" opacity="0">
           <g transform="translate(581 601) scale(1.04 0.94)" filter="url(#silhouette)"><use href="#steer"/></g>
         </g>
+        <!-- the wheel itself, after its shadow: a wheel is never in its own shadow -->
+        <g transform="translate(581 601) scale(1.04 0.94)" filter="url(#lift)"><use href="#steer"/></g>
       </mask>
       <radialGradient id="sweepGlow"><stop offset="0" stop-color="#a8dcff"/><stop offset="1" stop-color="#a8dcff" stop-opacity="0"/></radialGradient>
       <g mask="url(#cabinMask)" style="mix-blend-mode: screen">
