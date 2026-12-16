@@ -1,4 +1,4 @@
-import { SCREEN } from '../config';
+import { MINIMAP } from '../config';
 import type { Route } from '../route/route';
 import type { CityData, Flat } from '../types';
 
@@ -13,12 +13,11 @@ function pathOf(flat: Flat, close = false, into = new Path2D()): Path2D {
 }
 
 /**
- * The car touchscreen (docs/design.md §5.6): HTML laid over the screen painted in the cockpit.
- * The Map tab shows the streets around the car (heading up), the route in yellow, the current
- * street name and the speed limit; the Music tab holds the YouTube player (see music.ts).
- * The New route button sits in the tab bar.
+ * The minimap (docs/design.md §5.6): a round map in the lower right corner, like in a video game.
+ * The streets around the car turn around it (heading up), the route is in yellow; under the circle,
+ * the current street name, and on its rim the speed limit.
  */
-export class CarScreen {
+export class Minimap {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly streetEl: HTMLElement;
@@ -30,10 +29,11 @@ export class CarScreen {
   private readonly rivers: { width: number; path: Path2D }[] = [];
   private routePath = new Path2D();
   private route: Route | null = null;
-  /** Canvas pixels per screen unit (screen scale × device pixel ratio). */
+  /** Canvas pixels per CSS pixel. */
   private density = 1;
+  /** The map's diameter, CSS pixels. */
+  private size = 1;
   private lastDraw = -Infinity;
-  private mapVisible = true;
   private lastName = '';
   private lastLimit = -1;
 
@@ -43,12 +43,12 @@ export class CarScreen {
   ) {
     const q = <T extends Element>(sel: string) => {
       const found = el.querySelector<T>(sel);
-      if (!found) throw new Error(`screen: ${sel} not found`);
+      if (!found) throw new Error(`minimap: ${sel} not found`);
       return found;
     };
     this.canvas = q<HTMLCanvasElement>('canvas');
     const ctx = this.canvas.getContext('2d');
-    if (!ctx) throw new Error('screen: no 2D context');
+    if (!ctx) throw new Error('minimap: no 2D context');
     this.ctx = ctx;
     this.streetEl = q('.street');
     this.limitEl = q('.limit');
@@ -66,42 +66,16 @@ export class CarScreen {
     }
     // narrow roads first, so wide avenues are drawn on top
     this.roads = [...batches.values()].sort((a, b) => a.width - b.width);
-    const tabs = [...el.querySelectorAll<HTMLButtonElement>('[data-tab]')];
-    tabs.forEach((tab, i) => {
-      tab.addEventListener('click', () => this.showTab(tab.dataset.tab ?? 'map'));
-      // tabs pattern: left and right arrows move between tabs
-      tab.addEventListener('keydown', (e) => {
-        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-        e.preventDefault();
-        const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-        this.showTab(next.dataset.tab ?? 'map');
-        next.focus();
-      });
-    });
     this.el.hidden = false;
+    this.layout();
   }
 
-  /** Switches between the Map and Music tabs. */
-  showTab(name: string) {
-    for (const tab of this.el.querySelectorAll<HTMLElement>('[data-tab]')) {
-      tab.setAttribute('aria-selected', String(tab.dataset.tab === name));
-      // only the selected tab is in the Tab order; arrows reach the other one
-      tab.tabIndex = tab.dataset.tab === name ? 0 : -1;
-    }
-    for (const pane of this.el.querySelectorAll<HTMLElement>('[data-pane]')) pane.hidden = pane.dataset.pane !== name;
-    this.mapVisible = name === 'map';
-    this.lastDraw = -Infinity;
-  }
-
-  /** Places the screen over the painted one. `frame` is its client rect; call after every resize. */
-  layout(frame: DOMRect) {
-    const { width } = SCREEN.frame;
-    const k = frame.width / width;
-    Object.assign(this.el.style, { left: `${frame.left}px`, top: `${frame.top}px`, transform: `scale(${k})` });
-    // size the map canvas in device pixels, so it stays sharp at any scale
-    this.density = k * (window.devicePixelRatio || 1);
-    this.canvas.width = Math.max(1, Math.round(SCREEN.map.width * this.density));
-    this.canvas.height = Math.max(1, Math.round(SCREEN.map.height * this.density));
+  /** Sizes the canvas in device pixels for the map's CSS size, so it stays sharp; call after every resize. */
+  layout() {
+    this.size = this.canvas.clientWidth || 1;
+    this.density = window.devicePixelRatio || 1;
+    this.canvas.width = Math.max(1, Math.round(this.size * this.density));
+    this.canvas.height = this.canvas.width;
     this.lastDraw = -Infinity;
   }
 
@@ -137,28 +111,33 @@ export class CarScreen {
       this.limitEl.textContent = String(lim);
       this.limitEl.setAttribute('aria-label', `Speed limit ${lim} km/h`);
     }
-    if (!this.mapVisible || now - this.lastDraw < SCREEN.redrawMs) return;
+    if (now - this.lastDraw < MINIMAP.redrawMs) return;
     this.lastDraw = now;
     this.draw(x, z, heading);
   }
 
-  /** The map, heading up: the car sits low in the middle and the city turns around it. */
+  /** The map, heading up: the car sits in the middle and the city turns around it. */
   private draw(x: number, z: number, heading: number) {
     const { ctx, canvas } = this;
-    const c = SCREEN.colors;
+    const c = MINIMAP.colors;
     const W = canvas.width;
-    const H = canvas.height;
     const d = this.density;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, c.bgTop);
-    bg.addColorStop(1, c.bgBottom);
+    ctx.clearRect(0, 0, W, W);
+    // round: everything is clipped to the circle
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(W / 2, W / 2, W / 2, 0, Math.PI * 2);
+    ctx.clip();
+    const bg = ctx.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W / 2);
+    bg.addColorStop(0, c.bgCenter);
+    bg.addColorStop(1, c.bgEdge);
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, W, W);
 
-    // world (meters) → canvas: around the car, heading pointing up
-    const k = SCREEN.scale * d;
-    ctx.setTransform(1, 0, 0, 1, W / 2, H * SCREEN.carY);
+    // world (meters) → canvas: around the car, heading pointing up; the map shows `radius` meters
+    const k = W / 2 / MINIMAP.radius;
+    ctx.setTransform(1, 0, 0, 1, W / 2, W / 2);
     ctx.rotate(-(heading + Math.PI / 2));
     ctx.scale(k, k);
     ctx.translate(-x, -z);
@@ -173,8 +152,8 @@ export class CarScreen {
       ctx.lineWidth = r.width;
       ctx.stroke(r.path);
     }
-    // keep thin streets readable: at least ~2 screen units wide
-    const minW = 2 / SCREEN.scale;
+    // keep thin streets readable: at least ~2 CSS pixels wide
+    const minW = (2 * d) / k;
     for (const r of this.roads) {
       ctx.strokeStyle = r.main ? c.mainRoad : c.road;
       ctx.lineWidth = Math.max(minW, r.width * 0.8);
@@ -182,18 +161,19 @@ export class CarScreen {
     }
     ctx.strokeStyle = c.route;
     ctx.globalAlpha = 0.9;
-    ctx.lineWidth = 3.2 / SCREEN.scale;
+    ctx.lineWidth = (3.5 * d) / k;
     ctx.stroke(this.routePath);
     ctx.globalAlpha = 1;
+    ctx.restore();
 
-    // the car: a white arrow
-    ctx.setTransform(d, 0, 0, d, W / 2, H * SCREEN.carY);
+    // the car: a white arrow in the middle
+    ctx.setTransform(d, 0, 0, d, W / 2, W / 2);
     ctx.fillStyle = c.car;
     ctx.beginPath();
-    ctx.moveTo(0, -6);
-    ctx.lineTo(4.5, 4.5);
-    ctx.lineTo(0, 2);
-    ctx.lineTo(-4.5, 4.5);
+    ctx.moveTo(0, -7);
+    ctx.lineTo(5.5, 5.5);
+    ctx.lineTo(0, 2.5);
+    ctx.lineTo(-5.5, 5.5);
     ctx.closePath();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
     ctx.shadowBlur = 3 * d;

@@ -388,11 +388,12 @@ export const CAR = {
 };
 
 export const COCKPIT = {
-  /** Gauge centers in the 1376×768 cockpit frame. */
-  speedo: { x: 416, y: 562, maxKmh: 120 },
-  tacho: { x: 573, y: 565 },
-  /** Needle sweep: from -125° (zero) to +125° (full scale). */
-  needleSweep: 250,
+  /**
+   * Gauges in the 1376×768 cockpit frame: center, and the needle's angle at zero and at full scale
+   * (degrees clockwise from straight up), read off the painted dials.
+   */
+  speedo: { x: 530, y: 495, maxKmh: 140, from: -123, to: 98 },
+  tacho: { x: 661, y: 495, from: -123, to: 123 },
   /** Steering wheel angle = road curvature ahead × gain, clamped (radians). */
   steerGain: 3.2,
   maxSteer: 1.1,
@@ -402,23 +403,18 @@ export const COCKPIT = {
   needle: '#ff6a3d',
   needleOverLimit: '#ffc83a',
   /** Mirror reflections: vanishing point (frame pixels), projection scale and number of lights. */
-  rearMirror: { vanish: [906, 194] as [number, number], focal: 34, count: 26 },
-  sideMirror: { vanish: [176, 452] as [number, number], focal: 26, count: 18 },
+  rearMirror: { vanish: [949, 168] as [number, number], focal: 32, count: 26 },
+  sideMirror: { vanish: [182, 432] as [number, number], focal: 26, count: 18 },
 };
 
-export const SCREEN = {
-  /** The painted touchscreen in the 1376×768 cockpit frame; the HTML screen is laid over it. */
-  frame: { x: 716, y: 536, width: 251, height: 194 },
-  /** Size of the map, in the same units (the screen minus the tab bar and margins). */
-  map: { width: 241, height: 163 },
-  /** Map scale (screen units per meter) and where the car sits (fraction of the map height). */
-  scale: 0.5,
-  carY: 0.7,
-  /** Redraw interval for the map, ms. */
+export const MINIMAP = {
+  /** Meters from the car to the edge of the round map. */
+  radius: 200,
+  /** Redraw interval, ms. */
   redrawMs: 66,
   colors: {
-    bgTop: '#0a2c44',
-    bgBottom: '#061a2e',
+    bgCenter: '#0a2c44',
+    bgEdge: '#061a2e',
     park: '#0e4a3e',
     water: '#0d4f94',
     road: '#2c6f94',
