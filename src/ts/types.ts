@@ -76,6 +76,8 @@ export interface CityData {
   garlands?: Garland[];
   boats?: Boat[];
   places?: Place[];
+  /** The districts by name and outline (generated cities), so the minimap can say where the car is. */
+  districts?: [name: string, flat: Flat][];
   /** The outline of each piece of land (the island, its islets), for maps. */
   land?: Flat[];
   /** Low walls between the seafront's sidewalk and the sea (polylines). */

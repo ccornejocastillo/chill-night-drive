@@ -15,12 +15,17 @@ function pathOf(flat: Flat, close = false, into = new Path2D()): Path2D {
 /**
  * The minimap (docs/design.md §5.6): a round map in the lower right corner, like in a video game.
  * The streets around the car turn around it (heading up), the route is in yellow; under the circle,
- * the current street name, and on its rim the speed limit and the compass points N, E, S and W.
+ * the district and the current street name, and on its rim the speed limit and the compass points N, E, S and W.
  */
 export class Minimap {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly streetEl: HTMLElement;
+  private readonly nameEl: HTMLElement;
+  private readonly areaEl: HTMLElement;
+  /** Districts with their bounding boxes, to find the one the car is in. */
+  private readonly districts: { name: string; flat: Flat; box: [number, number, number, number] }[] = [];
+  private lastArea = '';
   private readonly limitEl: HTMLElement;
   private readonly parks = new Path2D();
   private readonly water = new Path2D();
@@ -53,6 +58,18 @@ export class Minimap {
     if (!ctx) throw new Error('minimap: no 2D context');
     this.ctx = ctx;
     this.streetEl = q('.street');
+    this.nameEl = q('.street .name');
+    this.areaEl = q('.street .area');
+    for (const [name, flat] of city.districts ?? []) {
+      let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let i = 0; i + 1 < flat.length; i += 2) {
+        x0 = Math.min(x0, flat[i]);
+        x1 = Math.max(x1, flat[i]);
+        z0 = Math.min(z0, flat[i + 1]);
+        z1 = Math.max(z1, flat[i + 1]);
+      }
+      this.districts.push({ name, flat, box: [x0, z0, x1, z1] });
+    }
     this.limitEl = q('.limit');
     const map = q('.map');
     for (const [letter, ex, ez] of [
@@ -117,10 +134,24 @@ export class Minimap {
     this.show(now, x, z, heading, name, limit);
   }
 
+  /** The district at (x, z), or '' outside every one (the countryside, the woods). */
+  private areaAt(x: number, z: number): string {
+    for (const d of this.districts) {
+      const [x0, z0, x1, z1] = d.box;
+      if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+      let inside = false;
+      const f = d.flat;
+      for (let i = 0, j = f.length - 2; i + 1 < f.length; j = i, i += 2)
+        if (f[i + 1] > z !== f[j + 1] > z && x < ((f[j] - f[i]) * (z - f[i + 1])) / (f[j + 1] - f[i + 1]) + f[i]) inside = !inside;
+      if (inside) return d.name;
+    }
+    return '';
+  }
+
   private show(now: number, x: number, z: number, heading: number, name: string, limit: number) {
     if (name !== this.lastName) {
       this.lastName = name;
-      this.streetEl.textContent = name;
+      this.nameEl.textContent = name;
     }
     const lim = Math.round(limit);
     if (lim !== this.lastLimit) {
@@ -130,6 +161,12 @@ export class Minimap {
     }
     if (now - this.lastDraw < MINIMAP.redrawMs) return;
     this.lastDraw = now;
+    const area = this.areaAt(x, z);
+    if (area !== this.lastArea) {
+      this.lastArea = area;
+      this.areaEl.textContent = area;
+    }
+    this.streetEl.classList.toggle('empty', !this.lastName && !area);
     this.draw(x, z, heading);
   }
 

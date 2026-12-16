@@ -154,6 +154,8 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     boats,
     places,
     land: sk.sea.slice(1).map(flat),
+    // the built districts and Hot Springs: parks are not places one drives through by name
+    districts: sk.districts.filter((d) => d.kind !== 'park').map((d): [string, number[]] => [d.name, flat(d.ring)]),
     seawalls: front.walls,
   };
 }
