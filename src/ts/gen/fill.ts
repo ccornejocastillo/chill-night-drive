@@ -1,3 +1,4 @@
+import { BIOMES } from '../config';
 import type { BuildingKind, Garland, NeonSign, TreeKind } from '../types';
 import { closestOnSegment, convexOverlap, dist, Grid, inPolygon, lerp, polygonArea, rect, type P } from './geom';
 import type { District, DistrictKind } from './skeleton';
@@ -156,7 +157,14 @@ class Clearance {
  * blocks, puts shop signs on street-facing facades and plants trees in parks and along streets.
  * Nothing goes where `blocked` says (the beaches).
  */
-export function fill(districts: District[], streets: Street[], water: Water, random: () => number, blocked: (p: P) => boolean = () => false): Filled {
+export function fill(
+  districts: District[],
+  streets: Street[],
+  water: Water,
+  random: () => number,
+  blocked: (p: P) => boolean = () => false,
+  beaches: P[][] = [],
+): Filled {
   const out: Filled = { blds: [], pois: [], trees: [], treeKind: [], signs: [], garlands: [] };
   const clear = new Clearance(streets, water, blocked);
   const built = districts.filter((d) => d.kind !== 'park');
@@ -270,22 +278,31 @@ export function fill(districts: District[], streets: Street[], water: Water, ran
     }
   }
 
-  const plant = (p: P, kind: TreeKind) => {
-    if (!clear.clearAt(p, -2.5) || clear.insideBuilding(p) || water.wet(p, 2)) return;
+  /** A tree, clear of streets by their usual margin, or `margin` meters less (street trees stand on the sidewalk). */
+  const plant = (p: P, kind: TreeKind, margin = 0) => {
+    if (!clear.clearAt(p, margin) || clear.insideBuilding(p) || water.wet(p, 2)) return;
     out.trees.push([Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]);
     out.treeKind.push(kind);
   };
-  // woods: conifers and generic trees, sparse enough to keep the tree count near a real city's
+  /** A species drawn from a mix of shares (BIOMES); near the sea, palms win. */
+  const pickTree = (mix: number[]): TreeKind => {
+    let r = random() * mix.reduce((a, b) => a + b, 0);
+    for (let k = 0; k < mix.length; k++) if ((r -= mix[k]) < 0) return k as TreeKind;
+    return 4;
+  };
+  // (mixes list every species in TreeKind order; one too short simply never picks the later ones)
+  const biome = (p: P, mix: number[]) => (water.coastDistance(p, BIOMES.coast) < BIOMES.coast ? BIOMES.seaside : mix);
+  // woods: conifers and generic trees (palms by the sea), sparse enough to keep the tree count near a real city's
   for (const d of districts.filter((x) => x.kind === 'park')) {
     const xs = d.ring.map((p) => p[0]);
     const zs = d.ring.map((p) => p[1]);
     const n = Math.round(polygonArea(d.ring) / 900);
     for (let k = 0; k < n; k++) {
       const p: P = [span(random, [Math.min(...xs), Math.max(...xs)]), span(random, [Math.min(...zs), Math.max(...zs)])];
-      if (inPolygon(p, d.ring)) plant(p, random() < 0.7 ? 3 : 4);
+      if (inPolygon(p, d.ring)) plant(p, pickTree(biome(p, BIOMES.woods)));
     }
   }
-  // street trees on residential and downtown sidewalks
+  // street trees on residential and downtown sidewalks, one species per block (palms by the sea)
   for (const s of streets) {
     if (!s.sidewalks) continue;
     for (let i = 1; i < s.pts.length; i++) {
@@ -294,15 +311,33 @@ export function fill(districts: District[], streets: Street[], water: Water, ran
       const len = dist(a, b);
       const nx = -(b[1] - a[1]) / (len || 1);
       const nz = (b[0] - a[0]) / (len || 1);
+      const mid = lerp(a, b, 0.5);
+      const d = districtAt(mid);
+      if (!d || (d.kind !== 'residential' && d.kind !== 'downtown')) continue;
+      const species = pickTree(biome(mid, BIOMES.streets[d.name] ?? BIOMES.streets[d.kind]));
       for (let t = 8; t < len - 8; t += 14) {
         const p = lerp(a, b, t / len);
-        const kind = districtAt(p)?.kind;
-        if (kind !== 'residential' && kind !== 'downtown') continue;
-        if (random() > 0.55) continue;
+        if (districtAt(p) !== d || random() > 0.55) continue;
         for (const side of [1, -1]) {
           const o = s.width / 2 + SIDEWALK - 0.8;
-          plant([p[0] + side * nx * o, p[1] + side * nz * o], random() < 0.6 ? 2 : 4);
+          plant([p[0] + side * nx * o, p[1] + side * nz * o], species, -2.5);
         }
+      }
+    }
+  }
+  // a row of palms along the inland edge of each beach (the polygon is the coast, then the edge back)
+  for (const beach of beaches) {
+    const n = beach.length / 2;
+    for (let i = 0; i + 1 < n; i++) {
+      const coast = beach[i];
+      const edge = beach[beach.length - 1 - i];
+      const l = dist(coast, edge) || 1;
+      const p: P = [edge[0] + ((edge[0] - coast[0]) / l) * 3, edge[1] + ((edge[1] - coast[1]) / l) * 3];
+      const next = beach[beach.length - 2 - i];
+      // every few meters along this stretch of the edge
+      for (let t = 0; t < dist(edge, next); t += BIOMES.beachPalms) {
+        const q = lerp(p, [next[0] + p[0] - edge[0], next[1] + p[1] - edge[1]], t / (dist(edge, next) || 1));
+        if (random() < 0.8) plant(q, random() < 0.5 ? 1 : 6);
       }
     }
   }

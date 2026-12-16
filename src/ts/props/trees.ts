@@ -11,7 +11,7 @@ const MAX_HEIGHT = Math.max(...TREES.atlas.map((k) => k.height)) * TREES.scale[1
 const VERTEX = /* glsl */ `
 attribute vec3 aOffset;
 attribute vec2 aSize;
-attribute vec3 aUv;
+attribute vec4 aUv;
 attribute float aTint;
 varying vec2 vUv;
 varying float vTint;
@@ -20,7 +20,7 @@ void main() {
   // cylindrical billboard: faces the camera, turning on Y only
   vec3 right = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
   vec3 world = aOffset + right * (position.x * aSize.x) + vec3(0.0, position.y * aSize.y, 0.0);
-  vUv = vec2(mix(aUv.x, aUv.y, uv.x), uv.y * aUv.z);
+  vUv = vec2(mix(aUv.x, aUv.y, uv.x), mix(aUv.z, aUv.w, uv.y));
   vTint = aTint;
   vec4 mvPosition = viewMatrix * vec4(world, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -54,13 +54,13 @@ export function createTrees(city: CityData, blocked: (x: number, z: number) => b
   const count = city.trees.length / 2;
   const offset = new Float32Array(count * 3);
   const size = new Float32Array(count * 2);
-  const uv = new Float32Array(count * 3);
+  const uv = new Float32Array(count * 4);
   const tint = new Float32Array(count);
   const trunks: Flat = [];
   for (let i = 0; i < count; i++) {
     const kind = TREES.atlas[city.treeKind[i] ?? 4] ?? TREES.atlas[4];
     const h = kind.height * between(TREES.scale);
-    const aspect = ((kind.u1 - kind.u0) * TREES.atlasAspect) / kind.v1;
+    const aspect = ((kind.u1 - kind.u0) * TREES.atlasAspect) / (kind.v1 - kind.v0);
     let x = city.trees[i * 2];
     let z = city.trees[i * 2 + 1];
     let ok = !blocked(x, z);
@@ -76,7 +76,7 @@ export function createTrees(city: CityData, blocked: (x: number, z: number) => b
     if (ok) trunks.push(x, z);
     offset.set([x, 0, z], i * 3);
     size.set(ok ? [h * aspect, h] : [0, 0], i * 2);
-    uv.set(flip ? [kind.u1, kind.u0, kind.v1] : [kind.u0, kind.u1, kind.v1], i * 3);
+    uv.set(flip ? [kind.u1, kind.u0, kind.v0, kind.v1] : [kind.u0, kind.u1, kind.v0, kind.v1], i * 4);
     tint[i] = between(TREES.tint);
   }
 
@@ -116,7 +116,7 @@ export function createTrees(city: CityData, blocked: (x: number, z: number) => b
     const o = pick(offset, 3);
     geometry.setAttribute('aOffset', new THREE.InstancedBufferAttribute(o, 3));
     geometry.setAttribute('aSize', new THREE.InstancedBufferAttribute(pick(size, 2), 2));
-    geometry.setAttribute('aUv', new THREE.InstancedBufferAttribute(pick(uv, 3), 3));
+    geometry.setAttribute('aUv', new THREE.InstancedBufferAttribute(pick(uv, 4), 4));
     geometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(pick(tint, 1), 1));
     geometry.instanceCount = ids.length;
     // the base quad's bounds would cull the instances wrongly: a sphere around this tile's trees

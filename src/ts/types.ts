@@ -26,8 +26,8 @@ export type Building = [height: number, flat: Flat, kind: BuildingKind];
 export type Park = [kind: number, flat: Flat];
 export type River = [width: number, flat: Flat, depth: number];
 
-/** 0 jacaranda, 1 palm, 2 London plane, 3 conifer, 4 generic. */
-export type TreeKind = 0 | 1 | 2 | 3 | 4;
+/** 0 jacaranda, 1 fan palm, 2 London plane, 3 conifer, 4 generic, 5 Japanese black pine, 6 coconut palm, 7 cherry, 8 bamboo, 9 zelkova (5–9: generated cities). */
+export type TreeKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
 export type Signal = [x: number, z: number, angle: number, width: number, oneway: Flag];
 /** Crossing type: 0 signalized, 1 zebra, 2 marked without signals. */
@@ -78,4 +78,6 @@ export interface CityData {
   places?: Place[];
   /** The outline of each piece of land (the island, its islets), for maps. */
   land?: Flat[];
+  /** Low walls between the seafront's sidewalk and the sea (polylines). */
+  seawalls?: Flat[];
 }

@@ -77,7 +77,7 @@ export interface Extent {
 }
 
 /** The end of the map: the box around every street (the OSM crop ends a little past it). */
-export function cityExtent(roads: Road[]): Extent {
+export function cityExtent(roads: Road[], margin = 0): Extent {
   const e: Extent = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
   for (const [, flat] of roads)
     for (let i = 0; i + 1 < flat.length; i += 2) {
@@ -86,7 +86,7 @@ export function cityExtent(roads: Road[]): Extent {
       e.minZ = Math.min(e.minZ, flat[i + 1]);
       e.maxZ = Math.max(e.maxZ, flat[i + 1]);
     }
-  return e;
+  return { minX: e.minX - margin, maxX: e.maxX + margin, minZ: e.minZ - margin, maxZ: e.maxZ + margin };
 }
 
 /**

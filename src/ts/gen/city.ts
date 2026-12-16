@@ -7,7 +7,7 @@ import { initialRoute } from './route';
 import type { Skeleton } from './skeleton';
 import { buildStreets } from './streets';
 import { junctionControls } from './traffic';
-import { sidewalks } from './walks';
+import { seafront, sidewalks } from './walks';
 import { Water } from './water';
 
 // The city generator (docs/design.md §7, Phase C): from a hand-drawn skeleton to a city.json the
@@ -81,7 +81,9 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
   for (const line of net.polylines()) {
     const way = net.ways[line.way];
     if (!nameIdx.has(way.name)) nameIdx.set(way.name, streetNames.push(way.name) - 1);
-    for (const part of splitWet(line.pts, (p) => water.wet(p, 1))) {
+    // a bridge reaches past the water by half the road's width, so a road crossing a river at a
+    // slant is on the bridge across its whole width
+    for (const part of splitWet(line.pts, (p) => water.wet(p, way.width / 2 + 1))) {
       roads.push([way.width, flat(part.pts), nameIdx.get(way.name)!, way.lanes, way.oneway ? 1 : 0, way.main ? 1 : 0, way.maxspeed, part.wet ? 1 : 0]);
       kinds.push({ sidewalks: part.wet ? 'none' : way.sidewalks });
     }
@@ -101,8 +103,15 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     })),
   );
 
+  // the seafront: a sidewalk and a low wall between a shore road and the sea
+  const front = seafront(
+    roads.map(([width, f, , , , , , bridge], i) => ({ pts: pts(f), width, bridge: bridge === 1 || kinds[i].sidewalks !== 'none' })),
+    (p) => !water.onLand(p),
+  );
+  walks.push(...front.walks);
+
   const streets: Street[] = roads.map(([width, f], i) => ({ pts: pts(f), width, sidewalks: kinds[i].sidewalks !== 'none' }));
-  const filled = fill(sk.districts, streets, water, random, sand);
+  const filled = fill(sk.districts, streets, water, random, sand, beaches);
   const boats = boatsAlong(sk, (p) => !water.onLand(p), random);
 
   const busy = (p: P) => sk.districts.some((d) => (d.kind === 'downtown' || d.kind === 'neon') && inPolygon(p, d.ring));
@@ -145,5 +154,6 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     boats,
     places,
     land: sk.sea.slice(1).map(flat),
+    seawalls: front.walls,
   };
 }

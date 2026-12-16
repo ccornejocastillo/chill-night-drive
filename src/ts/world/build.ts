@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { createBuildings } from '../city/buildings';
 import { ChannelMask, createChannels } from '../city/channels';
-import { createBridges, createParksAndWater, createSidewalks, waterMaterial } from '../city/ground';
+import { createBridges, createParksAndWater, createSeawalls, createSidewalks, seawallFootprints, waterMaterial } from '../city/ground';
 import { maskArea, roadMask } from '../city/mask';
 import { createRoads } from '../city/roads';
 import { CAR } from '../config';
@@ -48,10 +48,15 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mat
   scene.add(createChannels(city.rivers, water));
   scene.add(createSidewalks(city, mask));
   scene.add(createBridges(city));
+  scene.add(createSeawalls(city.seawalls ?? []));
   scene.add(createRoads(city.roads));
-  // props keep off carriageways and channels
+  // props keep off carriageways, channels and the water (a lamp beside a road on the shore would
+  // otherwise stand in the sea)
   const roads = roadMask(city.roads, area);
-  const blocked = (x: number, z: number) => roads.at(x, z) || mask.holeAt(x, z);
+  // the end of the map, a little past the outermost streets (else the car could not use their outer lane)
+  const extent = cityExtent(city.roads, 40);
+  const waterOnly = new Obstacles([], extent, undefined, city.water);
+  const blocked = (x: number, z: number) => roads.at(x, z) || mask.holeAt(x, z) || !waterOnly.free(x, z, 0.01);
   const trees = createTrees(city, blocked);
   scene.add(trees.mesh);
   const lamps = new StreetLamps(city.roads, blocked);
@@ -71,18 +76,21 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mat
   const firstRoute = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
 
   // Drive mode: the car goes anywhere but through buildings, water, trunks, poles, channels (bridges
-  // span the water and the channels) and the end of the map
+  // span the channels; any road or bridge spans the water, as a shore road may run a little over
+  // the sea's edge) and the end of the map
   const bridges = new RoadFinder([
     ...city.roads.filter((r) => r[7]),
     ...city.foot.filter((f) => f[2]).map(([w, flat]): Road => [w, flat, 0, 1, 0, 0, 0, 1]),
   ]);
   const onBridge = (x: number, z: number) => bridges.onRoad(x, z, 0.5);
+  const anyRoad = new RoadFinder(city.roads);
+  const onRoad = (x: number, z: number) => anyRoad.onRoad(x, z, 0.5) || onBridge(x, z);
   const obstacles = new Obstacles(
-    city.blds.map((b) => b[1]),
-    cityExtent(city.roads),
+    [...city.blds.map((b) => b[1]), ...seawallFootprints(city.seawalls ?? [])],
+    extent,
     (x, z) => mask.holeAt(x, z) && !onBridge(x, z),
     city.water,
-    onBridge,
+    onRoad,
   );
   obstacles.addPoints(trees.trunks, CAR.trunkRadius);
   obstacles.addPoints(signals.poles, CAR.poleRadius);
