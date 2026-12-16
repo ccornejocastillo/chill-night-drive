@@ -77,10 +77,11 @@ This document describes what the game is, how it is built, and the order in whic
 │     └─ minimap.css       # round minimap
 ├─ assets/                 # cabin9.webp, wheel9.webp, trees.webp, lamps.webp, signals.webp
 ├─ data/
-│  ├─ lowlight/skeleton.geojson # our own city's skeleton (§4.5)
+│  ├─ lowlight/            # our own city: skeleton.geojson (§4.5) and the generated city.json
 │  └─ santiago/city.json   # one folder per city
 ├─ tools/
 │  ├─ build_city.py        # Overpass GeoJSON → city.json
+│  ├─ generate_city.ts     # skeleton → city.json (npm run generate; the generator is src/ts/gen)
 │  ├─ key_asset.py         # chroma keying for Nano Banana images
 │  └─ overpass/santiago.overpassql
 ├─ docs/
@@ -408,9 +409,14 @@ Goal: let the player drive the car, as an alternative to the autopilot. Phase 5 
 Goal: a fictional city designed for the game, instead of a crop of a real one (decided 2026-12-02, see §8.1). Why: control of the mood (long avenues, a curved coast road, a neon district), streets designed for driving (no awkward corners or tight L-turns), size and density we choose, complete data (every street has a speed limit, every building a height), and a closed street network: the OSM crop cuts every street that crosses its edge, so the car can reach the end of a street and find nothing.
 The city is still a `city.json` (§4.3), so every game system works unchanged. Santiago stays in `data/` as an alternative city.
 1. **Skeleton format** (§4.5; first sketch, Lowlight, done). The hand-designed part: coastline and sea, a ring road that encloses the city, the main avenues (name, lanes, speed limit) and the districts (polygons with a kind: downtown, residential, coast, park, later neon). GeoJSON with our own properties, so it can be drawn in any GeoJSON editor (geojson.io, JOSM) and diffed in git: `data/<city>/skeleton.geojson`.
-2. **Generator.** Fills each district from the skeleton: local streets, blocks, buildings with heights by district, parks, trees, lamps, traffic lights at the main crossings, crossings, signs, street names, and the autopilot `route` (for example a loop along the ring and the coast). Written in TypeScript so it shares `src/ts/types.ts`, is tested with Vitest, and can later run in the browser for tiles (Phase 7). Seeded random numbers: the same skeleton and seed always give the same city.
+2. **Generator** (done: `src/ts/gen/`, `npm run generate -- data/lowlight/skeleton.geojson data/lowlight/city.json`; try it with `?city=lowlight`). From the skeleton to a `city.json`, with seeded random numbers (the same skeleton and seed always give the same city):
+   - **Streets** (`streets.ts`, `network.ts`): the skeleton's roads, plus each built district's edge and a street grid at the district's angle (spacing and width by kind: tight in the neon district, wide in the harbor). Everything goes into a planar graph where every crossing is a vertex both streets share, as in OSM. Local streets that run alongside another street are dropped, about 12% of the rest are dropped at random for longer blocks, local dead ends are pruned and only the connected network is kept. Stretches over water become bridges.
+   - **Buildings** (`fill.ts`): both sides of every street, in the style of the district behind them (downtown towers, narrow neon shops, houses and some apartment blocks, harbor warehouses, a house now and then in the countryside), then the inside of the blocks along the district's grid. Nothing overlaps a street, its sidewalk, the water or another building. Shop signs on street-facing facades, most of all in the neon district.
+   - **Trees:** woods in the parks (mostly conifers) and street trees in residential and downtown districts.
+   - **The rest:** sidewalks (as the OSM pipeline cuts them), traffic lights and signalized crossings on every arm of the junctions of main roads (and of avenues with local streets downtown, at most one every 150 m), the sea as quads along each coast as far as the next land, lakes and rivers, and the initial route. Lamps are placed by the game along every street, as for any city.
+   - Not yet: the railway, beaches, elevation (the expressway and the volcano are flat for now, step 5).
 3. **Closed network, tested.** A test over the street graph: no dead ends (every intersection connects to at least two streets) and every point reachable from every other, respecting one-way streets. Beyond the ring there is sea, hills or a wall of dark buildings, never the end of the world.
-4. **First city.** A small city (about 1.5 × 1.5 km) with the coast road, the ring, a downtown, a residential district and a park; it becomes the default. Tune it by driving it in both modes. How to pick Santiago instead is decided here.
+4. **First city.** Lowlight, generated whole (its built districts cover about 4 km², less than the Santiago crop); it becomes the default. Tune it by driving it in both modes. How to pick Santiago instead is decided here.
 5. **Later:** the neon district (its own lights and signs), and elevation: a tunnel, roads over roads, hills. Elevation is a change to the `city.json` format (today the city is flat, §9), so it gets its own design first.
 
 ### Phase 5 · Final look

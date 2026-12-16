@@ -8,7 +8,8 @@
     "build": "npm run copy && npm run bundle -- --minify",
     "dev": "npm run copy && npm run bundle -- --watch --servedir=dist --serve=8000",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "generate": "esbuild tools/generate_city.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/generate_city.mjs --log-level=warning && node node_modules/.cache/generate_city.mjs"
   },
   "devDependencies": {
     "@types/three": "0.187.0",

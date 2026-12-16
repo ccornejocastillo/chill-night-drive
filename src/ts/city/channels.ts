@@ -1,21 +1,24 @@
 import * as THREE from 'three';
-import { CHANNELS, MASK } from '../config';
+import { CHANNELS } from '../config';
 import type { River } from '../types';
 import { meshFromTriangles, ribbon, toPoints, wallQuads } from './geometry';
-import { TopDownMask } from './mask';
+import { type MaskArea, TopDownMask } from './mask';
 
 /**
- * Sunken channels (the Mapocho and the canals, docs/design.md §5.2). A top-down mask, 2 m per pixel,
+ * Sunken channels (the Mapocho and the canals, docs/design.md §5.2). A top-down mask, about 2 m per pixel,
  * marks where the ground is cut away; ground, parks and sidewalks discard their pixels over it.
  */
 export class ChannelMask {
   private readonly mask: TopDownMask;
   private readonly texture: THREE.CanvasTexture;
 
-  constructor(rivers: River[]) {
+  constructor(
+    rivers: River[],
+    private readonly area: MaskArea,
+  ) {
     // butt caps: a round cap would open the ground past the end of the channel, over nothing
     const lines = rivers.map(([width, flat]) => ({ width: width - CHANNELS.holeInset, flat }));
-    this.mask = new TopDownMask(lines, MASK.size, MASK.extent, 'butt');
+    this.mask = new TopDownMask(lines, area.size, area.extent, 'butt');
     this.texture = new THREE.CanvasTexture(this.mask.canvas);
   }
 
@@ -26,7 +29,7 @@ export class ChannelMask {
 
   /** Makes a material discard the pixels that fall over a channel. Returns the same material. */
   cut<M extends THREE.Material>(material: M): M {
-    const extent = MASK.extent.toFixed(1);
+    const extent = this.area.extent.toFixed(1);
     material.onBeforeCompile = (shader) => {
       shader.uniforms.channelMask = { value: this.texture };
       shader.vertexShader = shader.vertexShader

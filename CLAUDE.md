@@ -17,6 +17,7 @@
 - **Test:** `npm test` (Vitest; tests live next to the code as `*.test.ts`). CI runs them after the type-check, on pushes to `main` and on pull requests.
 - **Build:** `npm run build`, which writes to `dist/`. Never commit `dist/`.
 - **Rebuild a city:** `python3 tools/build_city.py <export.geojson> data/<city>/city.json [--coast]`
+- **Generate our own city:** `npm run generate -- data/lowlight/skeleton.geojson data/lowlight/city.json` (from the skeleton, docs/design.md §4.5; regenerate after changing the skeleton or `src/ts/gen`)
 - **Key a Nano Banana asset:** `python3 tools/key_asset.py <image> <output.webp> [--screen]` (`--screen` also darkens magenta screen areas)
 
 ## Conventions
