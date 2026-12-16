@@ -11,6 +11,7 @@ import { bindKeyboard, bindTouchArrows, combine, Pad, readGamepads } from './dri
 import type { Mode } from './drive/pilot';
 import { Session } from './game/session';
 import { Driver } from './route/driver';
+import { farCull } from './city/tiles';
 import { cabinLight } from './cockpit/light';
 import { Distance } from './scene/distance';
 import { Film } from './scene/film';
@@ -47,9 +48,9 @@ let minimap: Minimap | null = null;
 let chosen: Mode | null = null;
 
 /**
- * While paused the 3D view stands still, so it is drawn only for a short while after something
- * changes it (pausing, a resize, a new route) and the canvas keeps the last frame. This saves the
- * bloom and grading passes on phones; the cockpit and the minimap keep working.
+ * While paused (and on the start panel) the 3D view stands still, so it is drawn only for a short
+ * while after something changes it (pausing, a resize, a new route) and the canvas keeps the last
+ * frame; the cockpit and the minimap stand still with it. Nothing is drawn while nothing moves.
  */
 const SETTLE_FRAMES = 30;
 let framesToDraw = SETTLE_FRAMES;
@@ -174,7 +175,14 @@ function follow(s: Session, w: World, now: number, dt: number) {
 let last = performance.now();
 let shownMode: Mode | null = null;
 
+/** Frames closer together than this are skipped: no more than 60 a second, even on faster screens. */
+const MIN_FRAME_MS = 1000 / 60 - 2;
+
 function tick(now: number) {
+  if (now - last < MIN_FRAME_MS) {
+    requestAnimationFrame(tick);
+    return;
+  }
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const running = session?.running ?? false;
@@ -186,15 +194,17 @@ function tick(now: number) {
       shownMode = session.mode;
       hud.showMode(shownMode, session.canSwitch);
     }
-    follow(session, world, now, dt);
+    // while the view stands still (paused, or the start panel), the cockpit and minimap do too
+    if (running || framesToDraw > 0) follow(session, world, now, dt);
   }
   if (running || framesToDraw > 0) {
     framesToDraw--;
+    farCull.update(stage.camera);
     stage.sky.position.copy(stage.camera.position);
     rain.update(session?.clock ?? 0, weather.intensity, stage.camera);
     distance.update(stage.camera, now / 1000);
     post.render(now / 1000);
-    film.update();
+    film.update(now);
   }
   requestAnimationFrame(tick);
 }

@@ -44,22 +44,17 @@
         <circle cx="530" cy="495" r="4.5" fill="#1a1f27" stroke="none"/>
         <circle cx="661" cy="495" r="4.5" fill="#1a1f27" stroke="none"/>
       </g>
-      <!-- the wheel is drawn as a perfect circle on the column's hub and squashed into the perspective ellipse -->
-      <g transform="translate(581 601) scale(1.04 0.94)">
-        <g id="steer"><image href="assets/wheel9.webp" x="-256" y="-256" width="512" height="512"/></g>
-      </g>
-      <!-- street light falling into the cabin: a soft spot, weighed by how light each part of the drawing
-           is, so raised, lit edges catch it and recesses stay dark; never on the windows -->
-      <filter id="lift" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="linear" slope="3.2"/><feFuncG type="linear" slope="3.2"/><feFuncB type="linear" slope="3.2"/></feComponentTransfer></filter>
-      <mask id="cabinMask" style="mask-type: luminance">
-        <image href="assets/cabin9.webp" x="0" y="0" width="1376" height="768" filter="url(#lift)"/>
-        <g transform="translate(581 601) scale(1.04 0.94)" filter="url(#lift)"><use href="#steer"/></g>
-      </mask>
-      <radialGradient id="sweepGlow"><stop offset="0" stop-color="#a8dcff"/><stop offset="1" stop-color="#a8dcff" stop-opacity="0"/></radialGradient>
-      <g mask="url(#cabinMask)" style="mix-blend-mode: screen">
-        <ellipse id="sweep" cx="688" cy="390" rx="560" ry="300" fill="url(#sweepGlow)" opacity="0"/>
-      </g>
     </svg>
+    <!-- over the drawing, in its 1376×768 frame (placed by cockpit.ts): the steering wheel, and the
+         street light falling into the cabin. Plain layers the compositor moves, so nothing is redrawn
+         while driving. The wheel is a perfect circle on the column's hub, squashed into the
+         perspective ellipse. The light is a soft spot, weighed by how light each part of the drawing
+         is (a mask made from it at load), so raised, lit edges catch it and recesses stay dark;
+         never on the windows. -->
+    <div class="frame">
+      <img class="wheel" src="assets/wheel9.webp" alt="" width="512" height="512">
+      <div class="sweep"><div class="spot"></div></div>
+    </div>
   </div>
   <div id="grain" class="film" aria-hidden="true" hidden></div>
   <div id="vignette" class="film" aria-hidden="true" hidden></div>

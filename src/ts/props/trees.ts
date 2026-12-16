@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { TREES } from '../config';
 import type { CityData, Flat } from '../types';
+import { farCull, tileOf } from '../city/tiles';
 import { seeded } from './random';
+
+/** The tallest a tree can be, for the bounds of each tile's trees. */
+const MAX_HEIGHT = Math.max(...TREES.atlas.map((k) => k.height)) * TREES.scale[1];
 
 
 const VERTEX = /* glsl */ `
@@ -43,7 +47,7 @@ void main() {
  * channel is moved to the nearest free spot within a few meters, or dropped. Also returns where the
  * trunks ended up, for collisions.
  */
-export function createTrees(city: CityData, blocked: (x: number, z: number) => boolean): { mesh: THREE.Mesh; trunks: Flat } {
+export function createTrees(city: CityData, blocked: (x: number, z: number) => boolean): { mesh: THREE.Group; trunks: Flat } {
   const random = seeded(1234);
   const between = ([lo, hi]: [number, number]) => lo + random() * (hi - lo);
 
@@ -78,16 +82,6 @@ export function createTrees(city: CityData, blocked: (x: number, z: number) => b
 
   const base = new THREE.PlaneGeometry(1, 1);
   base.translate(0, 0.5, 0);
-  const geometry = new THREE.InstancedBufferGeometry();
-  geometry.index = base.index;
-  geometry.setAttribute('position', base.getAttribute('position'));
-  geometry.setAttribute('uv', base.getAttribute('uv'));
-  geometry.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offset, 3));
-  geometry.setAttribute('aSize', new THREE.InstancedBufferAttribute(size, 2));
-  geometry.setAttribute('aUv', new THREE.InstancedBufferAttribute(uv, 3));
-  geometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 1));
-  geometry.instanceCount = count;
-
   const map = new THREE.TextureLoader().load('assets/trees.webp');
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
@@ -100,8 +94,42 @@ export function createTrees(city: CityData, blocked: (x: number, z: number) => b
   });
   material.uniforms.map.value = map;
 
-  const mesh = new THREE.Mesh(geometry, material);
-  // instances are spread over the whole city; the base quad's bounds would cull them wrongly
-  mesh.frustumCulled = false;
-  return { mesh, trunks };
+  // one instanced mesh per tile (tiles.ts), so only the trees near and in front of the camera are drawn
+  const byTile = new Map<string, number[]>();
+  for (let i = 0; i < count; i++) {
+    const k = tileOf(offset[i * 3], offset[i * 3 + 2]);
+    const list = byTile.get(k);
+    if (list) list.push(i);
+    else byTile.set(k, [i]);
+  }
+  const group = new THREE.Group();
+  for (const ids of byTile.values()) {
+    const pick = (src: Float32Array, n: number) => {
+      const out = new Float32Array(ids.length * n);
+      ids.forEach((i, j) => out.set(src.subarray(i * n, i * n + n), j * n));
+      return out;
+    };
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.index = base.index;
+    geometry.setAttribute('position', base.getAttribute('position'));
+    geometry.setAttribute('uv', base.getAttribute('uv'));
+    const o = pick(offset, 3);
+    geometry.setAttribute('aOffset', new THREE.InstancedBufferAttribute(o, 3));
+    geometry.setAttribute('aSize', new THREE.InstancedBufferAttribute(pick(size, 2), 2));
+    geometry.setAttribute('aUv', new THREE.InstancedBufferAttribute(pick(uv, 3), 3));
+    geometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(pick(tint, 1), 1));
+    geometry.instanceCount = ids.length;
+    // the base quad's bounds would cull the instances wrongly: a sphere around this tile's trees
+    const center = new THREE.Vector3();
+    for (let j = 0; j < ids.length; j++) center.x += o[j * 3] / ids.length;
+    for (let j = 0; j < ids.length; j++) center.z += o[j * 3 + 2] / ids.length;
+    let r = 0;
+    for (let j = 0; j < ids.length; j++) r = Math.max(r, Math.hypot(o[j * 3] - center.x, o[j * 3 + 2] - center.z));
+    center.y = MAX_HEIGHT / 2;
+    geometry.boundingSphere = new THREE.Sphere(center, r + MAX_HEIGHT);
+    const mesh = new THREE.Mesh(geometry, material);
+    farCull.add(mesh);
+    group.add(mesh);
+  }
+  return { mesh: group, trunks };
 }
