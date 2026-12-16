@@ -34,12 +34,10 @@ export class Hud {
     this.rainBtn.addEventListener('click', actions.rain);
     this.switchBtn.addEventListener('click', actions.switchMode);
     $('newroute').addEventListener('click', actions.newRoute);
-    $('scrRoute').addEventListener('click', actions.newRoute);
     $('hide').addEventListener('click', () => this.hide());
     canvas.addEventListener('click', () => this.toggle());
     // a button clicked with the mouse or a finger lets go of the focus, so the keys go back to the
-    // game: otherwise ← → on a focused car-screen tab would switch tabs instead of steering, and
-    // Space would press the button again instead of pausing. Keyboard users keep the focus.
+    // game: otherwise Space would press the button again instead of pausing. Keyboard users keep the focus.
     document.addEventListener('click', (e) => {
       if (e.detail > 0 && e.target instanceof Element) e.target.closest('button')?.blur();
     });
@@ -61,8 +59,9 @@ export class Hud {
     });
 
     // the start dialog is modal: what lies behind it leaves the Tab order until a mode is chosen
+    // (the minimap has nothing to focus)
     const start = $('start');
-    const behind = ['hud', 'scr', 'osm'].map((id) => $(id));
+    const behind = ['hud', 'osm'].map((id) => $(id));
     for (const el of behind) el.inert = true;
     const choose = (mode: Mode) => {
       this.chosen = true;
@@ -91,11 +90,11 @@ export class Hud {
     this.panel.classList.toggle('hidden');
   }
 
-  /** The panel and car screen for a mode: route buttons, key hints, touch arrows, the switch button. */
+  /** The panel for a mode: the route button, key hints, touch arrows, the switch button. */
   showMode(mode: Mode, canSwitch: boolean) {
     const drive = mode === 'drive';
     // no planned route to change in Drive, and the panel shows the driving keys
-    for (const id of ['newroute', 'scrRoute']) $(id).hidden = drive;
+    $('newroute').hidden = drive;
     $('keys').hidden = drive;
     $('keysDrive').hidden = !drive;
     $('arrows').hidden = !drive || !isTouchScreen();

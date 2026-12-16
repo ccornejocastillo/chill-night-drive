@@ -14,8 +14,6 @@
     <p class="keys" id="keys"><kbd>Space</kbd> pause · <kbd>R</kbd> new route · <kbd>M</kbd> take the wheel · <kbd>L</kbd> rain · <kbd>H</kbd> or tap: show or hide this panel</p>
     <p class="keys" id="keysDrive" hidden><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>WASD</kbd> drive · <kbd>Space</kbd> pause · <kbd>M</kbd> autopilot · <kbd>L</kbd> rain · <kbd>H</kbd> or tap: show or hide this panel</p>
     <div class="row"><button id="pause" type="button" aria-pressed="false">Pause</button><button id="newroute" type="button">New route</button><button id="switchMode" type="button" hidden>Take the wheel</button><button id="rain" type="button" aria-pressed="false">Rain</button><button id="hide" type="button">Hide</button></div>
-    <form class="row" id="linkForm"><input id="link" type="url" inputmode="url" autocomplete="off" placeholder="Paste a YouTube playlist or video link" aria-label="YouTube playlist or video link"><button type="submit">Play</button></form>
-    <p id="linkMsg" role="status"></p>
   </div>
   <div id="cockpit" aria-hidden="true">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">
@@ -46,29 +44,16 @@
       </g>
     </svg>
   </div>
-  <div id="scr" role="group" aria-label="Car screen" hidden>
-    <div class="tabs">
-      <div class="tablist" role="tablist" aria-label="Car screen"><button type="button" role="tab" id="tabMap" aria-selected="true" aria-controls="map" data-tab="map">Map</button><button type="button" role="tab" id="tabMusic" aria-selected="false" aria-controls="music" tabindex="-1" data-tab="music">Music</button></div>
-      <span class="sp"></span><button type="button" id="scrRoute">New route</button>
-    </div>
-    <div class="pane" id="map" role="tabpanel" aria-labelledby="tabMap" data-pane="map"><canvas role="img" aria-label="Map of the streets around the car, heading up; the planned route is in yellow"></canvas><div class="street" aria-live="polite"></div><div class="limit" role="img"></div></div>
-    <div class="pane music" id="music" role="tabpanel" aria-labelledby="tabMusic" data-pane="music" hidden>
-      <div class="player"></div>
-      <div class="message"><p aria-live="polite">Paste a YouTube playlist or video link in the top panel.</p><button type="button" class="add">Add a link</button></div>
-      <div class="now"></div>
-      <div class="bar">
-        <button type="button" class="prev" aria-label="Previous"><svg viewBox="0 0 12 12"><path d="M2 1h1.6v10H2zM11 1v10L4 6z"/></svg></button>
-        <button type="button" class="play" aria-label="Play"><svg viewBox="0 0 12 12"><path d="M2.5 1v10L11 6z"/></svg></button>
-        <button type="button" class="next" aria-label="Next"><svg viewBox="0 0 12 12"><path d="M8.4 1H10v10H8.4zM1 1v10l7-5z"/></svg></button>
-      </div>
-    </div>
-  </div>
   <div id="fade"></div>
   <div id="rot">Turn your phone sideways to see the whole car.</div>
   <div id="msg" role="status">Loading the city…</div>
   <div id="arrows" role="group" aria-label="Driving controls" hidden>
     <div class="pair left"><button type="button" data-dir="left" aria-label="Steer left">◀</button><button type="button" data-dir="right" aria-label="Steer right">▶</button></div>
     <div class="pair right"><button type="button" data-dir="up" aria-label="Accelerate">▲</button><button type="button" data-dir="down" aria-label="Brake or reverse">▼</button></div>
+  </div>
+  <div id="minimap" hidden>
+    <div class="map"><canvas role="img" aria-label="Map of the streets around the car, heading up; the planned route is in yellow"></canvas><div class="limit" role="img"></div></div>
+    <div class="street" aria-live="polite"></div>
   </div>
   <div id="start" role="dialog" aria-modal="true" aria-labelledby="startTitle">
     <h2 id="startTitle">How do you want to drive?</h2>

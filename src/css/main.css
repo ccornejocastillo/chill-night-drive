@@ -2,7 +2,7 @@
 /* The font is served with the site (npm @fontsource/space-grotesk), not from Google Fonts. */
 @import "@fontsource/space-grotesk/400.css";
 @import "@fontsource/space-grotesk/600.css";
-@import "./screen.css";
+@import "./minimap.css";
 :root { color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; height: 100%; overflow: hidden; }

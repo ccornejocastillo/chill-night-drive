@@ -17,7 +17,7 @@ This document describes what the game is, how it is built, and the order in whic
   - cyan light (windows, street lamps) with red accents (traffic lights, tail lights)
   - red-tinted halos (halation) and coarse grain
   - color, but not garish: saturation only a little above the original
-- **Illustrated interior.** The cockpit is a 2D illustration (generated with Nano Banana) over the 3D scene. Its animated parts are the steering wheel, gauge needles, mirrors and touchscreen.
+- **Illustrated interior.** The cockpit is a 2D illustration (generated with Nano Banana) over the 3D scene. Its animated parts are the steering wheel, gauge needles and mirrors. A round minimap sits in a corner of the screen, like in a video game.
 
 ### Principles
 1. Every push leaves the game working.
@@ -39,7 +39,7 @@ This document describes what the game is, how it is built, and the order in whic
 | Build | esbuild (devDependency, pinned) | Bundles `src/ts/main.ts` and its imports into `dist/assets/js/main.js`, and `src/css/main.css` (with its `@import`s) into `dist/assets/css/main.css`, minified with sourcemaps. Copies `index.html`, `assets/` and `data/` as-is. |
 | Deploy | GitHub Actions → GitHub Pages | `npm ci` → `npm run build` → upload `dist/` → `deploy-pages`. Pages source: **GitHub Actions**. |
 | Cockpit | SVG overlay (`viewBox 0 0 1376 768`, `preserveAspectRatio="xMidYMax slice"`) | Illustration + animated elements. |
-| Car screen | HTML positioned over the SVG | Map/Music tabs and controls. |
+| Minimap | HTML in a screen corner | Round map, street name, speed limit. |
 | Music | YouTube IFrame Player API | Only works when published (blocked in the Claude preview). |
 | Data | OpenStreetMap via Overpass Turbo → GeoJSON → `tools/build_city.py` → `city.json` | Python 3 + numpy. |
 | Art | Nano Banana (Gemini) on a chroma background | Keyed with `tools/key_asset.py`. |
@@ -66,15 +66,15 @@ This document describes what the game is, how it is built, and the order in whic
 │  │  ├─ props/            # trees, lamps, traffic lights, crossings, signs, far city, mountains
 │  │  ├─ world/            # build.ts: a city into the scene, plus the planner and Drive's obstacles
 │  │  ├─ game/             # session.ts: mode, who drives, pause, clock, route chaining (no DOM, tested)
-│  │  ├─ ui/               # hud.ts: top panel, start dialog, keyboard shortcuts
+│  │  ├─ ui/               # hud.ts: top panel, start dialog, shortcuts; minimap.ts: round map
 │  │  ├─ route/            # road graph, random routes, chaining, driving
 │  │  ├─ drive/            # Drive mode: car model, obstacles, controls, the player's pilot
 │  │  ├─ cockpit/          # cockpit SVG, steering wheel, needles, mirrors
-│  │  └─ screen/           # touchscreen: map, tabs, YouTube, controls
+│  │  └─ screen/           # YouTube player and link parser (hidden for now, §5.6)
 │  └─ css/
 │     ├─ main.css          # entry point: @imports the rest
 │     ├─ hud.css           # top panel and messages
-│     └─ screen.css        # car touchscreen
+│     └─ minimap.css       # round minimap
 ├─ assets/                 # cabin*.webp, wheel.webp, trees.webp, lamps.webp, signals.webp
 ├─ data/
 │  └─ santiago/city.json   # one folder per city
@@ -282,17 +282,13 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
   The clip paths are traced from the glass in `cabin8.webp`; retrace them if the cockpit image changes.
 - **Touchscreen:** guide rect (716, 536, 251×194). The HTML is scaled to it and clipped with a trapezoid `clip-path`.
 
-### 5.6 Car screen
-- **Tabs:** Map / Music, plus a **New route** button.
-- **Map:** a 2D canvas with streets, parks and water, heading up around the car, the route in yellow, the current street name and the speed-limit sign.
-- **Music:** YouTube player.
-  - The link is pasted in the top panel and lasts for the visit; it is not saved. It can be a playlist, a single video (it loops) or a video inside a playlist (it starts there and goes on with the list).
-  - Without a link, the Music tab shows how to add one; play opens the top panel and the other buttons are disabled.
-  - The player always lives on the car screen, at any window size (decision for now, see §9).
-- **YouTube rules:**
-  - the player stays visible, with no controls over the video
-  - playback starts from a user action: submitting the link, or the play button if the browser blocks that
-  - minimum size is 200×200 px: the player on the car screen is shorter than that in most windows (see §9)
+### 5.6 Minimap
+- **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`), over the OpenStreetMap credit. On a touchscreen in Drive mode it moves left of the accelerate and brake buttons.
+- **What:** streets, parks and water within 200 m, heading up around the car in the middle, the route in yellow (Relaxed). The speed-limit sign sits on its rim and the current street name under it.
+- **Why:** the cockpit is becoming a 1980s Japanese sedan (2026-12-15), which has no touchscreen. The modern car screen with its Map and Music tabs is gone.
+- **Music (hidden for now):** the YouTube player lived on the car screen, so it is hidden until it has a new place, maybe the radio-cassette's display. The code stays (`screen/music.ts`, `link.ts`, `youtube.ts`) and its rules still apply when it comes back:
+  - the link is pasted by the player and lasts for the visit; a playlist, a single video or a video inside a playlist;
+  - the player stays visible, with no controls over the video; playback starts from a user action; minimum size 200×200 px.
 
 ### 5.7 Controls
 On entry the player chooses **Relaxed** (the autopilot) or **Drive** (manual, Phase D), and can switch at any time with the panel's *Take the wheel* / *Autopilot* button or `M`. Nothing moves and the shortcuts below are off until a mode is chosen.
@@ -307,7 +303,6 @@ On entry the player chooses **Relaxed** (the autopilot) or **Drive** (manual, Ph
 | M | Switch mode: take the wheel (Relaxed) · autopilot (Drive) |
 | L | Rain: start a shower now, or end the current one |
 | H or tap on the scene | Show / hide the panel |
-| Car screen | Tabs, new route, previous / play / next |
 
 ---
 
@@ -384,7 +379,7 @@ Review memory lives in `.claude/review/PROJECT-REVIEW.md` (committed); the rest 
 ### Phase D · Take the wheel
 Goal: let the player drive the car, as an alternative to the autopilot. Phase 5 is frozen until this is done.
 1. Choose on entry: **Relaxed** (the autopilot, as today) or **Drive** (manual). At first it was fixed for the visit; since 2026-12 the mode switches live (step 6). "Who drives" becomes a pilot interface with two implementations that give the same outputs (position, heading, speed, steering), so the camera, wheel, needles and mirrors work with either. Relaxed must behave exactly as before; covered by tests.
-2. Keyboard driving: arrows or WASD (up accelerates, down brakes and then reverses, left/right steer). Simple car model: acceleration, braking, steering that depends on speed, inertia. Speed is free up to the car's top speed (about 120 km/h); the road's limit is a guide, not a cap: the sign on the car screen shows it and the speedometer needle turns amber above it, with no penalty. Any street of the map, not only the main roads. At first there were no crashes: leaving the carriageway slid the car softly along the curb. "Can the car be here?" is a separate piece, so D.5 replaced it.
+2. Keyboard driving: arrows or WASD (up accelerates, down brakes and then reverses, left/right steer). Simple car model: acceleration, braking, steering that depends on speed, inertia. Speed is free up to the car's top speed (about 120 km/h); the road's limit is a guide, not a cap: the sign on the car screen (now the minimap) shows it and the speedometer needle turns amber above it, with no penalty. Any street of the map, not only the main roads. At first there were no crashes: leaving the carriageway slid the car softly along the curb. "Can the car be here?" is a separate piece, so D.5 replaced it.
 3. The city without a planned route, in Drive mode: lamps on the streets near the car; the map shows where the car is, with no route; the street name comes from the road under the car; traffic lights keep their real cycle (no green-ahead, so the car can meet a red).
 4. On-screen arrows for touch screens (left/right on one side, up/down on the other, semi-transparent, only on touch devices) and gamepad support (Gamepad API).
 5. Collisions. The car goes anywhere: streets, sidewalks, squares and parks. What stops it: building footprints and ponds (polygons), tree trunks and the poles of signals, lamps and zebra signs (circles), channels (except under bridges) and the end of the map (the box around every street). Our own geometry, no physics engine: the body is three circles as wide as the car along its length, and every move checks them, turned. A glancing touch (within 30° of the motion) slides along the obstacle, losing speed; a real hit is a soft bump: the car stops, bounces back at 15% of its speed (at most 1.5 m/s) and the camera nods forward a little. No damage, no score. Known: a few short OSM streets run into or under buildings (about 0.5% of all street length), and those parts are blocked like any building.
@@ -441,7 +436,7 @@ Ideas that are not committed to any phase yet. Each one gets decided later, with
 - Road widths without `lanes` are approximate, so some sidewalks or trees can look slightly off.
 - Some chained routes are short in areas with few avenues.
 - YouTube is blocked in the Claude preview.
-- The YouTube player on the car screen is smaller than YouTube's 200×200 px minimum in most windows (about 224×112 px at 1280×720, 160×80 px on a phone). Kept there on purpose for now to see how it works; if it needs to comply, move the player out of the screen when it does not fit.
+- Music is hidden while the cockpit changes (§5.6). When it comes back, its player must meet YouTube's 200×200 px minimum, which the old car screen did not.
 - Viña del Mar exists only as an old export; it needs a new Overpass export and the current pipeline.
 - The cyan highlight on the steering-wheel rim rotates with the wheel (prototype; revisit in Phase 2).
 

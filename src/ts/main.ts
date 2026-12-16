@@ -5,7 +5,7 @@
 
 import { loadCity } from './city/load';
 import { Cockpit } from './cockpit/cockpit';
-import { LOOKS, type LookName, SCREEN } from './config';
+import { LOOKS, type LookName } from './config';
 import { bindKeyboard, bindTouchArrows, combine, Pad, readGamepads } from './drive/controls';
 import type { Mode } from './drive/pilot';
 import { Session } from './game/session';
@@ -15,9 +15,8 @@ import { createPost } from './scene/post';
 import { Rain } from './scene/rain';
 import { createStage } from './scene/stage';
 import { Weather } from './scene/weather';
-import { Music } from './screen/music';
-import { CarScreen } from './screen/screen';
 import { $, Hud } from './ui/hud';
+import { Minimap } from './ui/minimap';
 import { buildWorld, type World } from './world/build';
 
 const msg = $('msg');
@@ -39,14 +38,14 @@ stage.scene.add(rain.mesh);
 
 let world: World | null = null;
 let session: Session | null = null;
-let screen: CarScreen | null = null;
+let minimap: Minimap | null = null;
 /** The mode picked in the start dialog, kept until the city is loaded if it comes first. */
 let chosen: Mode | null = null;
 
 /**
  * While paused the 3D view stands still, so it is drawn only for a short while after something
  * changes it (pausing, a resize, a new route) and the canvas keeps the last frame. This saves the
- * bloom and grading passes on phones; the cockpit, the car screen and the music keep working.
+ * bloom and grading passes on phones; the cockpit and the minimap keep working.
  */
 const SETTLE_FRAMES = 30;
 let framesToDraw = SETTLE_FRAMES;
@@ -80,11 +79,10 @@ const hud = new Hud(
   stage.renderer.domElement,
 );
 
-/** Lays the cockpit over the canvas and the touchscreen over the painted one. */
+/** Lays the cockpit over the canvas and sizes the minimap. */
 function layout() {
   cockpit.layout();
-  const f = SCREEN.frame;
-  screen?.layout(cockpit.frameRect(f.x, f.y, f.width, f.height));
+  minimap?.layout();
 }
 layout();
 addEventListener('resize', () => {
@@ -92,25 +90,6 @@ addEventListener('resize', () => {
   post.setSize(stage.size.width, stage.size.height);
   layout();
   redraw();
-});
-
-// music: paste a link in the top panel, play it on the car screen
-const linkInput = $<HTMLInputElement>('link');
-const linkMsg = $('linkMsg');
-const music = new Music($('music'), () => {
-  hud.show();
-  linkInput.focus();
-});
-$('linkForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  void music.load(linkInput.value).then((error) => {
-    linkMsg.textContent = error ?? '';
-    if (!error) {
-      screen?.showTab('music');
-      linkInput.blur();
-      hud.hide();
-    }
-  });
 });
 
 /** The player's input: arrows or WASD, the on-screen arrows and any gamepad, all at once. */
@@ -148,7 +127,7 @@ function startSession() {
 loadCity('santiago')
   .then((city) => {
     world = buildWorld(city, stage.scene, stage.ground.material);
-    screen = new CarScreen($('scr'), city);
+    minimap = new Minimap($('minimap'), city);
     layout();
     startSession();
     msg.remove();
@@ -158,7 +137,7 @@ loadCity('santiago')
     msg.textContent = 'Could not load the city data.';
   });
 
-/** Puts the world in step with the car: camera, cockpit, car screen, traffic lights and lamps. */
+/** Puts the world in step with the car: camera, cockpit, minimap, traffic lights and lamps. */
 function follow(s: Session, w: World, now: number, dt: number) {
   const pilot = s.pilot;
   pilot.placeCamera(stage.camera, dt);
@@ -168,14 +147,14 @@ function follow(s: Session, w: World, now: number, dt: number) {
     const { car } = manual;
     const road = w.drive.roads[manual.road];
     cockpit.update(shown, pilot.steer, pilot.speed * 3.6, pilot.limit);
-    screen?.updateFree(now, car.x, car.z, car.heading, road ? (w.drive.names[road[2]] ?? '') : '', pilot.limit);
+    minimap?.updateFree(now, car.x, car.z, car.heading, road ? (w.drive.names[road[2]] ?? '') : '', pilot.limit);
     // traffic lights keep their real cycle: nothing turns green for the player
     w.signals.update(now, s.clock, null, 0);
     w.lamps.around(car.x, car.z);
   } else {
     const d = s.driver;
     cockpit.update(shown, pilot.steer, pilot.speed * 3.6);
-    screen?.update(now, d.route, d.s, pilot.limit);
+    minimap?.update(now, d.route, d.s, pilot.limit);
     w.signals.update(now, s.clock, d.route, d.s);
     w.lamps.follow(d.route);
   }

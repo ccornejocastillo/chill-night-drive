@@ -406,19 +406,14 @@ export const COCKPIT = {
   sideMirror: { vanish: [176, 452] as [number, number], focal: 26, count: 18 },
 };
 
-export const SCREEN = {
-  /** The painted touchscreen in the 1376×768 cockpit frame; the HTML screen is laid over it. */
-  frame: { x: 716, y: 536, width: 251, height: 194 },
-  /** Size of the map, in the same units (the screen minus the tab bar and margins). */
-  map: { width: 241, height: 163 },
-  /** Map scale (screen units per meter) and where the car sits (fraction of the map height). */
-  scale: 0.5,
-  carY: 0.7,
-  /** Redraw interval for the map, ms. */
+export const MINIMAP = {
+  /** Meters from the car to the edge of the round map. */
+  radius: 200,
+  /** Redraw interval, ms. */
   redrawMs: 66,
   colors: {
-    bgTop: '#0a2c44',
-    bgBottom: '#061a2e',
+    bgCenter: '#0a2c44',
+    bgEdge: '#061a2e',
     park: '#0e4a3e',
     water: '#0d4f94',
     road: '#2c6f94',
