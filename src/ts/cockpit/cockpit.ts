@@ -8,8 +8,7 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
  * The cockpit overlay (docs/design.md §5.5): an SVG with the illustrated car interior, laid exactly
  * over the 3D canvas. Its viewBox is the same 1376×768 frame the camera uses, so both crop alike.
  * The steering wheel turns with the road ahead, the gauge needles follow the speed, the mirrors
- * show lights receding behind the car, and the light of the street lamps sweeps over the cabin,
- * with the wheel's shadow moving across the dashboard.
+ * show lights receding behind the car, and the light of the street lamps sweeps over the cabin.
  */
 export class Cockpit {
   private readonly svg: SVGSVGElement;
@@ -19,7 +18,6 @@ export class Cockpit {
   private readonly tachoEl: SVGElement;
   private readonly mirrors: MirrorLights[];
   private readonly sweepEl: SVGElement;
-  private readonly shadowEl: SVGElement;
   private sweep = { x: COCKPIT.cabinLight.centerX, y: COCKPIT.cabinLight.topY, intensity: 0 };
   private steer = 0;
   private lastKmh = -1;
@@ -38,7 +36,6 @@ export class Cockpit {
     this.speedoEl = q<SVGElement>('#speedo');
     this.tachoEl = q<SVGElement>('#tacho');
     this.sweepEl = q<SVGElement>('#sweep');
-    this.shadowEl = q<SVGElement>('#wheelShadow');
     this.mirrors = [
       new MirrorLights(q<SVGGElement>('#rvLights'), { ...COCKPIT.rearMirror, side: false }),
       new MirrorLights(q<SVGGElement>('#smLights'), { ...COCKPIT.sideMirror, side: true }),
@@ -104,14 +101,6 @@ export class Cockpit {
     this.sweepEl.setAttribute('cx', w.x.toFixed(0));
     this.sweepEl.setAttribute('cy', w.y.toFixed(0));
     this.sweepEl.setAttribute('opacity', (w.intensity * COCKPIT.cabinLight.max).toFixed(3));
-    // the wheel casts its shadow forward onto the dashboard once the lamp is overhead or behind,
-    // and to the side away from it
-    const sh = COCKPIT.wheelShadow;
-    const behind = Math.max(0, Math.min(1, (w.y - sh.fromY) / 120));
-    const dx = -(w.x - sh.x) * sh.shift;
-    const dy = -(w.y - sh.fromY) * sh.shift;
-    this.shadowEl.setAttribute('transform', `translate(${dx.toFixed(1)} ${dy.toFixed(1)})`);
-    this.shadowEl.setAttribute('opacity', (w.intensity * behind * sh.opacity).toFixed(3));
   }
 
   /** Speedometer from 0 to 140 km/h; the tachometer climbs through a gear every 20 km/h. */
