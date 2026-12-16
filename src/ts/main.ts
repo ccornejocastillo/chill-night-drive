@@ -21,6 +21,7 @@ import { Rain } from './scene/rain';
 import { createStage } from './scene/stage';
 import { Weather } from './scene/weather';
 import { $, Hud } from './ui/hud';
+import { BigMap, type Stop } from './ui/bigmap';
 import { Minimap } from './ui/minimap';
 import { buildWorld, type World } from './world/build';
 
@@ -52,6 +53,9 @@ stage.scene.add(rain.mesh);
 let world: World | null = null;
 let session: Session | null = null;
 let minimap: Minimap | null = null;
+let bigMap: BigMap | null = null;
+/** Whether the game was paused before the big map opened (it pauses while open). */
+let pausedBeforeMap = false;
 /** The mode picked in the start dialog, kept until the city is loaded if it comes first. */
 let chosen: Mode | null = null;
 
@@ -87,6 +91,20 @@ const hud = new Hud(
     rain() {
       weather.toggle();
       redraw();
+    },
+    map() {
+      if (!session?.mode || !bigMap || !world) return;
+      if (bigMap.isOpen) return bigMap.close();
+      const car = session.manual?.car;
+      const d = session.driver;
+      const p = car ? { x: car.x, z: car.z } : (() => {
+        const q = d.route.at(d.s);
+        return { x: q.x, z: q.y };
+      })();
+      pausedBeforeMap = session.paused;
+      session.paused = true;
+      hud.setPaused(true);
+      bigMap.open({ ...p, heading: car ? car.heading : d.route.heading(d.s) }, !session.manual);
     },
   },
   stage.renderer.domElement,
@@ -142,6 +160,17 @@ loadCity('lowlight')
   .then((city) => {
     world = buildWorld(city, stage.scene, stage.ground.material);
     minimap = new Minimap($('minimap'), city);
+    bigMap = new BigMap($('bigmap'), city);
+    bigMap.onClose = () => {
+      if (!session) return;
+      session.paused = pausedBeforeMap;
+      hud.setPaused(session.paused);
+      redraw();
+    };
+    bigMap.onTravel = (stop: Stop) => {
+      // the fade runs on its own timer, so the trip goes ahead even though the map paused the game
+      if (session?.travelTo(stop.x, stop.z, stop.heading)) redraw();
+    };
     layout();
     startSession();
     msg.remove();

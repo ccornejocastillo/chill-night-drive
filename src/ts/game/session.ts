@@ -126,6 +126,29 @@ export class Session {
     return true;
   }
 
+  /**
+   * Fast travel (the big map): behind a fade, the car stands still on the street at (x, z) facing
+   * `heading`. In Drive mode the player takes it from there; in Relaxed the autopilot starts a
+   * route from there. Returns whether the trip started.
+   */
+  travelTo(x: number, z: number, heading: number): boolean {
+    if (!this.mode || this.fading) return false;
+    if (this.manual) {
+      this.fadeThrough(() => this.takeWheel(x, z, heading, 0));
+      return true;
+    }
+    const r = this.deps.planner.from(x, z, heading);
+    if (!r) return false;
+    const driver = this.driver;
+    this.fadeThrough(() => {
+      driver.route = r;
+      driver.s = nearestS(r, x, z);
+      driver.v = 0;
+      this.chained = false;
+    });
+    return true;
+  }
+
   /** One frame: the clock, the pilot, and in Relaxed the next route before this one ends. */
   step(dt: number) {
     if (!this.running) return;

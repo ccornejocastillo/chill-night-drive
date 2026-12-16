@@ -191,6 +191,8 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 | `pois` | `[x, z, angle, color]` | Signs snapped to the nearest facade. |
 | `lamps` | flat | Street lamps mapped in OSM. |
 | `signs` | `[x, z, angle, y, width, height, word, color, kind, flicker]` | Generated cities only (optional). Lit signs with a word: kind `0` a blade sticking out of a facade, the word top to bottom; `1` a panel on a roof edge. `angle` is the panel's width direction (as for `pois`), `y` its center height, `color` an index into the shop-sign palette, `flicker` `1` if it fails now and then. |
+| `places` | `[name, x, z, kind]` | Generated cities only (optional). Named places for the big map: `district`, `cove` (at its pier's end), `beach`, `landmark` (parks, lakes). |
+| `land` | `[flat, …]` | Generated cities only (optional). The outline of each piece of land, for maps. |
 | `boats` | `[x, z, angle, length]` | Generated cities only (optional). Boats on the water: center, heading of the bow and length in meters. |
 | `garlands` | `[x0, z0, x1, z1, y]` | Generated cities only (optional). Strings of bulbs hung across a street between two facades, at height `y`, sagging in the middle. |
 
@@ -312,6 +314,7 @@ Earlier ideas: a 2.3 × 1.9 km coastal city after Viña del Mar and Providencia 
 ### 5.6 Minimap
 - **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`). On a touchscreen in Drive mode it moves left of the accelerate and brake buttons.
 - **What:** streets, parks and water within 200 m, heading up around the car in the middle, the route in yellow (Relaxed). N, E, S and W sit on the ring, turning with the map (N in red), so the player knows which way the city lies. The speed-limit sign sits on its rim and the current street name under it.
+- **Big map and fast travel** (`ui/bigmap.ts`): `N`, the panel's *Map* button or a click on the minimap opens the whole city, north up, with its districts, coves (at their piers) and landmarks named (`places` in `city.json`) and the car as a red arrow; the game pauses while it is open. Clicking a name, or any street, travels there behind a fade: in Drive mode onto the nearest street, in Relaxed onto the nearest main road, where the autopilot starts a new route. `N` or `Esc` closes it.
 - **Why:** the cockpit is now a 1980s Japanese sedan (2026-12-16, §5.5), which has no touchscreen. The modern car screen with its Map and Music tabs is gone.
 - **Music (hidden for now):** the YouTube player lived on the car screen, so it is hidden until it has a new place, maybe the radio-cassette's display. The code stays (`screen/music.ts`, `link.ts`, `youtube.ts`) and its rules still apply when it comes back:
   - the link is pasted by the player and lasts for the visit; a playlist, a single video or a video inside a playlist;
@@ -329,6 +332,7 @@ On entry the player chooses **Relaxed** (the autopilot) or **Drive** (manual, Ph
 | R | New route (Relaxed) |
 | M | Switch mode: take the wheel (Relaxed) · autopilot (Drive) |
 | L | Rain: start a shower now, or end the current one |
+| N or a click on the minimap | Big map: click a place or a street to travel there; N or Esc closes it |
 | H or tap on the scene | Show / hide the panel |
 
 ---

@@ -1,5 +1,5 @@
 import { seeded } from '../props/random';
-import type { CityData, Road, River } from '../types';
+import type { CityData, Place, Road, River } from '../types';
 import { beachPolygon, boatsAlong, onBeach } from './coast';
 import { fill, SIDEWALK, type Street } from './fill';
 import { dist, inPolygon, lerp, type P } from './geom';
@@ -109,6 +109,18 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
   const { signals, cross } = junctionControls(net, busy);
 
   const rivers: River[] = sk.rivers.map((r) => [r.width, flat(r.pts), 3]);
+  // named places for the big map: each district at its middle, each pier at its end (the coves),
+  // each beach at its middle, each lake
+  const middle = (pts: P[]): P => pts.reduce((s, p): P => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length], [0, 0]);
+  const place = (name: string, [x, z]: P, kind: Place[3]): Place => [name, r1(x), r1(z), kind];
+  const coves = new Set(sk.piers.map((p) => p.name.replace(/ Pier$/, '')));
+  const places: Place[] = [
+    // a cove is named once, at its pier, not again at its village
+    ...sk.districts.filter((d) => !coves.has(d.name)).map((d) => place(d.name, middle(d.ring), d.kind === 'park' ? 'landmark' : 'district')),
+    ...sk.piers.map((p) => place(p.name.replace(/ Pier$/, ''), p.pts[p.pts.length - 1], 'cove')),
+    ...sk.beaches.map((b) => place(b.name, b.pts[Math.floor(b.pts.length / 2)], 'beach')),
+    ...sk.lakes.map((r, i) => place(sk.lakeNames[i] ?? 'Lake', middle(r), 'landmark')),
+  ];
   const route = initialRoute(roads, streetNames);
   return {
     ...route,
@@ -131,5 +143,7 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     signs: filled.signs,
     garlands: filled.garlands,
     boats,
+    places,
+    land: sk.sea.slice(1).map(flat),
   };
 }
