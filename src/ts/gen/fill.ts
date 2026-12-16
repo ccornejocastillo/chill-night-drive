@@ -278,8 +278,9 @@ export function fill(
     }
   }
 
-  const plant = (p: P, kind: TreeKind) => {
-    if (!clear.clearAt(p, -2.5) || clear.insideBuilding(p) || water.wet(p, 2)) return;
+  /** A tree, clear of streets by their usual margin, or `margin` meters less (street trees stand on the sidewalk). */
+  const plant = (p: P, kind: TreeKind, margin = 0) => {
+    if (!clear.clearAt(p, margin) || clear.insideBuilding(p) || water.wet(p, 2)) return;
     out.trees.push([Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]);
     out.treeKind.push(kind);
   };
@@ -319,7 +320,7 @@ export function fill(
         if (districtAt(p) !== d || random() > 0.55) continue;
         for (const side of [1, -1]) {
           const o = s.width / 2 + SIDEWALK - 0.8;
-          plant([p[0] + side * nx * o, p[1] + side * nz * o], species);
+          plant([p[0] + side * nx * o, p[1] + side * nz * o], species, -2.5);
         }
       }
     }

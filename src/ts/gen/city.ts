@@ -81,7 +81,9 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
   for (const line of net.polylines()) {
     const way = net.ways[line.way];
     if (!nameIdx.has(way.name)) nameIdx.set(way.name, streetNames.push(way.name) - 1);
-    for (const part of splitWet(line.pts, (p) => water.wet(p, 1))) {
+    // a bridge reaches past the water by half the road's width, so a road crossing a river at a
+    // slant is on the bridge across its whole width
+    for (const part of splitWet(line.pts, (p) => water.wet(p, way.width / 2 + 1))) {
       roads.push([way.width, flat(part.pts), nameIdx.get(way.name)!, way.lanes, way.oneway ? 1 : 0, way.main ? 1 : 0, way.maxspeed, part.wet ? 1 : 0]);
       kinds.push({ sidewalks: part.wet ? 'none' : way.sidewalks });
     }
