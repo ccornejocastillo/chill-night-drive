@@ -31,8 +31,14 @@
         <g id="smLights"></g>
         <path d="M80,375 L110,373 L92,458 L62,458 Z" fill="#cfe8ff" opacity="0.06"/>
       </g>
+      <!-- backlit gauges: a soft glow over each dial -->
+      <radialGradient id="dialGlow"><stop offset="0" stop-color="#5dffb0" stop-opacity="0.9"/><stop offset="0.75" stop-color="#5dffb0" stop-opacity="0.45"/><stop offset="1" stop-color="#5dffb0" stop-opacity="0"/></radialGradient>
+      <g style="mix-blend-mode: screen" opacity="0.12">
+        <circle cx="530" cy="495" r="52" fill="url(#dialGlow)"/>
+        <circle cx="661" cy="495" r="52" fill="url(#dialGlow)"/>
+      </g>
       <!-- gauge needles: vectors, so they stay sharp; the wheel is drawn over them -->
-      <g id="needles" stroke="#ff6a3d" stroke-width="3" stroke-linecap="round">
+      <g id="needles" style="filter: drop-shadow(0 0 2px #ff6a3d)" stroke="#ff6a3d" stroke-width="3" stroke-linecap="round">
         <line id="speedo" x1="530" y1="495" x2="530" y2="459"/>
         <line id="tacho" x1="661" y1="495" x2="661" y2="459"/>
         <circle cx="530" cy="495" r="4.5" fill="#1a1f27" stroke="none"/>
@@ -42,8 +48,21 @@
       <g transform="translate(581 601) scale(1.04 0.94)">
         <g id="steer"><image href="assets/wheel9.webp" x="-256" y="-256" width="512" height="512"/></g>
       </g>
+      <!-- street light falling into the cabin: a soft spot, weighed by how light each part of the drawing
+           is, so raised, lit edges catch it and recesses stay dark; never on the windows -->
+      <filter id="lift" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="linear" slope="3.2"/><feFuncG type="linear" slope="3.2"/><feFuncB type="linear" slope="3.2"/></feComponentTransfer></filter>
+      <mask id="cabinMask" style="mask-type: luminance">
+        <image href="assets/cabin9.webp" x="0" y="0" width="1376" height="768" filter="url(#lift)"/>
+        <g transform="translate(581 601) scale(1.04 0.94)" filter="url(#lift)"><use href="#steer"/></g>
+      </mask>
+      <radialGradient id="sweepGlow"><stop offset="0" stop-color="#a8dcff"/><stop offset="1" stop-color="#a8dcff" stop-opacity="0"/></radialGradient>
+      <g mask="url(#cabinMask)" style="mix-blend-mode: screen">
+        <ellipse id="sweep" cx="688" cy="390" rx="560" ry="300" fill="url(#sweepGlow)" opacity="0"/>
+      </g>
     </svg>
   </div>
+  <div id="grain" class="film" aria-hidden="true" hidden></div>
+  <div id="vignette" class="film" aria-hidden="true" hidden></div>
   <div id="fade"></div>
   <div id="rot">Turn your phone sideways to see the whole car.</div>
   <div id="msg" role="status">Loading the city…</div>

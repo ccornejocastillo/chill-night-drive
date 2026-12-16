@@ -1,4 +1,5 @@
 import { COCKPIT } from '../config';
+import type { CabinLight } from './light';
 import { MirrorLights } from './mirrors';
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -6,8 +7,8 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
 /**
  * The cockpit overlay (docs/design.md §5.5): an SVG with the illustrated car interior, laid exactly
  * over the 3D canvas. Its viewBox is the same 1376×768 frame the camera uses, so both crop alike.
- * The steering wheel turns with the road ahead, the gauge needles follow the speed and the mirrors
- * show lights receding behind the car.
+ * The steering wheel turns with the road ahead, the gauge needles follow the speed, the mirrors
+ * show lights receding behind the car, and the light of the street lamps sweeps over the cabin.
  */
 export class Cockpit {
   private readonly svg: SVGSVGElement;
@@ -16,6 +17,8 @@ export class Cockpit {
   private overLimit = false;
   private readonly tachoEl: SVGElement;
   private readonly mirrors: MirrorLights[];
+  private readonly sweepEl: SVGElement;
+  private sweep = { x: COCKPIT.cabinLight.centerX, y: COCKPIT.cabinLight.topY, intensity: 0 };
   private steer = 0;
   private lastKmh = -1;
 
@@ -32,6 +35,7 @@ export class Cockpit {
     this.steerEl = q<SVGGElement>('#steer');
     this.speedoEl = q<SVGElement>('#speedo');
     this.tachoEl = q<SVGElement>('#tacho');
+    this.sweepEl = q<SVGElement>('#sweep');
     this.mirrors = [
       new MirrorLights(q<SVGGElement>('#rvLights'), { ...COCKPIT.rearMirror, side: false }),
       new MirrorLights(q<SVGGElement>('#smLights'), { ...COCKPIT.sideMirror, side: true }),
@@ -67,8 +71,10 @@ export class Cockpit {
    * @param turn steering from the pilot (radians, positive = right)
    * @param kmh current speed
    * @param limitKmh speed limit; above it the speedometer needle turns amber
+   * @param light the street light falling into the cabin now (cockpit/light.ts)
    */
-  update(dt: number, turn: number, kmh: number, limitKmh = Infinity) {
+  update(dt: number, turn: number, kmh: number, limitKmh = Infinity, light?: CabinLight) {
+    if (light) this.light(dt, light);
     const over = kmh > limitKmh + 1;
     if (over !== this.overLimit) {
       this.overLimit = over;
@@ -83,6 +89,18 @@ export class Cockpit {
       this.lastKmh = kmh;
       this.drawNeedles(kmh);
     }
+  }
+
+  /** Moves the cabin's light spot towards `light`, smoothly, so a lamp's light glides instead of jumping. */
+  private light(dt: number, light: CabinLight) {
+    const k = Math.min(1, dt * 8);
+    const w = this.sweep;
+    w.x += (light.x - w.x) * k;
+    w.y += (light.y - w.y) * k;
+    w.intensity += (light.intensity - w.intensity) * k;
+    this.sweepEl.setAttribute('cx', w.x.toFixed(0));
+    this.sweepEl.setAttribute('cy', w.y.toFixed(0));
+    this.sweepEl.setAttribute('opacity', (w.intensity * COCKPIT.cabinLight.max).toFixed(3));
   }
 
   /** Speedometer from 0 to 140 km/h; the tachometer climbs through a gear every 20 km/h. */

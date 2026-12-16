@@ -104,6 +104,8 @@ export class StreetLamps {
   private route: Route | null = null;
   /** Their reflections on the wet road, one per bulb. */
   readonly streaks = new Streaks(LAMPS.max * 2, WET.lamps);
+  /** Where the bulbs are: x, height, z per bulb (the cabin's light follows them). */
+  readonly bulbs: number[] = [];
   /** Called with where the poles stand each time the lamps are placed, for collisions. */
   onPlace?: (poles: Flat) => void;
   /** Where the lamps were last placed around the car (Drive mode). */
@@ -205,6 +207,7 @@ export class StreetLamps {
     const pos = new THREE.Vector3();
     const scale = new THREE.Vector3();
     let pools = 0;
+    this.bulbs.length = 0;
     const poles: Flat = [];
     sites.forEach(({ x: px, z: pz, h, side, road: r, seed }, i) => {
       // unit vector to the right of travel
@@ -245,6 +248,7 @@ export class StreetLamps {
         const bz = z - rz * side * reach;
         m.compose(pos.set(bx, LAMPS.pool.height, bz), q, scale.set(size, 1, size));
         this.streaks.set(pools, bx, fy * type.height, bz, WET.lampColor);
+        this.bulbs.push(bx, fy * type.height, bz);
         this.pools.setMatrixAt(pools++, m);
       }
     });

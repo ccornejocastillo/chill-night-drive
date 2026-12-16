@@ -67,6 +67,11 @@ export interface Look {
   sparkle: number;
   /** How much the corners darken (0 = off). */
   vignette: number;
+  /**
+   * Grain and vignette laid over the whole screen, cockpit included (scene/film.ts), instead of only
+   * over the 3D view: opacity of the grain layer and darkness of the corners. Null: none.
+   */
+  film: { grain: number; vignette: number } | null;
 }
 
 export const LOOKS = {
@@ -84,6 +89,7 @@ export const LOOKS = {
     grainSize: 1,
     sparkle: 0,
     vignette: 0.25,
+    film: null,
   },
   /** The default: an 80s city-pop photo. Cyan light, red accents, red halation, coarse grain. */
   retro: {
@@ -95,10 +101,13 @@ export const LOOKS = {
     saturationRise: 0.45,
     cool: 0.8,
     reds: 0.6,
-    grain: 0.05,
+    // the vignette and most of the grain are on the film layer, over the cockpit too; a little
+    // grain stays on the 3D view only, so the street gets more of it than the cabin
+    grain: 0.03,
     grainSize: 2,
     sparkle: 0,
-    vignette: 0.35,
+    vignette: 0,
+    film: { grain: 0.25, vignette: 0.4 },
   },
 } satisfies Record<string, Look>;
 
@@ -407,6 +416,13 @@ export const COCKPIT = {
   /** Speedometer needle color, and the color above the speed limit (Drive mode). */
   needle: '#ff6a3d',
   needleOverLimit: '#ffc83a',
+  /**
+   * Street light falling into the cabin (cockpit/light.ts), in meters and cockpit-frame pixels: how far
+   * ahead and to the side a lamp reaches, where its spot goes (centerX ± sideScale; from topY, at the
+   * top of the dashboard, down perMeter for each meter the lamp comes closer, to bottomY) and its
+   * strongest opacity. The spot is a soft ellipse blended over the cabin (screen; its color is in index.html).
+   */
+  cabinLight: { reachAhead: 12, reachSide: 7, centerX: 688, sideScale: 420, topY: 390, perMeter: 18, bottomY: 760, max: 0.55 },
   /** Mirror reflections: vanishing point (frame pixels), projection scale and number of lights. */
   rearMirror: { vanish: [949, 168] as [number, number], focal: 32, count: 26 },
   sideMirror: { vanish: [182, 432] as [number, number], focal: 26, count: 18 },
