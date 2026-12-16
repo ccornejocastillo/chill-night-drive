@@ -51,8 +51,14 @@ canvas { display: block; }
 .film[hidden] { display: none; }
 /* the grain tile moves by transform (no repaint), so the layer reaches a tile past every edge */
 #grain { mix-blend-mode: soft-light; inset: -256px; will-change: transform; }
+/* ?stats: frame rate, cap, multisampling and GPU, top center */
+#stats { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 4; padding: 3px 8px; border-radius: 6px; background: rgb(0 0 0 / 0.6); color: #b8dcef; font: 11px/1.4 ui-monospace, monospace; white-space: pre; text-align: center; pointer-events: none; }
+#stats[hidden] { display: none; }
 #rot { position: fixed; left: 0; right: 0; bottom: 28px; text-align: center; font-size: 14px; color: #a9c7e0; display: none; z-index: 3; }
-@media (orientation: portrait) { #rot { display: block; } }
+@media (orientation: portrait) { /* ?stats: frame rate, cap, multisampling and GPU, top center */
+#stats { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 4; padding: 3px 8px; border-radius: 6px; background: rgb(0 0 0 / 0.6); color: #b8dcef; font: 11px/1.4 ui-monospace, monospace; white-space: pre; text-align: center; pointer-events: none; }
+#stats[hidden] { display: none; }
+#rot { display: block; } }
 #hud input {
   flex: 1;
   min-width: 0;

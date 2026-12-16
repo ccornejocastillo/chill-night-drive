@@ -42,6 +42,14 @@ export const FOG = { color: 0x182238, density: 0.0065 };
  */
 export const TILES = { size: 300, far: 450 };
 
+/**
+ * Adaptive quality (scene/quality.ts): multisampling for the scene (none on GPUs where it is slow),
+ * and the frame-rate cap, which drops from `fps` to `lowFps` for good when the average over `window`
+ * seconds of driving stays under `dropBelow` fps. `?msaa=0|2|4` and `?fps=30|60` override; `?stats`
+ * shows the frame rate.
+ */
+export const QUALITY = { msaa: 4, fps: 60, lowFps: 30, dropBelow: 50, window: 3 };
+
 export const LIGHTS = {
   hemisphere: { sky: 0x4a5c94, ground: 0x06080e, intensity: 0.5 },
   moon: { color: 0x9fc8ff, intensity: 0.3, position: [-200, 300, 100] as const },

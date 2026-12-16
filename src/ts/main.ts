@@ -16,6 +16,7 @@ import { cabinLight } from './cockpit/light';
 import { Distance } from './scene/distance';
 import { Film } from './scene/film';
 import { createPost } from './scene/post';
+import { FrameCap, gpuName, msaaSamples } from './scene/quality';
 import { Rain } from './scene/rain';
 import { createStage } from './scene/stage';
 import { Weather } from './scene/weather';
@@ -31,7 +32,14 @@ const stage = createStage($('app'));
 // own keys only: `in` would also accept names inherited from Object, like toString
 const lookName = new URLSearchParams(location.search).get('look');
 const look = lookName && Object.prototype.hasOwnProperty.call(LOOKS, lookName) ? LOOKS[lookName as LookName] : LOOKS.retro;
-const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height, look);
+// adaptive quality: no multisampling where it is slow, 60 fps dropping to 30 if 60 cannot be held
+const params = new URLSearchParams(location.search);
+const gpu = gpuName(stage.renderer.getContext());
+const samples = msaaSamples(gpu, params);
+const cap = new FrameCap(params);
+const stats = params.has('stats') ? $('stats') : null;
+if (stats) stats.hidden = false;
+const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height, look, samples);
 const distance = new Distance();
 stage.scene.add(distance.group);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
@@ -175,17 +183,28 @@ function follow(s: Session, w: World, now: number, dt: number) {
 let last = performance.now();
 let shownMode: Mode | null = null;
 
-/** Frames closer together than this are skipped: no more than 60 a second, even on faster screens. */
-const MIN_FRAME_MS = 1000 / 60 - 2;
+/** Drawn frames in the last second, for `?stats`. */
+let statFrames = 0;
+let statSince = performance.now();
 
 function tick(now: number) {
-  if (now - last < MIN_FRAME_MS) {
+  // frames closer together than the cap allows are skipped (60, or 30 on a slow machine)
+  if (!cap.due(now)) {
     requestAnimationFrame(tick);
     return;
   }
+  const running = session?.running ?? false;
+  if (running) cap.record(now - last);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  const running = session?.running ?? false;
+  if (stats) {
+    statFrames++;
+    if (now - statSince >= 1000) {
+      stats.textContent = `${Math.round((statFrames * 1000) / (now - statSince))} fps · cap ${cap.fps} · MSAA ${samples || 'off'}\n${gpu}`;
+      statFrames = 0;
+      statSince = now;
+    }
+  }
   if (running) weather.update(dt);
   hud.setRaining(weather.raining);
   if (session && world) {

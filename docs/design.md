@@ -28,6 +28,7 @@ This document describes what the game is, how it is built, and the order in whic
    - use `InstancedMesh` for anything repeated
    - use sprites for anything organic
    - at most 60 frames a second, and nothing drawn while nothing moves (pause, start panel)
+   - adaptive quality (`scene/quality.ts`): no multisampling on old Intel GPUs (HD/UHD Graphics, where Chrome itself reports it as slow), and the cap drops to 30 fps for good when 60 cannot be held over 3 s of driving (a steady 30 looks better than an uneven 45). `?fps=30|60` and `?msaa=0|2|4` force them; `?stats` shows the frame rate, the cap, the multisampling and the GPU
    - the HTML overlay (cockpit, grain) changes by CSS transforms and opacity only, so the browser moves layers instead of redrawing them every frame
 
 ---
