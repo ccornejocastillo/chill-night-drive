@@ -416,7 +416,6 @@ export const COCKPIT = {
   /** Speedometer needle color, and the color above the speed limit (Drive mode). */
   needle: '#ff6a3d',
   needleOverLimit: '#ffc83a',
-  /** Mirror reflections: vanishing point (frame pixels), projection scale and number of lights. */
   /**
    * Street light falling into the cabin (cockpit/light.ts), in meters and cockpit-frame pixels: how far
    * ahead and to the side a lamp reaches, where its spot goes (centerX ± sideScale; from topY, at the
@@ -424,6 +423,7 @@ export const COCKPIT = {
    * strongest opacity. The spot is a soft ellipse blended over the cabin (screen; its color is in index.html).
    */
   cabinLight: { reachAhead: 12, reachSide: 7, centerX: 688, sideScale: 420, topY: 390, perMeter: 18, bottomY: 760, max: 0.55 },
+  /** Mirror reflections: vanishing point (frame pixels), projection scale and number of lights. */
   rearMirror: { vanish: [949, 168] as [number, number], focal: 32, count: 26 },
   sideMirror: { vanish: [182, 432] as [number, number], focal: 26, count: 18 },
 };
