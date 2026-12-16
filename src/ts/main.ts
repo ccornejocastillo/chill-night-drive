@@ -128,7 +128,10 @@ function startSession() {
   session.choose(chosen);
 }
 
-loadCity('santiago')
+// ?city=lowlight loads our own city (Phase C) instead of Santiago; only known folders, never a path
+const CITIES = ['santiago', 'lowlight'];
+const cityName = new URLSearchParams(location.search).get('city');
+loadCity(cityName && CITIES.includes(cityName) ? cityName : 'santiago')
   .then((city) => {
     world = buildWorld(city, stage.scene, stage.ground.material);
     minimap = new Minimap($('minimap'), city);

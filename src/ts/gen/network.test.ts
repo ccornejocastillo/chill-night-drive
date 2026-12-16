@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { Network, type Way } from './network';
+
+const local = (): Way => ({ name: 'Calle', lanes: 2, width: 7, oneway: false, maxspeed: 30, main: false, rank: 0, sidewalks: 'all' });
+const avenue: Way = { name: 'Avenida', lanes: 4, width: 14, oneway: false, maxspeed: 50, main: true, rank: 2, sidewalks: 'district' };
+
+describe('Network', () => {
+  it('turns every crossing into a shared node, and streets keep going through it', () => {
+    const net = new Network();
+    net.addLine([[0, 0], [100, 0], [100, 100], [0, 100], [0, 0]], local());
+    net.addLine([[50, 0], [50, 100]], local());
+    net.addLine([[0, 50], [100, 50]], local());
+    net.splitCrossings();
+    expect(net.deadEnds()).toEqual([]);
+    // the middle crossing has four edges
+    expect(net.junctions().some((j) => j.p[0] === 50 && j.p[1] === 50 && j.edges.length === 4)).toBe(true);
+    // three streets: the loop and the two lines, each one polyline
+    expect(net.polylines().length).toBe(3);
+  });
+
+  it('joins a street that ends just short of another', () => {
+    const net = new Network();
+    net.addLine([[0, 0], [100, 0]], avenue);
+    net.addLine([[50, 3], [50, 80], [0, 80], [0, 0]], local());
+    net.splitCrossings();
+    expect(net.deadEnds().length).toBe(1); // only the avenue's east end, which goes nowhere
+  });
+
+  it('drops a local street hugging an avenue, and prunes what is left hanging', () => {
+    const net = new Network();
+    net.addLine([[0, 0], [200, 0], [200, 100], [0, 100], [0, 0]], avenue);
+    // runs 8 m from the avenue, joined at both ends by short links
+    net.addLine([[0, 8], [200, 8]], local());
+    net.addLine([[100, 0], [100, 100]], local());
+    net.splitCrossings();
+    net.collapseShort();
+    net.dropParallel(16);
+    net.pruneDeadEnds();
+    expect(net.deadEnds()).toEqual([]);
+    const names = net.polylines().map((l) => net.ways[l.way].name);
+    expect(names.filter((n) => n === 'Calle').length).toBe(1);
+  });
+
+  it('keeps only the largest connected piece', () => {
+    const net = new Network();
+    net.addLine([[0, 0], [100, 0], [100, 100], [0, 0]], avenue);
+    net.addLine([[500, 500], [600, 500], [600, 600], [500, 500]], local());
+    net.keepLargestComponent();
+    expect(net.liveEdges.length).toBe(3);
+  });
+});

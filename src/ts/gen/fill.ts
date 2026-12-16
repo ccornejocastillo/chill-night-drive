@@ -1,0 +1,244 @@
+import type { BuildingKind, TreeKind } from '../types';
+import { closestOnSegment, convexOverlap, dist, Grid, inPolygon, lerp, polygonArea, rect, type P } from './geom';
+import type { District, DistrictKind } from './skeleton';
+import type { Water } from './water';
+
+// Buildings, shop signs and trees for a generated city (docs/design.md §7, Phase C).
+
+export interface Street {
+  pts: P[];
+  width: number;
+  /** Generates sidewalks; buildings keep behind them. */
+  sidewalks: boolean;
+}
+
+interface Style {
+  /** Frontage along the street and depth, in meters. */
+  width: [number, number];
+  depth: [number, number];
+  /** Gap between the sidewalk and the facade. */
+  setback: number;
+  /** Height and kind, from a random number in [0, 1). */
+  height: (r: () => number) => [number, BuildingKind];
+  /** Share of street-facing buildings with a shop sign. */
+  shops: number;
+  /** Tries at filling the inside of blocks, per square meter of district. */
+  fill: number;
+}
+
+const span = (r: () => number, [a, b]: [number, number]) => a + (b - a) * r();
+
+/** How each district kind is built up. */
+export const STYLES: Record<Exclude<DistrictKind, 'park'> | 'countryside', Style> = {
+  downtown: {
+    width: [18, 34],
+    depth: [16, 28],
+    setback: 1,
+    height: (r) => (r() < 0.75 ? [30 + 90 * r() ** 2, 2] : [20 + 40 * r(), 1]),
+    shops: 0.3,
+    fill: 1 / 500,
+  },
+  neon: {
+    width: [8, 15],
+    depth: [12, 20],
+    setback: 0,
+    height: (r) => [9 + 24 * r() ** 1.5, 2],
+    shops: 0.75,
+    fill: 1 / 260,
+  },
+  residential: {
+    width: [8, 13],
+    depth: [8, 12],
+    setback: 2.5,
+    height: (r) => (r() < 0.25 ? [12 + 20 * r(), 1] : [5 + 3 * r(), 0]),
+    shops: 0.06,
+    fill: 1 / 220,
+  },
+  harbor: {
+    width: [28, 60],
+    depth: [20, 34],
+    setback: 6,
+    height: (r) => [8 + 7 * r(), 2],
+    shops: 0,
+    fill: 1 / 1500,
+  },
+  countryside: {
+    width: [8, 11],
+    depth: [7, 10],
+    setback: 6,
+    height: (r) => [4.5 + 2 * r(), 0],
+    shops: 0,
+    fill: 0,
+  },
+};
+
+/** Sidewalk width the generated sidewalks use (as the OSM pipeline does for local streets). */
+export const SIDEWALK = 3;
+
+export interface Filled {
+  blds: [number, P[], BuildingKind][];
+  pois: [x: number, z: number, angle: number, color: number][];
+  trees: P[];
+  treeKind: TreeKind[];
+}
+
+/** Everything the buildings must keep clear of: streets (with sidewalks) and water. */
+class Clearance {
+  private readonly streets = new Grid<[P, P, number]>(40);
+  private readonly blds = new Grid<number>(40);
+  readonly placed: P[][] = [];
+
+  constructor(
+    streets: Street[],
+    private readonly water: Water,
+  ) {
+    for (const s of streets) {
+      const clear = s.width / 2 + (s.sidewalks ? SIDEWALK : 1) + 0.5;
+      for (let i = 1; i < s.pts.length; i++) this.streets.addSegment(s.pts[i - 1], s.pts[i], [s.pts[i - 1], s.pts[i], clear]);
+    }
+  }
+
+  /** Is `p` clear of every street (and of the water by `margin`)? */
+  clearAt(p: P, margin = 0): boolean {
+    if (this.water.wet(p, 3)) return false;
+    for (const [a, b, clear] of this.streets.near(p[0], p[1], 30)) if (closestOnSegment(p, a, b).d < clear + margin) return false;
+    return true;
+  }
+
+  /** Can a building with these corners go here? Its outline is checked every ~6 m. */
+  fits(corners: P[]): boolean {
+    for (let i = 0; i < corners.length; i++) {
+      const a = corners[i];
+      const b = corners[(i + 1) % corners.length];
+      const n = Math.max(1, Math.ceil(dist(a, b) / 6));
+      for (let k = 0; k < n; k++) if (!this.clearAt(lerp(a, b, k / n))) return false;
+    }
+    const c = corners.reduce((s, p): P => [s[0] + p[0] / corners.length, s[1] + p[1] / corners.length], [0, 0]);
+    if (!this.clearAt(c)) return false;
+    const r = Math.max(...corners.map((p) => dist(p, c)));
+    for (const i of new Set(this.blds.near(c[0], c[1], r + 40))) if (convexOverlap(this.placed[i], corners)) return false;
+    return true;
+  }
+
+  add(corners: P[]) {
+    const i = this.placed.push(corners) - 1;
+    const c = corners.reduce((s, p): P => [s[0] + p[0] / corners.length, s[1] + p[1] / corners.length], [0, 0]);
+    this.blds.add(c[0], c[1], i);
+  }
+
+  insideBuilding(p: P): boolean {
+    for (const i of new Set(this.blds.near(p[0], p[1], 40))) if (inPolygon(p, this.placed[i])) return true;
+    return false;
+  }
+}
+
+/**
+ * Lines each street with buildings in the style of the district they fall in, fills the inside of the
+ * blocks, puts shop signs on street-facing facades and plants trees in parks and along streets.
+ */
+export function fill(districts: District[], streets: Street[], water: Water, random: () => number): Filled {
+  const out: Filled = { blds: [], pois: [], trees: [], treeKind: [] };
+  const clear = new Clearance(streets, water);
+  const built = districts.filter((d) => d.kind !== 'park');
+  const districtAt = (p: P) => built.find((d) => inPolygon(p, d.ring));
+  const inPark = (p: P) => districts.some((d) => d.kind === 'park' && inPolygon(p, d.ring));
+  const place = (corners: P[], style: Style) => {
+    if (!clear.fits(corners)) return false;
+    clear.add(corners);
+    const [h, kind] = style.height(random);
+    out.blds.push([Math.round(h * 10) / 10, corners, kind]);
+    return true;
+  };
+
+  // street fronts, both sides of every street
+  for (const s of streets) {
+    for (let i = 1; i < s.pts.length; i++) {
+      const a = s.pts[i - 1];
+      const b = s.pts[i];
+      const len = dist(a, b);
+      const heading = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const nx = -(b[1] - a[1]) / (len || 1);
+      const nz = (b[0] - a[0]) / (len || 1);
+      for (const side of [1, -1]) {
+        for (let t = 4; t < len - 4; ) {
+          const probe = lerp(a, b, t / len);
+          const district = districtAt([probe[0] + side * nx * 20, probe[1] + side * nz * 20]);
+          const style = district ? STYLES[district.kind as Exclude<DistrictKind, 'park'>] : STYLES.countryside;
+          const w = span(random, style.width);
+          // countryside: a house now and then, never in a park
+          if (!district && (random() > 0.12 || inPark(probe))) {
+            t += w * 3;
+            continue;
+          }
+          const d = span(random, style.depth);
+          const off = s.width / 2 + (s.sidewalks ? SIDEWALK : 1) + style.setback + d / 2 + 0.6;
+          const at = lerp(a, b, Math.min(1, (t + w / 2) / len));
+          const c: P = [at[0] + side * nx * off, at[1] + side * nz * off];
+          const corners = rect(c, heading, w, d);
+          if (place(corners, style) && random() < style.shops) {
+            const f = s.width / 2 + (s.sidewalks ? SIDEWALK : 1) + style.setback + 0.2;
+            out.pois.push([
+              Math.round((at[0] + side * nx * f) * 10) / 10,
+              Math.round((at[1] + side * nz * f) * 10) / 10,
+              Math.round(heading * 1000) / 1000,
+              Math.floor(random() * 6),
+            ]);
+          }
+          t += w + (district ? 0.5 + random() * 1.5 : 10);
+        }
+      }
+    }
+  }
+
+  // the inside of the blocks, along the district's grid
+  for (const d of built) {
+    const style = STYLES[d.kind as Exclude<DistrictKind, 'park'>];
+    const tries = Math.round(polygonArea(d.ring) * style.fill);
+    const xs = d.ring.map((p) => p[0]);
+    const zs = d.ring.map((p) => p[1]);
+    const a = ((d.grid ?? 0) * Math.PI) / 180;
+    for (let k = 0; k < tries; k++) {
+      const c: P = [span(random, [Math.min(...xs), Math.max(...xs)]), span(random, [Math.min(...zs), Math.max(...zs)])];
+      if (!inPolygon(c, d.ring)) continue;
+      place(rect(c, a + (random() < 0.5 ? 0 : Math.PI / 2), span(random, style.width), span(random, style.depth)), style);
+    }
+  }
+
+  const plant = (p: P, kind: TreeKind) => {
+    if (!clear.clearAt(p, -2.5) || clear.insideBuilding(p) || water.wet(p, 2)) return;
+    out.trees.push([Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]);
+    out.treeKind.push(kind);
+  };
+  // woods: conifers and generic trees, sparse enough to keep the tree count near a real city's
+  for (const d of districts.filter((x) => x.kind === 'park')) {
+    const xs = d.ring.map((p) => p[0]);
+    const zs = d.ring.map((p) => p[1]);
+    const n = Math.round(polygonArea(d.ring) / 900);
+    for (let k = 0; k < n; k++) {
+      const p: P = [span(random, [Math.min(...xs), Math.max(...xs)]), span(random, [Math.min(...zs), Math.max(...zs)])];
+      if (inPolygon(p, d.ring)) plant(p, random() < 0.7 ? 3 : 4);
+    }
+  }
+  // street trees on residential and downtown sidewalks
+  for (const s of streets) {
+    if (!s.sidewalks) continue;
+    for (let i = 1; i < s.pts.length; i++) {
+      const a = s.pts[i - 1];
+      const b = s.pts[i];
+      const len = dist(a, b);
+      const nx = -(b[1] - a[1]) / (len || 1);
+      const nz = (b[0] - a[0]) / (len || 1);
+      for (let t = 8; t < len - 8; t += 14) {
+        const p = lerp(a, b, t / len);
+        const kind = districtAt(p)?.kind;
+        if (kind !== 'residential' && kind !== 'downtown') continue;
+        if (random() > 0.55) continue;
+        for (const side of [1, -1]) {
+          const o = s.width / 2 + SIDEWALK - 0.8;
+          plant([p[0] + side * nx * o, p[1] + side * nz * o], random() < 0.6 ? 2 : 4);
+        }
+      }
+    }
+  }
+  return out;
+}

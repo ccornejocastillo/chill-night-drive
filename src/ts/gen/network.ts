@@ -1,0 +1,286 @@
+import { closestOnSegment, dist, Grid, lerp, segmentCross, type P } from './geom';
+
+// The street network of a generated city: a planar graph where every crossing is a shared node, so
+// the game's road graph (keyed by vertex) sees every junction.
+
+/** What a stretch of street is. Edges with the same `Way` and a node of degree 2 between them merge into one road. */
+export interface Way {
+  name: string;
+  lanes: number;
+  width: number;
+  oneway: boolean;
+  maxspeed: number;
+  /** A main road: part of the autopilot's graph (`main` in city.json). */
+  main: boolean;
+  /**
+   * Higher ranks win where two streets overlap: a local street running along an avenue is dropped.
+   * Only rank 0 (local streets) can be dropped or pruned.
+   */
+  rank: number;
+  /** Where to generate sidewalks: everywhere, only inside built districts, or nowhere. */
+  sidewalks: 'all' | 'district' | 'none';
+}
+
+interface Edge {
+  a: number;
+  b: number;
+  way: number;
+  alive: boolean;
+}
+
+/** Nodes closer than this become one. */
+const SNAP = 2;
+/** Edges shorter than this collapse into a single node (two crossings almost on top of each other). */
+const MIN_EDGE = 6;
+
+export class Network {
+  readonly nodes: P[] = [];
+  readonly ways: Way[] = [];
+  private edges: Edge[] = [];
+  private nodeGrid = new Grid<number>(SNAP * 4);
+
+  /** Adds a polyline as a run of edges, snapping its vertices onto nodes already there. */
+  addLine(pts: P[], way: Way): void {
+    let w = this.ways.indexOf(way);
+    if (w < 0) w = this.ways.push(way) - 1;
+    let prev = -1;
+    for (const p of pts) {
+      const n = this.node(p);
+      if (prev >= 0 && prev !== n) this.edges.push({ a: prev, b: n, way: w, alive: true });
+      prev = n;
+    }
+  }
+
+  private node(p: P): number {
+    for (const n of this.nodeGrid.near(p[0], p[1], SNAP)) if (dist(this.nodes[n], p) < SNAP) return n;
+    const n = this.nodes.push([p[0], p[1]]) - 1;
+    this.nodeGrid.add(p[0], p[1], n);
+    return n;
+  }
+
+  /** Living edges. */
+  get liveEdges(): Edge[] {
+    return this.edges.filter((e) => e.alive);
+  }
+
+  /**
+   * Makes the graph planar: every crossing becomes a node shared by both streets, and a street that
+   * ends just short of (or just past) another one is joined to it.
+   */
+  splitCrossings(): void {
+    const edges = this.liveEdges;
+    const grid = new Grid<number>(60);
+    edges.forEach((e, i) => grid.addSegment(this.nodes[e.a], this.nodes[e.b], i));
+    // cut points along each edge, as parameters
+    const cuts = edges.map((): { t: number; p: P }[] => []);
+    edges.forEach((e, i) => {
+      const a = this.nodes[e.a];
+      const b = this.nodes[e.b];
+      const seen = new Set<number>();
+      const mid = lerp(a, b, 0.5);
+      for (const j of grid.near(mid[0], mid[1], dist(a, b) / 2 + 60)) {
+        if (j <= i || seen.has(j)) continue;
+        seen.add(j);
+        const f = edges[j];
+        if (f.a === e.a || f.a === e.b || f.b === e.a || f.b === e.b) continue;
+        const hit = segmentCross(a, b, this.nodes[f.a], this.nodes[f.b]);
+        if (!hit) continue;
+        const p = lerp(a, b, hit[0]);
+        cuts[i].push({ t: hit[0], p });
+        cuts[j].push({ t: hit[1], p });
+      }
+    });
+    // loose ends: a node with one edge lying on (or near) another edge gets joined to it
+    const degree = this.degrees();
+    edges.forEach((e, i) => {
+      for (const n of [e.a, e.b]) {
+        if (degree[n] !== 1) continue;
+        const p = this.nodes[n];
+        let best: { j: number; t: number; d: number } | null = null;
+        for (const j of new Set(grid.near(p[0], p[1], SNAP * 2))) {
+          const f = edges[j];
+          if (j === i || f.a === n || f.b === n) continue;
+          const c = closestOnSegment(p, this.nodes[f.a], this.nodes[f.b]);
+          if (c.d < SNAP * 2 && (!best || c.d < best.d)) best = { j, t: c.t, d: c.d };
+        }
+        if (best) {
+          this.nodes[n] = lerp(this.nodes[edges[best.j].a], this.nodes[edges[best.j].b], best.t);
+          cuts[best.j].push({ t: best.t, p: this.nodes[n] });
+        }
+      }
+    });
+    edges.forEach((e, i) => {
+      if (!cuts[i].length) return;
+      e.alive = false;
+      const chain = [e.a, ...cuts[i].sort((x, y) => x.t - y.t).map((c) => this.node(c.p)), e.b];
+      for (let k = 1; k < chain.length; k++)
+        if (chain[k - 1] !== chain[k]) this.edges.push({ a: chain[k - 1], b: chain[k], way: e.way, alive: true });
+    });
+    this.edges = this.liveEdges;
+  }
+
+  /** Collapses edges shorter than `MIN_EDGE` into one node, so near-coincident crossings become one junction. */
+  collapseShort(): void {
+    const parent = this.nodes.map((_, i) => i);
+    const find = (n: number): number => (parent[n] === n ? n : (parent[n] = find(parent[n])));
+    for (const e of this.edges) {
+      const a = find(e.a);
+      const b = find(e.b);
+      if (a !== b && dist(this.nodes[a], this.nodes[b]) < MIN_EDGE) {
+        // keep the node of the higher-ranked street where it is
+        parent[b] = a;
+      }
+    }
+    const keyOf = new Set<string>();
+    for (const e of this.edges) {
+      e.a = find(e.a);
+      e.b = find(e.b);
+      const k = e.a < e.b ? `${e.a},${e.b}` : `${e.b},${e.a}`;
+      if (e.a === e.b || keyOf.has(k)) e.alive = false;
+      else keyOf.add(k);
+    }
+    this.edges = this.liveEdges;
+  }
+
+  /**
+   * Drops local edges that run alongside a street already kept (closer than their half widths plus
+   * `gap`, at less than ~25°): a grid line hugging an avenue or a district edge.
+   */
+  dropParallel(gap: number): void {
+    const order = this.edges.map((e, i) => i).sort((i, j) => this.ways[this.edges[j].way].rank - this.ways[this.edges[i].way].rank || i - j);
+    const kept = new Grid<number>(40);
+    for (const i of order) {
+      const e = this.edges[i];
+      const way = this.ways[e.way];
+      const a = this.nodes[e.a];
+      const b = this.nodes[e.b];
+      if (way.rank === 0) {
+        const ux = (b[0] - a[0]) / (dist(a, b) || 1);
+        const uz = (b[1] - a[1]) / (dist(a, b) || 1);
+        const hug = [0.25, 0.5, 0.75].some((t) => {
+          const p = lerp(a, b, t);
+          for (const j of new Set(kept.near(p[0], p[1], 40))) {
+            const f = this.edges[j];
+            const fa = this.nodes[f.a];
+            const fb = this.nodes[f.b];
+            const fl = dist(fa, fb) || 1;
+            if (f.a === e.a || f.a === e.b || f.b === e.a || f.b === e.b) continue;
+            const parallel = Math.abs(ux * (fb[0] - fa[0]) + uz * (fb[1] - fa[1])) / fl > 0.9;
+            if (!parallel) continue;
+            // only beside the other street, not past its end (a street carrying on in a straight line)
+            const c = closestOnSegment(p, fa, fb);
+            if (c.t > 0 && c.t < 1 && c.d < (way.width + this.ways[f.way].width) / 2 + gap) return true;
+          }
+          return false;
+        });
+        if (hug) {
+          e.alive = false;
+          continue;
+        }
+      }
+      kept.addSegment(a, b, i);
+    }
+    this.edges = this.liveEdges;
+  }
+
+  /** Drops each local edge with probability `p` (long blocks, variety); `random` in [0, 1). */
+  thin(p: number, random: () => number): void {
+    for (const e of this.edges) if (this.ways[e.way].rank === 0 && random() < p) e.alive = false;
+    this.edges = this.liveEdges;
+  }
+
+  private degrees(): number[] {
+    const d = this.nodes.map(() => 0);
+    for (const e of this.edges)
+      if (e.alive) {
+        d[e.a]++;
+        d[e.b]++;
+      }
+    return d;
+  }
+
+  /** Removes local dead ends until there are none (removing one can make another). */
+  pruneDeadEnds(): void {
+    for (;;) {
+      const d = this.degrees();
+      let removed = 0;
+      for (const e of this.edges)
+        if (this.ways[e.way].rank === 0 && (d[e.a] === 1 || d[e.b] === 1)) {
+          e.alive = false;
+          removed++;
+        }
+      this.edges = this.liveEdges;
+      if (!removed) return;
+    }
+  }
+
+  /** Keeps only the largest connected piece of the network (a district grid that touches no road is dropped). */
+  keepLargestComponent(): void {
+    const parent = this.nodes.map((_, i) => i);
+    const find = (n: number): number => (parent[n] === n ? n : (parent[n] = find(parent[n])));
+    for (const e of this.edges) parent[find(e.a)] = find(e.b);
+    const size = new Map<number, number>();
+    for (const e of this.edges) size.set(find(e.a), (size.get(find(e.a)) ?? 0) + 1);
+    let best = -1;
+    for (const [root, n] of size) if (best < 0 || n > size.get(best)!) best = root;
+    for (const e of this.edges) if (find(e.a) !== best) e.alive = false;
+    this.edges = this.liveEdges;
+  }
+
+  /** Ends of edges that meet nothing else (should be none once pruned). */
+  deadEnds(): P[] {
+    const d = this.degrees();
+    return this.nodes.filter((_, i) => d[i] === 1);
+  }
+
+  /** Nodes where three or more edges meet, with the ways that meet there. */
+  junctions(): { node: number; p: P; ways: number[]; edges: [to: number, way: number][] }[] {
+    const at = new Map<number, [number, number][]>();
+    for (const e of this.edges) {
+      (at.get(e.a) ?? at.set(e.a, []).get(e.a)!).push([e.b, e.way]);
+      (at.get(e.b) ?? at.set(e.b, []).get(e.b)!).push([e.a, e.way]);
+    }
+    const out: { node: number; p: P; ways: number[]; edges: [number, number][] }[] = [];
+    for (const [node, edges] of at) if (edges.length >= 3) out.push({ node, p: this.nodes[node], ways: [...new Set(edges.map((x) => x[1]))], edges });
+    return out;
+  }
+
+  /**
+   * The network as polylines: chains of edges of the same way, continuing through crossings, as OSM
+   * ways do (the crossing is a vertex both streets share).
+   */
+  polylines(): { way: number; pts: P[] }[] {
+    const at = new Map<number, number[]>();
+    this.edges.forEach((e, i) => {
+      (at.get(e.a) ?? at.set(e.a, []).get(e.a)!).push(i);
+      (at.get(e.b) ?? at.set(e.b, []).get(e.b)!).push(i);
+    });
+    const used = new Set<number>();
+    const out: { way: number; pts: P[] }[] = [];
+    /** The one other edge of the same way through `n` (a street keeps going through its crossings). */
+    const next = (n: number, from: number): number | null => {
+      const same = at.get(n)!.filter((o) => o !== from && !used.has(o) && this.edges[o].way === this.edges[from].way);
+      return same.length === 1 ? same[0] : null;
+    };
+    this.edges.forEach((e, i) => {
+      if (used.has(i)) return;
+      used.add(i);
+      const chain = [e.a, e.b];
+      // grow forward from b, then backward from a
+      for (let cur = i, n = e.b, o = next(n, cur); o !== null; o = next(n, cur)) {
+        used.add(o);
+        n = this.edges[o].a === n ? this.edges[o].b : this.edges[o].a;
+        chain.push(n);
+        cur = o;
+      }
+      for (let cur = i, n = e.a, o = next(n, cur); o !== null; o = next(n, cur)) {
+        used.add(o);
+        n = this.edges[o].a === n ? this.edges[o].b : this.edges[o].a;
+        chain.unshift(n);
+        cur = o;
+      }
+      out.push({ way: e.way, pts: chain.map((n) => this.nodes[n]) });
+    });
+    return out;
+  }
+}
