@@ -223,6 +223,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
   - white dashes
   - double yellow center line on two-way roads
   - edge lines on main roads
+  - markings stop 1.5 m short of the edge of any road that meets theirs (a vertex the two share), so they never run across a junction (`city/junctions.ts`)
 - **Sidewalks:** a 15 cm slab of gray concrete with a lighter curb.
 - **Channels:** a hole is cut in the ground, parks and sidewalks with a mask (2048² canvas, 2 m/px) and a `discard` in the shader. Concrete walls, plus a light line at water level.
 - **Bridges:** a 1 m railing with neon (violet for cars, cyan for pedestrians) and a deck visible from the bank.

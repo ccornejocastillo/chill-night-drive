@@ -121,6 +121,8 @@ export const ROADS = {
   /** Road surface height above the ground, in meters. */
   height: 0.07,
   asphalt: 0x0a0f18,
+  /** Lane markings stop this far (meters) past the edge of a road that meets theirs. */
+  junctionMargin: 1.5,
   /** Lane markings fade into the asphalt between these distances from the camera, meters. */
   paintFade: [25, 80] as [number, number],
   white: 0xc9d6e4,
