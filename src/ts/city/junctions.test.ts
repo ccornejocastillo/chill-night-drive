@@ -21,6 +21,25 @@ describe('junctionClearances', () => {
   });
 });
 
+describe('junctionClearances at a slant', () => {
+  it('stops the markings further back where two roads cross at 30°', () => {
+    // a 20 m road east-west; an 8 m road crosses it at 30° through (100, 0)
+    const c = Math.cos(Math.PI / 6);
+    const s = Math.sin(Math.PI / 6);
+    const roads = [road(20, [0, 0, 100, 0, 200, 0]), road(8, [100 - 50 * c, -50 * s, 100, 0, 100 + 50 * c, 50 * s])];
+    const [main, side] = junctionClearances(roads, 1);
+    // the 8 m road: 10 / sin 30° + 4 · cos 30° / sin 30° + 1
+    expect(side[0][1]).toBeCloseTo(10 / s + (4 * c) / s + 1, 1);
+    // the 20 m road: 4 / sin 30° + 10 · cos 30° / sin 30° + 1
+    expect(main[0][1]).toBeCloseTo(4 / s + (10 * c) / s + 1, 1);
+  });
+
+  it('leaves a street that carries on into the next piece alone', () => {
+    const roads = [road(14, [0, 0, 100, 0]), road(14, [100, 0, 200, 0])];
+    expect(junctionClearances(roads, 1)).toEqual([[], []]);
+  });
+});
+
 describe('clearAround', () => {
   it('cuts a hole around a middle vertex and keeps both sides', () => {
     const pieces = clearAround(line(0, 50, 100), [[1, 10]]);
