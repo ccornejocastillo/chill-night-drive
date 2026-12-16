@@ -3,6 +3,7 @@
 // player picks Relaxed (the autopilot) or Drive (arrows or WASD, on any street), and can switch
 // between them at any time. The game's state lives in game/session.ts, the city in world/build.ts.
 
+import * as THREE from 'three';
 import { loadCity } from './city/load';
 import { Cockpit } from './cockpit/cockpit';
 import { LOOKS, type LookName } from './config';
@@ -10,7 +11,9 @@ import { bindKeyboard, bindTouchArrows, combine, Pad, readGamepads } from './dri
 import type { Mode } from './drive/pilot';
 import { Session } from './game/session';
 import { Driver } from './route/driver';
+import { cabinLight } from './cockpit/light';
 import { Distance } from './scene/distance';
+import { Film } from './scene/film';
 import { createPost } from './scene/post';
 import { Rain } from './scene/rain';
 import { createStage } from './scene/stage';
@@ -31,6 +34,7 @@ const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.wi
 const distance = new Distance();
 stage.scene.add(distance.group);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
+const film = new Film($('grain'), $('vignette'), look.film);
 // rain comes and goes at random
 const weather = new Weather();
 const rain = new Rain();
@@ -137,23 +141,28 @@ loadCity('santiago')
     msg.textContent = 'Could not load the city data.';
   });
 
+const forward = new THREE.Vector3();
+
 /** Puts the world in step with the car: camera, cockpit, minimap, traffic lights and lamps. */
 function follow(s: Session, w: World, now: number, dt: number) {
   const pilot = s.pilot;
   pilot.placeCamera(stage.camera, dt);
   const shown = s.running ? dt : 0;
+  const cam = stage.camera;
+  cam.getWorldDirection(forward);
+  const light = cabinLight(w.lamps.bulbs, cam.position.x, cam.position.z, forward.x, forward.z);
   const manual = s.manual;
   if (manual) {
     const { car } = manual;
     const road = w.drive.roads[manual.road];
-    cockpit.update(shown, pilot.steer, pilot.speed * 3.6, pilot.limit);
+    cockpit.update(shown, pilot.steer, pilot.speed * 3.6, pilot.limit, light);
     minimap?.updateFree(now, car.x, car.z, car.heading, road ? (w.drive.names[road[2]] ?? '') : '', pilot.limit);
     // traffic lights keep their real cycle: nothing turns green for the player
     w.signals.update(now, s.clock, null, 0);
     w.lamps.around(car.x, car.z);
   } else {
     const d = s.driver;
-    cockpit.update(shown, pilot.steer, pilot.speed * 3.6);
+    cockpit.update(shown, pilot.steer, pilot.speed * 3.6, Infinity, light);
     minimap?.update(now, d.route, d.s, pilot.limit);
     w.signals.update(now, s.clock, d.route, d.s);
     w.lamps.follow(d.route);
@@ -183,6 +192,7 @@ function tick(now: number) {
     rain.update(session?.clock ?? 0, weather.intensity, stage.camera);
     distance.update(stage.camera, now / 1000);
     post.render(now / 1000);
+    film.update();
   }
   requestAnimationFrame(tick);
 }

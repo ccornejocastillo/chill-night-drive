@@ -40,6 +40,11 @@ canvas { display: block; }
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.8s; z-index: 2; }
 #cockpit { position: fixed; pointer-events: none; overflow: hidden; z-index: 1; }
 #cockpit svg { display: block; }
+/* film grain and vignette over the 3D view and the cockpit, under the minimap and the panel */
+/* (two siblings: a blend mode only mixes with what lies under it in the same stacking context) */
+.film { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+.film[hidden] { display: none; }
+#grain { mix-blend-mode: soft-light; }
 #rot { position: fixed; left: 0; right: 0; bottom: 28px; text-align: center; font-size: 14px; color: #a9c7e0; display: none; z-index: 3; }
 @media (orientation: portrait) { #rot { display: block; } }
 #hud input {

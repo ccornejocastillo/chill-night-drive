@@ -210,7 +210,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
     - less saturation in the darks
     - vignette and grain
   - The cockpit SVG is not graded.
-  - **Looks** (`LOOKS` in `config.ts`, picked with `?look=<name>`): `retro` is the default since 2026-12, an 80s city-pop photo: amber and yellow lights fade into cyan of the same brightness, vivid reds get stronger, the bloom's wide layers are tinted red (halation, bloom `0.45, 0.55, 0.66`), coarser grain, a little more saturation (the flashing dust specks were dropped: in motion they looked like rain). `warm` is the original look described above, kept for comparison with `?look=warm`.
+  - **Looks** (`LOOKS` in `config.ts`, picked with `?look=<name>`): `retro` is the default since 2026-12, an 80s city-pop photo: amber and yellow lights fade into cyan of the same brightness, vivid reds get stronger, the bloom's wide layers are tinted red (halation, bloom `0.45, 0.55, 0.66`), coarser grain on a layer over the cockpit too (`film`), a little more saturation (the flashing dust specks were dropped: in motion they looked like rain). `warm` is the original look described above, kept for comparison with `?look=warm`.
 - **Framing:** the camera uses `setViewOffset` on a 1376×768 frame, cropped the same way as the SVG. The street stays visible through the windshield at any window aspect ratio.
 
 ### 5.2 City
@@ -276,12 +276,16 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 - **The car:** a 1980s Japanese sedan, left-hand drive (since 2026-12-16; before, a modern car with a touchscreen). Two Nano Banana images (§6): the cabin without its steering wheel, and the wheel alone, front on.
 - **Base image:** `cabin9.webp`: the windows keyed out, the radio-cassette's display painted dark (`key_asset.py --screen`), then tinted for the night (RGB × 0.62, 0.70, 0.86), since the cockpit is not color-graded.
 - **Gauges:** speedometer at (530, 495), 0–140 km/h from −123° to +98° (Nano Banana painted 0…100, 100, 120; the last two labels were repainted as 120 and 140); tachometer at (661, 495), from −123° to +123° (degrees clockwise from up, read off the painted dials). Needles follow speed.
-- **Steering wheel:** `wheel9.webp` (same tint), drawn as a perfect circle centered on the column's hub. It rotates as a circle, and an outer group squashes it into the perspective ellipse: `translate(581 601) scale(1.04 0.94)`.
+- **Steering wheel:** `wheel9.webp` (same tint; the horn icon on the right spoke was painted out, one horn is enough), drawn as a perfect circle centered on the column's hub. It rotates as a circle, and an outer group squashes it into the perspective ellipse: `translate(581 601) scale(1.04 0.94)`.
 - **Mirrors:** fake receding lights driven by speed, clipped to:
   - the rear-view mirror glass (818–1080, 117–180)
   - the side mirror glass (43–190, 372–458)
 
   The clip paths are traced from the glass in `cabin9.webp`; retrace them if the cockpit image changes.
+- **Part of the scene:** the cockpit is not color-graded, so three things tie it to the street:
+  - the film grain and vignette of the `retro` look lie over the whole screen, cockpit included (`scene/film.ts`: a noise tile blended with `soft-light`, moved every drawn frame, and a radial gradient);
+  - the light of the street lamps falls into the cabin (`cockpit/light.ts`): a soft cyan spot, blended with `screen` and masked to the car's own pixels (not the windows), lights the top of the dashboard when a lamp is ahead and slides down over the wheel as the car passes under it; left lamps light the left of the cabin;
+  - the gauges are backlit: a faint green glow over each dial, and the needles glow.
 
 ### 5.6 Minimap
 - **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`), over the OpenStreetMap credit. On a touchscreen in Drive mode it moves left of the accelerate and brake buttons.
