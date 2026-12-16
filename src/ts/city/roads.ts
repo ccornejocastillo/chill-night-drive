@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ROADS, WET } from '../config';
 import type { Road } from '../types';
 import { meshFromTriangles, offsetLine, ribbon, toPoints } from './geometry';
+import { clearAround, junctionClearances } from './junctions';
 
 /** Dashed line along `line`: `on` meters painted, then `off` meters blank, continuous across segments. */
 function dashes(line: THREE.Vector2[], width: number, y: number, on: number, off: number, out: number[]) {
@@ -72,6 +73,7 @@ export function paint(color: number): THREE.MeshBasicMaterial {
 /**
  * Asphalt for every road, plus lane markings on roads with two or more lanes and on main roads:
  * white dashes between lanes, a double yellow center line on two-way roads and edge lines on main roads.
+ * Markings stop short of every junction, so they never run across the road that meets this one.
  */
 export function createRoads(roads: Road[]): THREE.Group {
   const group = new THREE.Group();
@@ -79,24 +81,27 @@ export function createRoads(roads: Road[]): THREE.Group {
   const white: number[] = [];
   const yellow: number[] = [];
 
-  for (const [w, flat, , lanes, oneway, main] of roads) {
+  const clearances = junctionClearances(roads, ROADS.junctionMargin);
+  roads.forEach(([w, flat, , lanes, oneway, main], r) => {
     const pts = toPoints(flat);
     ribbon(pts, w, ROADS.height, asphalt);
-    if (lanes < 2 && !main) continue;
+    if (lanes < 2 && !main) return;
 
     const laneW = Math.min(3.6, (w - 0.6) / lanes);
     const half = (laneW * lanes) / 2;
     const y = ROADS.height + 0.03;
-    for (let k = 1; k < lanes; k++) {
-      const line = offsetLine(pts, -half + k * laneW);
-      if (!oneway && k === lanes / 2) {
-        for (const e of [-0.16, 0.16]) ribbon(offsetLine(line, e), 0.11, y, yellow);
-      } else {
-        dashes(line, 0.13, y, 3, 6, white);
+    for (const piece of clearAround(pts, clearances[r])) {
+      for (let k = 1; k < lanes; k++) {
+        const line = offsetLine(piece, -half + k * laneW);
+        if (!oneway && k === lanes / 2) {
+          for (const e of [-0.16, 0.16]) ribbon(offsetLine(line, e), 0.11, y, yellow);
+        } else {
+          dashes(line, 0.13, y, 3, 6, white);
+        }
       }
+      if (main && lanes >= 2) for (const e of [-half + 0.25, half - 0.25]) ribbon(offsetLine(piece, e), 0.1, y, white);
     }
-    if (main && lanes >= 2) for (const e of [-half + 0.25, half - 0.25]) ribbon(offsetLine(pts, e), 0.1, y, white);
-  }
+  });
 
   const wet = new THREE.MeshStandardMaterial({ color: ROADS.asphalt, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide });
   wet.onBeforeCompile = (shader) => addSheen(shader, 'outgoingLight');

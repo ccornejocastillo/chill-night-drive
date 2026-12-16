@@ -19,8 +19,11 @@ export const CAMERA = {
   far: 1400,
   /** Driver's eye height above the road, in meters. */
   eyeHeight: 1.15,
-  /** The driver looks at a point 16 m ahead at this height: above the eye looks up a little, at it looks level (more road in view). */
-  lookHeight: 1.15,
+  /**
+   * The driver looks at a point 16 m ahead at this height: below the eye, slightly down (about 8°),
+   * so the road shows over the 80s car's high dashboard.
+   */
+  lookHeight: -1.2,
 };
 
 export const SKY = {
@@ -121,6 +124,8 @@ export const ROADS = {
   /** Road surface height above the ground, in meters. */
   height: 0.07,
   asphalt: 0x0a0f18,
+  /** Lane markings stop this far (meters) past the edge of a road that meets theirs. */
+  junctionMargin: 1.5,
   /** Lane markings fade into the asphalt between these distances from the camera, meters. */
   paintFade: [25, 80] as [number, number],
   white: 0xc9d6e4,

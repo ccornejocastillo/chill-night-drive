@@ -223,6 +223,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
   - white dashes
   - double yellow center line on two-way roads
   - edge lines on main roads
+  - markings stop 1.5 m short of the edge of any road that meets theirs (a vertex the two share), so they never run across a junction (`city/junctions.ts`)
 - **Sidewalks:** a 15 cm slab of gray concrete with a lighter curb.
 - **Channels:** a hole is cut in the ground, parks and sidewalks with a mask (2048² canvas, 2 m/px) and a `discard` in the shader. Concrete walls, plus a light line at water level.
 - **Bridges:** a 1 m railing with neon (violet for cars, cyan for pedestrians) and a deck visible from the bank.
@@ -269,7 +270,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
   - OSM limit of the current segment, looking 25 and 50 m ahead to slow down before a slower zone
   - slows down for curves
   - the car always drives at the limit; there is no manual speed control for now
-- **Camera:** at 1.15 m height, offset into the lane, with slight body roll, looking level 16 m ahead (it looked slightly up until 2026-12; level shows more of the wet road). The steering wheel follows the curvature.
+- **Camera:** at 1.15 m height, offset into the lane, with slight body roll, looking about 8° down at a point 16 m ahead (it looked slightly up until 2026-12, then level; the 80s cockpit's high dashboard hid the road). The steering wheel follows the curvature.
 
 ### 5.5 Cockpit (SVG 1376×768 coordinates)
 - **The car:** a 1980s Japanese sedan, left-hand drive (since 2026-12-16; before, a modern car with a touchscreen). Two Nano Banana images (§6): the cabin without its steering wheel, and the wheel alone, front on.
