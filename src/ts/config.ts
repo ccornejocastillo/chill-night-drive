@@ -198,8 +198,12 @@ export const STREETSCAPE = {
 
 /** Top-down masks of the city (channels, carriageways): `size`² pixels over ±`extent` meters, 2 m per pixel. */
 export const MASK = {
-  size: 2048,
+  /** The masks reach at least ±this many meters, and as far as the city's roads plus `margin`. */
   extent: 2048,
+  margin: 100,
+  /** Meters per pixel; a larger city gets a larger canvas, up to `maxSize` pixels a side. */
+  metersPerPixel: 2,
+  maxSize: 4096,
   /** The carriageway mask is this much wider than the roads, in meters. Props stay off it. */
   roadMargin: 0.6,
 };

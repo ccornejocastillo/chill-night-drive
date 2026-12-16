@@ -144,7 +144,7 @@ export class Network {
 
   /**
    * Drops local edges that run alongside a street already kept (closer than their half widths plus
-   * `gap`, at less than ~25°): a grid line hugging an avenue or a district edge.
+   * `gap`, at less than ~37°): a grid line hugging an avenue or a district edge.
    */
   dropParallel(gap: number): void {
     const order = this.edges.map((e, i) => i).sort((i, j) => this.ways[this.edges[j].way].rank - this.ways[this.edges[i].way].rank || i - j);
@@ -164,10 +164,10 @@ export class Network {
             const fa = this.nodes[f.a];
             const fb = this.nodes[f.b];
             const fl = dist(fa, fb) || 1;
-            if (f.a === e.a || f.a === e.b || f.b === e.a || f.b === e.b) continue;
-            const parallel = Math.abs(ux * (fb[0] - fa[0]) + uz * (fb[1] - fa[1])) / fl > 0.9;
+            const parallel = Math.abs(ux * (fb[0] - fa[0]) + uz * (fb[1] - fa[1])) / fl > 0.8;
             if (!parallel) continue;
-            // only beside the other street, not past its end (a street carrying on in a straight line)
+            // only beside the other street, not past its end (a street carrying on in a straight line);
+            // this also catches a street lying on top of another one that shares a node with it
             const c = closestOnSegment(p, fa, fb);
             if (c.t > 0 && c.t < 1 && c.d < (way.width + this.ways[f.way].width) / 2 + gap) return true;
           }

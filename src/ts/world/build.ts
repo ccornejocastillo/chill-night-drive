@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { createBuildings } from '../city/buildings';
 import { ChannelMask, createChannels } from '../city/channels';
 import { createBridges, createParksAndWater, createSidewalks, waterMaterial } from '../city/ground';
-import { roadMask } from '../city/mask';
+import { maskArea, roadMask } from '../city/mask';
 import { createRoads } from '../city/roads';
 import { CAR } from '../config';
 import type { DriveKit } from '../game/session';
@@ -34,7 +34,8 @@ export interface World {
  * stage's ground material, which gets holes where the channels run.
  */
 export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Material): World {
-  const mask = new ChannelMask(city.rivers);
+  const area = maskArea(city.roads);
+  const mask = new ChannelMask(city.rivers, area);
   mask.cut(ground);
   const water = waterMaterial();
   scene.add(createParksAndWater(city, mask, water));
@@ -43,7 +44,7 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mat
   scene.add(createBridges(city));
   scene.add(createRoads(city.roads));
   // props keep off carriageways and channels
-  const roads = roadMask(city.roads);
+  const roads = roadMask(city.roads, area);
   const blocked = (x: number, z: number) => roads.at(x, z) || mask.holeAt(x, z);
   const trees = createTrees(city, blocked);
   scene.add(trees.mesh);
