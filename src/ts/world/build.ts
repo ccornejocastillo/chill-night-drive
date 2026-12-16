@@ -10,6 +10,7 @@ import { carBody, cityExtent, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
 import { createCrossings } from '../props/crossings';
 import { StreetLamps } from '../props/lamps';
+import { NeonLights } from '../props/neon';
 import { createShopSigns } from '../props/shops';
 import { TrafficSignals } from '../props/signals';
 import { createTrees } from '../props/trees';
@@ -21,6 +22,8 @@ import type { CityData, Road } from '../types';
 export interface World {
   lamps: StreetLamps;
   signals: TrafficSignals;
+  /** The neon district's signs and garlands (empty for a city without them). */
+  neon: NeonLights;
   planner: Planner;
   /** Where the autopilot starts. */
   firstRoute: Route;
@@ -55,6 +58,8 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mat
   const signals = new TrafficSignals(city.signals);
   scene.add(signals.group);
   scene.add(createShopSigns(city.pois));
+  const neon = new NeonLights(city.signs ?? [], city.garlands ?? []);
+  scene.add(neon.group);
   scene.add(createBuildings(city.blds));
 
   const planner = new Planner(city);
@@ -79,5 +84,5 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mat
     roads: city.roads,
     names: city.streetNames,
   };
-  return { lamps, signals, planner, firstRoute, drive };
+  return { lamps, signals, neon, planner, firstRoute, drive };
 }

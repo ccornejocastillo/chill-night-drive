@@ -120,5 +120,7 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     cross,
     pois: filled.pois,
     lamps: [],
+    signs: filled.signs,
+    garlands: filled.garlands,
   };
 }

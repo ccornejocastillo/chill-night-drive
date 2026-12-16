@@ -35,6 +35,17 @@ export type Crossing = [x: number, z: number, angle: number, width: number, type
 /** Color: 0 food, 1 cafe, 2 pub/bar, 3 pharmacy, 4 bank/ATM, 5 shop. */
 export type Poi = [x: number, z: number, angle: number, color: number];
 
+/**
+ * A lit sign with a word on it (the neon district, Phase C.5). `angle` is the direction of the
+ * panel's width, as for `Poi`; the word reads from the side its front faces. Kind 0: a blade sticking
+ * out of a facade over the sidewalk, the word written top to bottom, readable from both sides along
+ * the street; kind 1: a panel on a roof edge facing the street. `y` is the panel's center height.
+ * `color` indexes the shop-sign palette; `flicker` makes it fail now and then.
+ */
+export type NeonSign = [x: number, z: number, angle: number, y: number, width: number, height: number, word: string, color: number, kind: 0 | 1, flicker: Flag];
+/** A string of light bulbs hung across a street, between two facades, sagging in the middle. */
+export type Garland = [x0: number, z0: number, x1: number, z1: number, y: number];
+
 export interface CityData {
   route: Flat;
   /** Street-name changes along `route`: [sample index, name]. */
@@ -56,4 +67,7 @@ export interface CityData {
   cross: Crossing[];
   pois: Poi[];
   lamps: Flat;
+  /** Generated cities only (optional, Santiago has none). */
+  signs?: NeonSign[];
+  garlands?: Garland[];
 }

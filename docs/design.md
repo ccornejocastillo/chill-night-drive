@@ -187,6 +187,8 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 | `cross` | `[x, z, angle, width, type, oneway]` | Type: `0` signalized, `1` zebra, `2` marked without signals. Unmarked crossings are excluded. |
 | `pois` | `[x, z, angle, color]` | Signs snapped to the nearest facade. |
 | `lamps` | flat | Street lamps mapped in OSM. |
+| `signs` | `[x, z, angle, y, width, height, word, color, kind, flicker]` | Generated cities only (optional). Lit signs with a word: kind `0` a blade sticking out of a facade, the word top to bottom; `1` a panel on a roof edge. `angle` is the panel's width direction (as for `pois`), `y` its center height, `color` an index into the shop-sign palette, `flicker` `1` if it fails now and then. |
+| `garlands` | `[x0, z0, x1, z1, y]` | Generated cities only (optional). Strings of bulbs hung across a street between two facades, at height `y`, sagging in the middle. |
 
 ### 4.4 Pipeline rules
 - **Building height:** use `height`. Otherwise use `building:levels × 3.2 + 1`. Otherwise use a per-kind default. A house taller than 12 m becomes apartments.
@@ -418,6 +420,8 @@ The city is still a `city.json` (§4.3), so every game system works unchanged. S
 3. **Closed network, tested** (done: `src/ts/gen/check.ts`). A check over the street graph as the game reads it (roads meet where they share a vertex): no dead ends and every point reachable from every other, respecting one-way streets. `npm run generate` fails if it does not hold, and a test runs it on the committed `data/lowlight/city.json` (Santiago fails it: the OSM crop cuts streets at its edge). Beyond the ring there is sea, hills or a wall of dark buildings, never the end of the world.
 4. **First city** (done, 2026-12-16). Lowlight, generated whole (its built districts cover about 4 km², less than the Santiago crop), is the city the game loads. Santiago is no longer played (no selector, no URL parameter); its data stays in `data/santiago/` as a reference. With it the on-screen OSM credit went too. Tuning it by driving it in both modes goes on.
 5. **Later:** the neon district (its own lights and signs), and elevation: a tunnel, roads over roads, hills. Elevation is a change to the `city.json` format (today the city is flat, §9), so it gets its own design first.
+   - **Neon district** (done, `props/neon.ts`; `signs` and `garlands` in `city.json`): blade signs out of most facades, a generic English word written top to bottom (BAR, HOTEL, KARAOKE…, no brands), readable from both sides along the street, with a pool of light on the sidewalk and a streak on the wet road; lit panels on the roofs of the taller buildings, facing the street; about one sign in eight fails now and then (off for a beat, a stutter), on the game clock; strings of bulbs across the narrow streets, hung between facades. Downtown gets a few blades and roof signs too. The words are drawn at load time into a canvas atlas (one cell per word), one instanced draw call per kind of sign.
+   - Still to come: the railway, beaches and coves, elevation.
 
 ### Phase 5 · Final look
 Frozen (2026-12-02) while Phase D was under way; the wet road was taken out of it on 2026-12-14, for the retro look.

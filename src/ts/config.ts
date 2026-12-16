@@ -330,6 +330,18 @@ export const SHOPS = {
   glow: { size: 5, height: 0.11, inner: 'rgba(255,255,255,0.32)' },
 };
 
+/** The neon district's own lights (Phase C.5): word signs and garlands. */
+export const NEON = {
+  /** Signs are lit at this fraction of their palette color (brighter than shop signs: they are the district's light). */
+  brightness: 0.9,
+  /** Atlas cell size in pixels: blades (word top to bottom) and roof panels. */
+  cell: { blade: [96, 384] as [number, number], roof: [512, 128] as [number, number] },
+  /** Panel color behind the letters (tinted by the sign's color, so it stays dark). */
+  panel: '#15121c',
+  /** Bulbs every `spacing` m, the middle `sag` m below the ends; points `size` m wide. */
+  garland: { spacing: 0.8, sag: 0.6, size: 0.5, warm: 0xffc070, wire: 0x0b0b10 },
+};
+
 export const DISTANCE = {
   /** Far city lights: candidates scattered on a ring around the camera, kept mostly to the west. */
   lights: { candidates: 7000, ring: [950, 1250] as [number, number], eastShare: 0.12, maxHeight: 55 },

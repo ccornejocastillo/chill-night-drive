@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RoadGraph } from '../route/graph';
 import { checkNetwork } from './check';
 import { generateCity } from './city';
+import { BLADE_WORDS, ROOF_WORDS } from './fill';
 import type { P } from './geom';
 import { parseSkeleton } from './skeleton';
 
@@ -53,6 +54,17 @@ describe('generateCity', () => {
     expect(city.route.length).toBeGreaterThan(400);
     expect(city.routeRoad.length).toBe(city.route.length / 2);
     expect(new RoadGraph(city).mainNodes.size).toBeGreaterThan(10);
+  });
+
+  it('puts word signs downtown, with generic words, above the sidewalk', () => {
+    const signs = city.signs ?? [];
+    expect(signs.length).toBeGreaterThan(0);
+    for (const [x, , , y, , h, word, , kind] of signs) {
+      // the test city's downtown is west of x = 0
+      expect(x < 5).toBe(true);
+      expect((kind === 0 ? BLADE_WORDS : ROOF_WORDS).includes(word)).toBe(true);
+      expect(y - h / 2 > 3).toBe(true);
+    }
   });
 
   it('keeps buildings off the streets', () => {
