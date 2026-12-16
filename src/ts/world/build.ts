@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { createBuildings } from '../city/buildings';
 import { ChannelMask, createChannels } from '../city/channels';
-import { createBridges, createParksAndWater, createSidewalks, waterMaterial } from '../city/ground';
+import { createBridges, createParksAndWater, createSeawalls, createSidewalks, seawallFootprints, waterMaterial } from '../city/ground';
 import { maskArea, roadMask } from '../city/mask';
 import { createRoads } from '../city/roads';
 import { CAR } from '../config';
@@ -48,6 +48,7 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mat
   scene.add(createChannels(city.rivers, water));
   scene.add(createSidewalks(city, mask));
   scene.add(createBridges(city));
+  scene.add(createSeawalls(city.seawalls ?? []));
   scene.add(createRoads(city.roads));
   // props keep off carriageways, channels and the water (a lamp beside a road on the shore would
   // otherwise stand in the sea)
@@ -85,7 +86,7 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mat
   const anyRoad = new RoadFinder(city.roads);
   const onRoad = (x: number, z: number) => anyRoad.onRoad(x, z, 0.5) || onBridge(x, z);
   const obstacles = new Obstacles(
-    city.blds.map((b) => b[1]),
+    [...city.blds.map((b) => b[1]), ...seawallFootprints(city.seawalls ?? [])],
     extent,
     (x, z) => mask.holeAt(x, z) && !onBridge(x, z),
     city.water,

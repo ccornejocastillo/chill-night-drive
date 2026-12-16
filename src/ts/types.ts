@@ -78,4 +78,6 @@ export interface CityData {
   places?: Place[];
   /** The outline of each piece of land (the island, its islets), for maps. */
   land?: Flat[];
+  /** Low walls between the seafront's sidewalk and the sea (polylines). */
+  seawalls?: Flat[];
 }

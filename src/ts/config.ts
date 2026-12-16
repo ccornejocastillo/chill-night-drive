@@ -235,6 +235,9 @@ export const CHANNELS = {
   waterLine: 0x2f8fd0,
 };
 
+/** The seafront's low wall (generated cities): height and thickness in meters, concrete and a faint light line on top. */
+export const SEAWALL = { height: 0.9, thickness: 0.4, color: 0x2a303c, glow: 0x0c0f16, line: 0x3fb8d8 };
+
 export const BRIDGES = {
   railHeight: 1,
   deckDepth: 1.3,
@@ -249,8 +252,8 @@ export const BRIDGES = {
 export const TREES = {
   /**
    * Atlas `trees.webp` (2560×1024), one painted tree per species, indexed by TreeKind. Bottom row:
-   * 0 jacaranda, 1 fan palm, 2 London plane, 3 conifer, 4 generic; top row (2026-12-16, night-tinted
-   * like the cabin): 5 Japanese black pine, 6 coconut palm, 7 cherry in bloom, 8 bamboo, 9 zelkova.
+   * 0 jacaranda, 1 fan palm, 2 London plane, 3 conifer, 4 generic; top row (2026-12-16, straight trunks and no
+   * roots, night-tinted like the cabin): 5 Japanese black pine, 6 coconut palm, 7 cherry in bloom, 8 bamboo, 9 zelkova.
    * u0–u1 is the tree's column, v0 its trunk base and v1 the top of its crown, height its typical
    * height in meters.
    */
@@ -260,11 +263,11 @@ export const TREES = {
     { u0: 0.423, u1: 0.5762, v0: 0, v1: 0.4922, height: 12.5 },
     { u0: 0.6473, u1: 0.7527, v0: 0, v1: 0.4912, height: 11 },
     { u0: 0.8199, u1: 0.9801, v0: 0, v1: 0.4922, height: 7.5 },
-    { u0: 0.0116, u1: 0.1897, v0: 0.529, v1: 0.9342, height: 8 },
-    { u0: 0.2415, u1: 0.3652, v0: 0.5301, v1: 0.9643, height: 11 },
-    { u0: 0.4089, u1: 0.5933, v0: 0.5279, v1: 0.9464, height: 7 },
-    { u0: 0.654, u1: 0.7554, v0: 0.5234, v1: 0.9475, height: 8 },
-    { u0: 0.8179, u1: 0.9799, v0: 0.5257, v1: 0.9531, height: 12 },
+    { u0: 0.033, u1: 0.171, v0: 0.5234, v1: 0.9699, height: 11 },
+    { u0: 0.2388, u1: 0.3598, v0: 0.5234, v1: 0.9587, height: 11 },
+    { u0: 0.4125, u1: 0.5915, v0: 0.5234, v1: 0.9297, height: 7 },
+    { u0: 0.6344, u1: 0.7661, v0: 0.5223, v1: 0.9609, height: 8 },
+    { u0: 0.8237, u1: 0.9754, v0: 0.5234, v1: 0.9542, height: 12 },
   ],
   atlasAspect: 2560 / 1024,
   /** Each tree is scaled by a random factor in this range, and tinted slightly lighter or darker. */

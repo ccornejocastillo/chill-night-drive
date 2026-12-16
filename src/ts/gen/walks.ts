@@ -54,3 +54,59 @@ export function sidewalks(streets: WalkStreet[]): Walk[] {
   });
   return out;
 }
+
+/** A road for the seafront: its center line, width and whether it is a bridge (which has railings). */
+export interface ShoreStreet {
+  pts: P[];
+  width: number;
+  bridge: boolean;
+}
+
+/** The seafront's sidewalk width (m), how far past the road's edge the sea must come to make one, and the sampling step. */
+const SEAFRONT = { walk: 3, reach: 9, step: 3, minRun: 6 };
+
+/**
+ * The seafront (a malecón): wherever a road without sidewalks runs with the sea a few meters past
+ * its edge, a sidewalk on that side and a low wall along the sidewalk's outer edge, between the
+ * street and the water. Cut where it would cross another road. `sea` says where the sea is.
+ */
+export function seafront(streets: ShoreStreet[], sea: (p: P) => boolean): { walks: Walk[]; walls: number[][] } {
+  const grid = new Grid<[P, P, number, number]>(20);
+  streets.forEach((s, i) => {
+    for (let k = 1; k < s.pts.length; k++) grid.addSegment(s.pts[k - 1], s.pts[k], [s.pts[k - 1], s.pts[k], s.width, i]);
+  });
+  const onOther = (p: P, own: number) => {
+    for (const [a, b, w, i] of grid.near(p[0], p[1], 20)) if (i !== own && closestOnSegment(p, a, b).d < w / 2 + 0.4) return true;
+    return false;
+  };
+  const walks: Walk[] = [];
+  const walls: number[][] = [];
+  streets.forEach((s, i) => {
+    if (s.bridge || s.pts.length < 2) return;
+    // the center line every few meters, so the three offset lines below stay side by side
+    const center: P[] = [s.pts[0]];
+    for (let k = 1; k < s.pts.length; k++) {
+      const n = Math.max(1, Math.round(dist(s.pts[k - 1], s.pts[k]) / SEAFRONT.step));
+      for (let j = 1; j <= n; j++) center.push(lerp(s.pts[k - 1], s.pts[k], j / n));
+    }
+    for (const side of [-1, 1]) {
+      const walk = offsetLine(center, side * (s.width / 2 + SEAFRONT.walk / 2));
+      const wall = offsetLine(center, side * (s.width / 2 + SEAFRONT.walk));
+      const probe = offsetLine(center, side * (s.width / 2 + SEAFRONT.reach));
+      let run: number[] = [];
+      const flush = () => {
+        if (run.length >= SEAFRONT.minRun) {
+          walks.push([SEAFRONT.walk, flat(run.map((k) => walk[k]))]);
+          walls.push(flat(run.map((k) => wall[k])));
+        }
+        run = [];
+      };
+      for (let k = 0; k < center.length; k++) {
+        if (sea(probe[k]) && !onOther(walk[k], i) && !onOther(wall[k], i)) run.push(k);
+        else flush();
+      }
+      flush();
+    }
+  });
+  return { walks, walls };
+}

@@ -7,7 +7,7 @@ import { initialRoute } from './route';
 import type { Skeleton } from './skeleton';
 import { buildStreets } from './streets';
 import { junctionControls } from './traffic';
-import { sidewalks } from './walks';
+import { seafront, sidewalks } from './walks';
 import { Water } from './water';
 
 // The city generator (docs/design.md §7, Phase C): from a hand-drawn skeleton to a city.json the
@@ -103,6 +103,13 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     })),
   );
 
+  // the seafront: a sidewalk and a low wall between a shore road and the sea
+  const front = seafront(
+    roads.map(([width, f, , , , , , bridge], i) => ({ pts: pts(f), width, bridge: bridge === 1 || kinds[i].sidewalks !== 'none' })),
+    (p) => !water.onLand(p),
+  );
+  walks.push(...front.walks);
+
   const streets: Street[] = roads.map(([width, f], i) => ({ pts: pts(f), width, sidewalks: kinds[i].sidewalks !== 'none' }));
   const filled = fill(sk.districts, streets, water, random, sand, beaches);
   const boats = boatsAlong(sk, (p) => !water.onLand(p), random);
@@ -147,5 +154,6 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     boats,
     places,
     land: sk.sea.slice(1).map(flat),
+    seawalls: front.walls,
   };
 }
