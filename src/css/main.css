@@ -26,8 +26,6 @@ canvas { display: block; }
 #hud h1 { margin: 0 0 2px; font-size: 16px; font-weight: 600; color: #fff; }
 #hud p { margin: 0; font-size: 13px; color: #a9c7e0; }
 #msg { position: fixed; inset: 0; display: grid; place-items: center; color: #a9c7e0; font-size: 14px; pointer-events: none; z-index: 3; }
-#osm { position: fixed; right: 10px; bottom: 8px; font-size: 11px; color: #8fa8c4; z-index: 3; }
-#osm a { color: #a9d8f0; }
 #hud { max-width: min(340px, calc(100vw - 32px)); transition: opacity 0.4s, visibility 0s; z-index: 3; }
 /* visibility (after the fade) also takes the hidden panel out of the Tab order */
 #hud.hidden { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
@@ -106,8 +104,7 @@ canvas { display: block; }
   pointer-events: auto;
 }
 #arrows .left { left: max(14px, env(safe-area-inset-left)); }
-/* the right pair sits a little higher, clear of the OpenStreetMap credit */
-#arrows .right { right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 22px); flex-direction: column; }
+#arrows .right { right: max(14px, env(safe-area-inset-right)); flex-direction: column; }
 #arrows button {
   width: 64px;
   height: 64px;

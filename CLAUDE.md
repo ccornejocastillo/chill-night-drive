@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**chill-night-drive**: a chill night-driving game through real cities (OpenStreetMap) in TypeScript + Three.js. It is built with esbuild and deployed to GitHub Pages (`https://ccornejocastillo.github.io/chill-night-drive/`) by a GitHub Action.
+**chill-night-drive**: a chill night-driving game through Lowlight, a city of our own generated from a hand-drawn skeleton, in TypeScript + Three.js. It is built with esbuild and deployed to GitHub Pages (`https://ccornejocastillo.github.io/chill-night-drive/`) by a GitHub Action.
 
 **Before changing anything, read `docs/design.md`.** It covers:
 - the vision and the stack
@@ -32,7 +32,7 @@
   - magenta `#FF00FF` for screens
   - related pieces in a single image
 - **`city.json` format changes:** update the table in `docs/design.md` §4.3 and `src/ts/types.ts`, and regenerate the data.
-- **Credits:** keep the OpenStreetMap credit visible.
+- **Credits:** the game uses no OpenStreetMap data, so it shows no OSM credit. If a city from OSM is played again (Phase 7), its credit must be visible on screen while it is.
 
 ## Git
 - Work phase by phase (`docs/design.md` §7): one commit per push, each push leaves the published site working.

@@ -1,6 +1,6 @@
 # chill-night-drive · Project Design
 
-A chill, scoreless night-driving game, first-person from inside a car, through **real streets** taken from OpenStreetMap. It runs in the browser (TypeScript + Three.js) and is published as a static site on GitHub Pages.
+A chill, scoreless night-driving game, first-person from inside a car, through **Lowlight**, a city of our own generated from a hand-drawn skeleton (until 2026-12-16, Santiago's real streets from OpenStreetMap). It runs in the browser (TypeScript + Three.js) and is published as a static site on GitHub Pages.
 
 Repository: `chill-night-drive`. Published at `https://ccornejocastillo.github.io/chill-night-drive/`.
 
@@ -11,7 +11,7 @@ This document describes what the game is, how it is built, and the order in whic
 ## 1. Vision
 
 - **Chill, not competitive.** No score, crashes, traffic or goals. You drive, look at the city and listen to music.
-- **Real cities.** Streets, buildings, trees, traffic lights, crossings, bridges and rivers come from OpenStreetMap. Anything invented (filler buildings, extra trees in parks) is flagged as such.
+- **Our own city.** Lowlight is designed for the game (Phase C): a hand-drawn skeleton of coast, roads and districts, filled in by a generator. Santiago, from OpenStreetMap, was the city until then and stays in `data/santiago/` as a reference.
 - **Look.** An 80s city-pop night photo (since 2026-12; before, a warm amber night):
   - dark blue base
   - cyan light (windows, street lamps) with red accents (traffic lights, tail lights)
@@ -22,7 +22,7 @@ This document describes what the game is, how it is built, and the order in whic
 ### Principles
 1. Every push leaves the game working.
 2. Light build, same setup as `listening-map-site`: dependencies come from npm, and **esbuild** bundles `src/` into `dist/`. A GitHub Action builds and deploys `dist/` to Pages. There is no framework and no config file beyond `package.json`.
-3. City data is prepared offline with Python (`tools/`). The browser only reads `city.json`. Later (Phase 7) it can also be generated in the browser.
+3. City data is prepared offline (`tools/`: the Lowlight generator in TypeScript, the old OSM pipeline in Python). The browser only reads `city.json`. Later (Phase 7) it can also be generated in the browser.
 4. Performance first:
    - merge geometry per material
    - use `InstancedMesh` for anything repeated
@@ -303,7 +303,7 @@ Earlier ideas: a 2.3 × 1.9 km coastal city after Viña del Mar and Providencia 
   - the gauges are backlit: a faint green glow over each dial, and the needles glow.
 
 ### 5.6 Minimap
-- **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`), over the OpenStreetMap credit. On a touchscreen in Drive mode it moves left of the accelerate and brake buttons.
+- **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`), in the corner. On a touchscreen in Drive mode it moves left of the accelerate and brake buttons.
 - **What:** streets, parks and water within 200 m, heading up around the car in the middle, the route in yellow (Relaxed). The speed-limit sign sits on its rim and the current street name under it.
 - **Why:** the cockpit is now a 1980s Japanese sedan (2026-12-16, §5.5), which has no touchscreen. The modern car screen with its Map and Music tabs is gone.
 - **Music (hidden for now):** the YouTube player lived on the car screen, so it is hidden until it has a new place, maybe the radio-cassette's display. The code stays (`screen/music.ts`, `link.ts`, `youtube.ts`) and its rules still apply when it comes back:
@@ -407,7 +407,7 @@ Goal: let the player drive the car, as an alternative to the autopilot. Phase 5 
 
 ### Phase C · Our own city
 Goal: a fictional city designed for the game, instead of a crop of a real one (decided 2026-12-02, see §8.1). Why: control of the mood (long avenues, a curved coast road, a neon district), streets designed for driving (no awkward corners or tight L-turns), size and density we choose, complete data (every street has a speed limit, every building a height), and a closed street network: the OSM crop cuts every street that crosses its edge, so the car can reach the end of a street and find nothing.
-The city is still a `city.json` (§4.3), so every game system works unchanged. Santiago stays in `data/` as an alternative city.
+The city is still a `city.json` (§4.3), so every game system works unchanged. Santiago stays in `data/` as a reference.
 1. **Skeleton format** (§4.5; first sketch, Lowlight, done). The hand-designed part: coastline and sea, a ring road that encloses the city, the main avenues (name, lanes, speed limit) and the districts (polygons with a kind: downtown, residential, coast, park, later neon). GeoJSON with our own properties, so it can be drawn in any GeoJSON editor (geojson.io, JOSM) and diffed in git: `data/<city>/skeleton.geojson`.
 2. **Generator** (done: `src/ts/gen/`, `npm run generate -- data/lowlight/skeleton.geojson data/lowlight/city.json`; try it with `?city=lowlight`). From the skeleton to a `city.json`, with seeded random numbers (the same skeleton and seed always give the same city):
    - **Streets** (`streets.ts`, `network.ts`): the skeleton's roads, plus each built district's edge and a street grid at the district's angle (spacing and width by kind: tight in the neon district, wide in the harbor). Everything goes into a planar graph where every crossing is a vertex both streets share, as in OSM. Local streets that run alongside another street are dropped, about 12% of the rest are dropped at random for longer blocks, local dead ends are pruned and only the connected network is kept. Stretches over water become bridges.
@@ -416,7 +416,7 @@ The city is still a `city.json` (§4.3), so every game system works unchanged. S
    - **The rest:** sidewalks (as the OSM pipeline cuts them), traffic lights and signalized crossings on every arm of the junctions of main roads (and of avenues with local streets downtown, at most one every 150 m), the sea as quads along each coast as far as the next land, lakes and rivers, and the initial route. Lamps are placed by the game along every street, as for any city.
    - Not yet: the railway, beaches, elevation (the expressway and the volcano are flat for now, step 5).
 3. **Closed network, tested** (done: `src/ts/gen/check.ts`). A check over the street graph as the game reads it (roads meet where they share a vertex): no dead ends and every point reachable from every other, respecting one-way streets. `npm run generate` fails if it does not hold, and a test runs it on the committed `data/lowlight/city.json` (Santiago fails it: the OSM crop cuts streets at its edge). Beyond the ring there is sea, hills or a wall of dark buildings, never the end of the world.
-4. **First city.** Lowlight, generated whole (its built districts cover about 4 km², less than the Santiago crop); it becomes the default. Tune it by driving it in both modes. How to pick Santiago instead is decided here.
+4. **First city** (done, 2026-12-16). Lowlight, generated whole (its built districts cover about 4 km², less than the Santiago crop), is the city the game loads. Santiago is no longer played (no selector, no URL parameter); its data stays in `data/santiago/` as a reference. With it the on-screen OSM credit went too. Tuning it by driving it in both modes goes on.
 5. **Later:** the neon district (its own lights and signs), and elevation: a tunnel, roads over roads, hills. Elevation is a change to the `city.json` format (today the city is flat, §9), so it gets its own design first.
 
 ### Phase 5 · Final look
@@ -451,13 +451,12 @@ Measure the frame rate on a phone first, and do it when a city large enough asks
 Ideas that are not committed to any phase yet. Each one gets decided later, with its own design notes.
 
 ### 8.1 Our own city
-**Decided (2026-12-02):** build our own city, a fictional one designed for the game's mood, as Phase C. It is made from a hand-drawn skeleton (coast, ring road, avenues, districts) plus a generator that fills the districts. Real cities stay as an alternative: Santiago remains in `data/`, and Phase 7 (a city from OSM for an address the user types) still applies.
+**Decided (2026-12-02):** build our own city, a fictional one designed for the game's mood, as Phase C. It is made from a hand-drawn skeleton (coast, ring road, avenues, districts) plus a generator that fills the districts. Real cities stay as an alternative: Santiago remains in `data/` (since 2026-12-16 as a reference only, not played), and Phase 7 (a city from OSM for an address the user types) still applies.
 
 **What keeps both working:** the game only reads `city.json` (§4.3). Changes to the format should not depend on OSM-only details.
 
 ## 9. Known issues
 - Flat terrain: no hills or slopes.
-- Streets that cross the edge of the OSM crop just end; Phase C's closed network fixes this for our own city.
 - Road widths without `lanes` are approximate, so some sidewalks or trees can look slightly off.
 - Some chained routes are short in areas with few avenues.
 - YouTube is blocked in the Claude preview.
@@ -466,6 +465,6 @@ Ideas that are not committed to any phase yet. Each one gets decided later, with
 - The cyan highlight on the steering-wheel rim rotates with the wheel (prototype; revisit in Phase 2).
 
 ## 10. Licenses and credits
-- Data © OpenStreetMap contributors (ODbL): keep the credit visible on screen.
+- The game uses no OpenStreetMap data and shows no OSM credit. `data/santiago/` (a reference, not played) is © OpenStreetMap contributors (ODbL), credited in the README; a city from OSM played again (Phase 7) shows its credit on screen.
 - YouTube: follow the IFrame Player API terms (visible player, minimum size).
 - No commercial logos or brand names on signs.
