@@ -65,14 +65,19 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mat
   const planner = new Planner(city);
   const firstRoute = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
 
-  // Drive mode: the car goes anywhere but through buildings, ponds, trunks, poles, channels (bridges
-  // span them) and the end of the map
+  // Drive mode: the car goes anywhere but through buildings, water, trunks, poles, channels (bridges
+  // span the water and the channels) and the end of the map
   const bridges = new RoadFinder([
     ...city.roads.filter((r) => r[7]),
     ...city.foot.filter((f) => f[2]).map(([w, flat]): Road => [w, flat, 0, 1, 0, 0, 0, 1]),
   ]);
-  const obstacles = new Obstacles([...city.blds.map((b) => b[1]), ...city.water], cityExtent(city.roads), (x, z) =>
-    mask.holeAt(x, z) && !bridges.onRoad(x, z, 0.5),
+  const onBridge = (x: number, z: number) => bridges.onRoad(x, z, 0.5);
+  const obstacles = new Obstacles(
+    city.blds.map((b) => b[1]),
+    cityExtent(city.roads),
+    (x, z) => mask.holeAt(x, z) && !onBridge(x, z),
+    city.water,
+    onBridge,
   );
   obstacles.addPoints(trees.trunks, CAR.trunkRadius);
   obstacles.addPoints(signals.poles, CAR.poleRadius);

@@ -63,7 +63,8 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     return `${NAMES[i % NAMES.length]}${SUFFIX[Math.floor(i / NAMES.length) % SUFFIX.length]}`;
   };
   const water = new Water(sk);
-  const net = buildStreets(sk, random, nextName);
+  // local streets stay on land: the sea and the lakes cut them, rivers do not (they get bridges)
+  const net = buildStreets(sk, random, nextName, (p) => water.onLand(p) && !sk.lakes.some((r) => inPolygon(p, r)));
   const built = sk.districts.filter((d) => d.kind !== 'park');
   const inBuilt = (p: P) => built.some((d) => inPolygon(p, d.ring));
 
