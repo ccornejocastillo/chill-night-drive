@@ -346,6 +346,24 @@ export const SHOPS = {
   glow: { size: 5, height: 0.11, inner: 'rgba(255,255,255,0.32)' },
 };
 
+/**
+ * Boats and piers (Phase C.5). Boat sizes are fractions of its length: the hull sits `waterline` m
+ * above the ground (the water's surface), the mast reaches `mast` × length. Masthead lights and pier
+ * lanterns are additive points `lightSize` m wide.
+ */
+export const BOATS = {
+  hull: 0x1c2433,
+  cabin: 0x56627a,
+  waterline: 0.05,
+  mast: 0.55,
+  light: 0xffd29a,
+  /** Cabin windows, lit warm, and the streaks of all these lights on the water (as WET's gains). */
+  window: 0xffb870,
+  lightSize: 1.4,
+  lantern: { spacing: 10, height: 1.6, color: 0xffc070 },
+  streaks: 1.4,
+};
+
 /** The neon district's own lights (Phase C.5): word signs and garlands. */
 export const NEON = {
   /** Signs are lit at this fraction of their palette color (brighter than shop signs: they are the district's light). */

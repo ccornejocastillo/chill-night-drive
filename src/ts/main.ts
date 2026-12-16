@@ -162,6 +162,7 @@ function follow(s: Session, w: World, now: number, dt: number) {
   cam.getWorldDirection(forward);
   const light = cabinLight(w.lamps.bulbs, cam.position.x, cam.position.z, forward.x, forward.z);
   w.neon.update(s.clock);
+  w.boats.update(s.clock);
   const manual = s.manual;
   if (manual) {
     const { car } = manual;

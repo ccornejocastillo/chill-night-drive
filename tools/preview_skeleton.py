@@ -4,7 +4,7 @@
     python3 tools/preview_skeleton.py data/<city>/skeleton.geojson preview.png
 
 Sea, lakes, rivers and districts are filled by kind, roads are drawn as wide as their lanes and labeled, and
-railways are dashed. Road ends that do not meet another road are circled in red: the network must be closed
+railways are dashed, beaches are sand along the coast and piers brown lines out over the water. Road ends that do not meet another road are circled in red: the network must be closed
 (no dead ends). District corners in the sea are marked with a red cross: districts stay on land.
 """
 
@@ -19,6 +19,8 @@ FILL = {"sea": (24, 58, 110), "lake": (30, 74, 130), "park": (22, 70, 52), "resi
 LAND = (30, 36, 44)
 ROAD = {"ring": (120, 210, 240), "coastal": (150, 230, 250), "expressway": (255, 170, 90), "avenue": (210, 220, 235), "mountain": (190, 230, 150)}
 RAIL = (230, 120, 150)
+SAND = (196, 170, 110)
+PIER = (150, 120, 90)
 
 
 def meters(lonlat):
@@ -56,7 +58,8 @@ def main() -> None:
     lines = [(f["properties"], meters(f["geometry"]["coordinates"])) for f in feats if f["geometry"]["type"] == "LineString"]
     rivers = [(p, pts) for p, pts in lines if p["kind"] == "river"]
     rails = [(p, pts) for p, pts in lines if p["kind"] == "rail"]
-    roads = [(p, pts) for p, pts in lines if p["kind"] not in ("river", "rail")]
+    shore = [(p, pts) for p, pts in lines if p["kind"] in ("beach", "pier")]
+    roads = [(p, pts) for p, pts in lines if p["kind"] not in ("river", "rail", "beach", "pier")]
     land = [p for props, rings in areas for r in (rings[1:] if props["kind"] == "sea" else rings) for p in r]
     xs = [x for _, pts in roads for x, _ in pts] + [x for x, _ in land]
     zs = [z for _, pts in roads for _, z in pts] + [z for _, z in land]
@@ -83,6 +86,11 @@ def main() -> None:
             g.text(px((cx, cz)), f'{props["name"]} ({props["kind"]}{grid})', fill=(150, 160, 190), font=font, anchor="mm")
     for props, pts in rivers:
         g.line([px(p) for p in pts], fill=FILL["sea"], width=max(2, int(props.get("width", 20) * args.scale)), joint="curve")
+    # beaches (a line along the coast, sand inland of it) and piers, before the roads
+    for props, pts in shore:
+        sand = props["kind"] == "beach"
+        width = max(2, int(props.get("width", 3) * args.scale)) if sand else max(2, int(4 * args.scale))
+        g.line([px(p) for p in pts], fill=SAND if sand else PIER, width=width)
     for props, pts in rails:
         # dashes every ~60 m, so a railway does not read as a road (its ends are stations, not dead ends)
         for k, (a, b) in enumerate(zip(pts, pts[1:])):

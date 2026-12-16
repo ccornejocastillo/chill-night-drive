@@ -45,6 +45,8 @@ export type Poi = [x: number, z: number, angle: number, color: number];
 export type NeonSign = [x: number, z: number, angle: number, y: number, width: number, height: number, word: string, color: number, kind: 0 | 1, flicker: Flag];
 /** A string of light bulbs hung across a street, between two facades, sagging in the middle. */
 export type Garland = [x0: number, z0: number, x1: number, z1: number, y: number];
+/** A boat on the water: center, heading of the bow (radians, as a road's direction) and length in meters. */
+export type Boat = [x: number, z: number, angle: number, length: number];
 
 export interface CityData {
   route: Flat;
@@ -70,4 +72,5 @@ export interface CityData {
   /** Generated cities only (optional, Santiago has none). */
   signs?: NeonSign[];
   garlands?: Garland[];
+  boats?: Boat[];
 }
