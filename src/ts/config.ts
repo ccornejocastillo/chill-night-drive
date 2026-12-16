@@ -114,12 +114,14 @@ export const LOOKS = {
 export type LookName = keyof typeof LOOKS;
 
 export const BUILDINGS = {
-  /** Per kind: 0 house, 1 apartments, 2 office/commercial, 3 civic. Emissive drives how bright windows glow. */
+  /** Per kind: 0 house, 1 apartments, 2 office/commercial, 3 civic, 4 shophouse. Emissive drives how bright windows glow. */
   kinds: [
     { color: 0x120d12, emissive: 2.2, roughness: 0.9 },
     { color: 0x090d16, emissive: 2.4, roughness: 0.85 },
     { color: 0x071224, emissive: 2.0, roughness: 0.35 },
     { color: 0x161014, emissive: 2.0, roughness: 0.9 },
+    // the neon district's narrow shops: dim, so the signs carry the light
+    { color: 0x0d0a12, emissive: 1.3, roughness: 0.85 },
   ],
   /** Apartment and office buildings this tall or taller are towers: many small windows, mostly cool. */
   tower: { minHeight: 28, color: 0x060a14, emissive: 2.4, roughness: 0.5 },

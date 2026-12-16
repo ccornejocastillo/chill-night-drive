@@ -178,7 +178,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 | `streetNames` | `[string]` | Street names. |
 | `foot` | `[width, flat, bridge, isSidewalk]` | Paths, pedestrian streets, steps, footbridges. `isSidewalk = footway=sidewalk`. |
 | `walks` | `[width, flat]` | **Generated** sidewalks on both sides of streets. Already cut at intersections, over channels, and where a mapped sidewalk exists. |
-| `blds` | `[height, flat, kind]` | Kind: `0` house, `1` apartments, `2` office/commercial, `3` civic. Includes filler buildings. |
+| `blds` | `[height, flat, kind]` | Kind: `0` house, `1` apartments, `2` office/commercial, `3` civic, `4` shophouse (generated cities: a shop front lit at street level, dim above). Includes filler buildings. |
 | `parks` | `[kind, flat]` | Squares, parks, grass. |
 | `water` | `[flat]` | Still water (ponds). Rivers and canals are separate. |
 | `rivers` | `[width, flat, depth]` | Open channels (Mapocho 36 m / 5 m, canal 11 m / 3.5 m). Culverted ones are excluded. |

@@ -42,7 +42,7 @@ export const STYLES: Record<Exclude<DistrictKind, 'park'> | 'countryside', Style
     width: [8, 15],
     depth: [12, 20],
     setback: 0,
-    height: (r) => [9 + 24 * r() ** 1.5, 2],
+    height: (r) => [9 + 24 * r() ** 1.5, 4],
     shops: 0.75,
     fill: 1 / 260,
   },
@@ -204,8 +204,8 @@ export function fill(districts: District[], streets: Street[], water: Water, ran
           const front = off - d / 2;
           if (h && signs && h > 7 && random() < signs.blade) {
             // a blade: out of the facade over the sidewalk, somewhere along the building, from the first floor up
-            const bw = 0.9 + random() * 0.4;
-            const bh = Math.min(7, h - 3.5, 3 + random() * 4);
+            const bw = 1.2 + random() * 0.5;
+            const bh = Math.min(9, h - 3.5, 4 + random() * 5);
             const along = (random() - 0.5) * Math.max(0, w - 2);
             const at2 = lerp(a, b, Math.min(1, Math.max(0, (t + w / 2 + along) / len)));
             const o = front - bw / 2 - 0.1;

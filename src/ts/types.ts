@@ -19,8 +19,8 @@ export type Road = [
 export type Foot = [width: number, flat: Flat, bridge: Flag, isSidewalk: Flag];
 export type Walk = [width: number, flat: Flat];
 
-/** 0 house, 1 apartments, 2 office/commercial, 3 civic. */
-export type BuildingKind = 0 | 1 | 2 | 3;
+/** 0 house, 1 apartments, 2 office/commercial, 3 civic, 4 shophouse (generated: shops lit at street level, dim above). */
+export type BuildingKind = 0 | 1 | 2 | 3 | 4;
 export type Building = [height: number, flat: Flat, kind: BuildingKind];
 
 export type Park = [kind: number, flat: Flat];

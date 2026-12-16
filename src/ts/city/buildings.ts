@@ -79,6 +79,23 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
     }
     g.fillStyle = 'rgba(120,180,255,0.08)';
     for (let x = 0; x < 256; x += 8) g.fillRect(x, 0, 1, 512);
+  } else if (kind === 4) {
+    // shophouses (the neon district): a lit shop front at street level, half of them shuttered,
+    // and only a few small windows above. Texture v runs up from the ground at ~4.7 px per meter,
+    // so the shop front is the bottom 3.2 m of the canvas.
+    g.fillStyle = '#0a0810';
+    g.fillRect(0, 0, 256, 512);
+    for (let x = 0; x < 256; x += 32) {
+      if (R() < 0.45) continue;
+      g.fillStyle = R() < 0.75 ? warm(0.75 + R() * 0.25) : vivid(0.7);
+      g.fillRect(x + 2, 512 - 13, 28, 10);
+    }
+    for (let y = 0; y < 30; y++)
+      for (let x = 0; x < 16; x++)
+        if (R() < 0.07) {
+          g.fillStyle = R() < 0.8 ? warm(0.35 + R() * 0.3) : vivid(0.5);
+          g.fillRect(x * 16 + 4, y * 16 + 4, 7, 6);
+        }
   } else {
     // civic (universities, churches, public buildings): facade lit from below
     const gr = g.createLinearGradient(0, 512, 0, 0);
@@ -112,8 +129,8 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
 export function createBuildings(blds: Building[]): THREE.Group {
   const group = new THREE.Group();
   // one bucket per kind, plus towers last
-  const buckets: THREE.BufferGeometry[][] = [[], [], [], [], []];
-  const TOWER = 4;
+  const buckets: THREE.BufferGeometry[][] = [[], [], [], [], [], []];
+  const TOWER = 5;
   const crowns: THREE.BufferGeometry[] = [];
   const beacons: THREE.Vector3[] = [];
 
