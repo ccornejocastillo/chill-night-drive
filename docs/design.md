@@ -75,7 +75,7 @@ This document describes what the game is, how it is built, and the order in whic
 │     ├─ main.css          # entry point: @imports the rest
 │     ├─ hud.css           # top panel and messages
 │     └─ minimap.css       # round minimap
-├─ assets/                 # cabin*.webp, wheel.webp, trees.webp, lamps.webp, signals.webp
+├─ assets/                 # cabin9.webp, wheel9.webp, trees.webp, lamps.webp, signals.webp
 ├─ data/
 │  └─ santiago/city.json   # one folder per city
 ├─ tools/
@@ -272,20 +272,20 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 - **Camera:** at 1.15 m height, offset into the lane, with slight body roll, looking level 16 m ahead (it looked slightly up until 2026-12; level shows more of the wet road). The steering wheel follows the curvature.
 
 ### 5.5 Cockpit (SVG 1376×768 coordinates)
-- **Base image:** `cabin8.webp`, with the windows keyed out and the screen painted dark.
-- **Gauges:** centers at (416, 562) and (573, 565). Needles follow speed.
-- **Steering wheel:** `wheel.webp`, drawn as a perfect circle. It rotates as a circle, and an outer group squashes it into the perspective ellipse: `translate(465 720) scale(0.834 0.992)`.
+- **The car:** a 1980s Japanese sedan, left-hand drive (since 2026-12-16; before, a modern car with a touchscreen). Two Nano Banana images (§6): the cabin without its steering wheel, and the wheel alone, front on.
+- **Base image:** `cabin9.webp`: the windows keyed out, the radio-cassette's display painted dark (`key_asset.py --screen`), then tinted for the night (RGB × 0.62, 0.70, 0.86), since the cockpit is not color-graded.
+- **Gauges:** speedometer at (530, 495), 0–140 km/h from −123° to +98° (Nano Banana painted 0…100, 100, 120; the last two labels were repainted as 120 and 140); tachometer at (661, 495), from −123° to +123° (degrees clockwise from up, read off the painted dials). Needles follow speed.
+- **Steering wheel:** `wheel9.webp` (same tint), drawn as a perfect circle centered on the column's hub. It rotates as a circle, and an outer group squashes it into the perspective ellipse: `translate(581 601) scale(1.04 0.94)`.
 - **Mirrors:** fake receding lights driven by speed, clipped to:
-  - the rear-view mirror glass (776–1036, 158–227)
-  - the side mirror glass (34–182, 403–495)
+  - the rear-view mirror glass (818–1080, 117–180)
+  - the side mirror glass (43–190, 372–458)
 
-  The clip paths are traced from the glass in `cabin8.webp`; retrace them if the cockpit image changes.
-- **Touchscreen:** guide rect (716, 536, 251×194). The HTML is scaled to it and clipped with a trapezoid `clip-path`.
+  The clip paths are traced from the glass in `cabin9.webp`; retrace them if the cockpit image changes.
 
 ### 5.6 Minimap
 - **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`), over the OpenStreetMap credit. On a touchscreen in Drive mode it moves left of the accelerate and brake buttons.
 - **What:** streets, parks and water within 200 m, heading up around the car in the middle, the route in yellow (Relaxed). The speed-limit sign sits on its rim and the current street name under it.
-- **Why:** the cockpit is becoming a 1980s Japanese sedan (2026-12-15), which has no touchscreen. The modern car screen with its Map and Music tabs is gone.
+- **Why:** the cockpit is now a 1980s Japanese sedan (2026-12-16, §5.5), which has no touchscreen. The modern car screen with its Map and Music tabs is gone.
 - **Music (hidden for now):** the YouTube player lived on the car screen, so it is hidden until it has a new place, maybe the radio-cassette's display. The code stays (`screen/music.ts`, `link.ts`, `youtube.ts`) and its rules still apply when it comes back:
   - the link is pasted by the player and lasts for the visit; a playlist, a single video or a video inside a playlist;
   - the player stays visible, with no controls over the video; playback starts from a user action; minimum size 200×200 px.
@@ -343,7 +343,7 @@ Goal: an endless drive through Santiago, still without the cockpit.
 
 ### Phase 2 · Cockpit
 Goal: you are inside the car.
-1. Cockpit overlay (`cabin8.webp`) and the shared 1376×768 framing (§5.5).
+1. Cockpit overlay (`cabin8.webp`, replaced by `cabin9.webp` in 2026-12) and the shared 1376×768 framing (§5.5).
 2. Steering wheel and gauge needles.
 3. Mirrors with fake receding lights.
 4. Touchscreen with the Map tab (street map, route, current street name, speed-limit sign) and the New route button. The street name lives only on this screen, not over the windshield.

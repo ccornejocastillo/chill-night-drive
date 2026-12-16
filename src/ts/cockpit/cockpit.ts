@@ -85,13 +85,13 @@ export class Cockpit {
     }
   }
 
-  /** Speedometer from 0 to 120 km/h; the tachometer climbs through a gear every 20 km/h. */
+  /** Speedometer from 0 to 140 km/h; the tachometer climbs through a gear every 20 km/h. */
   private drawNeedles(kmh: number) {
-    const { speedo, tacho, needleSweep } = COCKPIT;
-    const angle = (f: number) => (-needleSweep / 2 + needleSweep * clamp(f, 0, 1)).toFixed(1);
-    this.speedoEl.setAttribute('transform', `rotate(${angle(kmh / speedo.maxKmh)} ${speedo.x} ${speedo.y})`);
+    const { speedo, tacho } = COCKPIT;
+    const angle = (g: { from: number; to: number }, f: number) => (g.from + (g.to - g.from) * clamp(f, 0, 1)).toFixed(1);
+    this.speedoEl.setAttribute('transform', `rotate(${angle(speedo, kmh / speedo.maxKmh)} ${speedo.x} ${speedo.y})`);
     const gear = Math.min(5, 1 + Math.floor(kmh / 20));
     const rpm = kmh < 2 ? 0.12 : 0.22 + Math.min(1, (kmh - (gear - 1) * 20) / 20) * 0.55;
-    this.tachoEl.setAttribute('transform', `rotate(${angle(rpm)} ${tacho.x} ${tacho.y})`);
+    this.tachoEl.setAttribute('transform', `rotate(${angle(tacho, rpm)} ${tacho.x} ${tacho.y})`);
   }
 }

@@ -388,11 +388,12 @@ export const CAR = {
 };
 
 export const COCKPIT = {
-  /** Gauge centers in the 1376×768 cockpit frame. */
-  speedo: { x: 416, y: 562, maxKmh: 120 },
-  tacho: { x: 573, y: 565 },
-  /** Needle sweep: from -125° (zero) to +125° (full scale). */
-  needleSweep: 250,
+  /**
+   * Gauges in the 1376×768 cockpit frame: center, and the needle's angle at zero and at full scale
+   * (degrees clockwise from straight up), read off the painted dials.
+   */
+  speedo: { x: 530, y: 495, maxKmh: 140, from: -123, to: 98 },
+  tacho: { x: 661, y: 495, from: -123, to: 123 },
   /** Steering wheel angle = road curvature ahead × gain, clamped (radians). */
   steerGain: 3.2,
   maxSteer: 1.1,
@@ -402,8 +403,8 @@ export const COCKPIT = {
   needle: '#ff6a3d',
   needleOverLimit: '#ffc83a',
   /** Mirror reflections: vanishing point (frame pixels), projection scale and number of lights. */
-  rearMirror: { vanish: [906, 194] as [number, number], focal: 34, count: 26 },
-  sideMirror: { vanish: [176, 452] as [number, number], focal: 26, count: 18 },
+  rearMirror: { vanish: [949, 168] as [number, number], focal: 32, count: 26 },
+  sideMirror: { vanish: [182, 432] as [number, number], focal: 26, count: 18 },
 };
 
 export const MINIMAP = {

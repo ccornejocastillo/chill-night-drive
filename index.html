@@ -17,30 +17,30 @@
   </div>
   <div id="cockpit" aria-hidden="true">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">
-      <image href="assets/cabin8.webp" x="0" y="0" width="1376" height="768"/>
-      <!-- mirrors: a dark tint and fake receding lights, clipped to the mirror glass (traced from cabin8.webp) -->
-      <clipPath id="rvClip"><path d="M1035,208 L1027,174 L1019,166 L967,161 L906,158 L792,166 L785,171 L777,200 L776,212 L782,218 L805,221 L862,225 L919,226 L1027,219 L1033,215 Z"/></clipPath>
+      <image href="assets/cabin9.webp" x="0" y="0" width="1376" height="768"/>
+      <!-- mirrors: a dark tint and fake receding lights, clipped to the mirror glass (traced from cabin9.webp) -->
+      <clipPath id="rvClip"><path d="M828,117 L1070,117 L1079,126 L1080,171 L1071,180 L827,180 L818,171 L818,126 Z"/></clipPath>
       <g clip-path="url(#rvClip)">
-        <rect x="770" y="152" width="272" height="80" fill="#0a1226" opacity="0.55"/>
+        <rect x="814" y="112" width="270" height="72" fill="#0a1226" opacity="0.5"/>
         <g id="rvLights"></g>
-        <path d="M840,158 L880,158 L833,227 L793,227 Z" fill="#cfe8ff" opacity="0.06"/>
+        <path d="M900,117 L940,117 L893,180 L853,180 Z" fill="#cfe8ff" opacity="0.06"/>
       </g>
-      <clipPath id="smClip"><path d="M175,406 L171,403 L132,404 L99,408 L53,417 L40,428 L34,437 L34,446 L39,463 L48,480 L58,485 L118,492 L146,494 L164,493 L173,483 L177,472 L181,451 L180,422 Z"/></clipPath>
+      <clipPath id="smClip"><path d="M58,377 L176,372 L187,379 L190,440 L181,456 L62,458 L47,448 L43,392 Z"/></clipPath>
       <g clip-path="url(#smClip)">
-        <rect x="28" y="398" width="160" height="102" fill="#0a1226" opacity="0.5"/>
+        <rect x="40" y="368" width="154" height="94" fill="#0a1226" opacity="0.45"/>
         <g id="smLights"></g>
-        <path d="M70,410 L100,406 L80,495 L50,495 Z" fill="#cfe8ff" opacity="0.06"/>
+        <path d="M80,375 L110,373 L92,458 L62,458 Z" fill="#cfe8ff" opacity="0.06"/>
       </g>
       <!-- gauge needles: vectors, so they stay sharp; the wheel is drawn over them -->
-      <g id="needles" stroke="#ff6a3d" stroke-width="3.5" stroke-linecap="round">
-        <line id="speedo" x1="416" y1="562" x2="416" y2="528"/>
-        <line id="tacho" x1="573" y1="565" x2="573" y2="533"/>
-        <circle cx="416" cy="562" r="5" fill="#1a1f27" stroke="none"/>
-        <circle cx="573" cy="565" r="5" fill="#1a1f27" stroke="none"/>
+      <g id="needles" stroke="#ff6a3d" stroke-width="3" stroke-linecap="round">
+        <line id="speedo" x1="530" y1="495" x2="530" y2="459"/>
+        <line id="tacho" x1="661" y1="495" x2="661" y2="459"/>
+        <circle cx="530" cy="495" r="4.5" fill="#1a1f27" stroke="none"/>
+        <circle cx="661" cy="495" r="4.5" fill="#1a1f27" stroke="none"/>
       </g>
-      <!-- the wheel is drawn as a perfect circle and squashed into the perspective ellipse -->
-      <g transform="translate(465 720) scale(0.834 0.992)">
-        <g id="steer"><image href="assets/wheel.webp" x="-256" y="-256" width="512" height="512"/></g>
+      <!-- the wheel is drawn as a perfect circle on the column's hub and squashed into the perspective ellipse -->
+      <g transform="translate(581 601) scale(1.04 0.94)">
+        <g id="steer"><image href="assets/wheel9.webp" x="-256" y="-256" width="512" height="512"/></g>
       </g>
     </svg>
   </div>
