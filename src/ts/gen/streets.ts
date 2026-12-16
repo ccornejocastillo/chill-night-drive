@@ -1,4 +1,4 @@
-import { bounds, lineInPolygon, type P } from './geom';
+import { bounds, dist, lerp, lineInPolygon, type P } from './geom';
 import { Network, type Way } from './network';
 import type { DistrictKind, Skeleton, SkeletonRoad } from './skeleton';
 
@@ -37,12 +37,56 @@ export function skeletonWay(r: SkeletonRoad): Way {
 }
 
 /**
- * Builds the network: skeleton roads first (they always stay), then each built district's edge and
- * its street grid. Local streets that hug another street or end nowhere are dropped, so the result
- * has no dead ends. `names` supplies local street names in order.
+ * The stretches of a polyline where `dry` holds, cut where it stops holding (checked every ~4 m).
+ * Stretches shorter than `min` meters are dropped.
  */
-export function buildStreets(sk: Skeleton, random: () => number, names: () => string): Network {
+export function dryRuns(pts: P[], dry: (p: P) => boolean, min = 8): P[][] {
+  const runs: P[][] = [];
+  let run: P[] = dry(pts[0]) ? [pts[0]] : [];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const n = Math.max(1, Math.ceil(dist(a, b) / 4));
+    for (let k = 1; k <= n; k++) {
+      const p = k === n ? b : lerp(a, b, k / n);
+      if (dry(p)) run.push(p);
+      else if (run.length) {
+        runs.push(run);
+        run = [];
+      }
+    }
+  }
+  if (run.length) runs.push(run);
+  // keep the original vertices where possible: drop the in-between samples on straight stretches
+  return runs.filter((r) => r.length > 1 && dist(r[0], r[r.length - 1]) >= min).map(simplify);
+}
+
+/** Drops points that lie on the straight line between their neighbors (within 5 cm). */
+function simplify(pts: P[]): P[] {
+  const out: P[] = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = out[out.length - 1];
+    const b = pts[i + 1];
+    const p = pts[i];
+    const l = dist(a, b) || 1;
+    const off = Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l;
+    if (off > 0.05) out.push(p);
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+/**
+ * Builds the network: skeleton roads first (they always stay), then each built district's edge and
+ * its street grid, only where `dry` holds (a district drawn into the sea gets no streets on the
+ * water; rivers are crossed on bridges). Local streets that hug another street or end nowhere are
+ * dropped, so the result has no dead ends. `names` supplies local street names in order.
+ */
+export function buildStreets(sk: Skeleton, random: () => number, names: () => string, dry: (p: P) => boolean = () => true): Network {
   const net = new Network();
+  const addDry = (pts: P[], way: Way) => {
+    for (const run of dryRuns(pts, dry)) net.addLine(run, way);
+  };
   for (const r of sk.roads) net.addLine(r.pts, skeletonWay(r));
   const built = sk.districts.filter((d) => d.kind !== 'park');
   const local = (kind: Exclude<DistrictKind, 'park'>, name: string): Way => ({
@@ -58,7 +102,7 @@ export function buildStreets(sk: Skeleton, random: () => number, names: () => st
   // district edges first, so the grid lines along them are the ones dropped
   for (const d of built) {
     const kind = d.kind as Exclude<DistrictKind, 'park'>;
-    net.addLine([...d.ring, d.ring[0]], local(kind, names()));
+    addDry([...d.ring, d.ring[0]], local(kind, names()));
   }
   for (const d of built) {
     const kind = d.kind as Exclude<DistrictKind, 'park'>;
@@ -80,7 +124,7 @@ export function buildStreets(sk: Skeleton, random: () => number, names: () => st
         for (const [from, to] of lineInPolygon(o, dir, d.ring)) {
           if (to - from < spacing * 0.6) continue;
           const way = local(kind, names());
-          net.addLine(
+          addDry(
             [
               [o[0] + dir[0] * from, o[1] + dir[1] * from],
               [o[0] + dir[0] * to, o[1] + dir[1] * to],

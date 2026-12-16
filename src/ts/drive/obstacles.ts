@@ -90,15 +90,18 @@ export function cityExtent(roads: Road[]): Extent {
 }
 
 /**
- * What the car can hit in Drive mode (docs/design.md §7, Phase D.5): building footprints and ponds
- * as polygons, trunks and poles as small circles, holes in the ground (channels, except under
- * bridges) and the end of the map. Everything else, streets, sidewalks, squares and parks, is open.
- * Pure geometry with no three.js, so it is tested on its own.
+ * What the car can hit in Drive mode (docs/design.md §7, Phase D.5): building footprints and water
+ * (ponds, lakes, the sea) as polygons, trunks and poles as small circles, holes in the ground
+ * (channels) and the end of the map. Water and holes are open where a bridge spans them. Everything
+ * else, streets, sidewalks, squares and parks, is open. Pure geometry with no three.js, so it is
+ * tested on its own.
  */
 export class Obstacles {
   private readonly polygons: Flat[] = [];
   private readonly boxes: number[] = [];
   private readonly polyGrid = new Map<string, number[]>();
+  /** Which polygons are water (open on a bridge). */
+  private readonly wet: boolean[] = [];
   private readonly fixed = new Points();
   /** Points that move with the car (the street lamps around it in Drive mode), replaced as a whole. */
   private moving = new Points();
@@ -107,8 +110,10 @@ export class Obstacles {
     polygons: Flat[],
     private readonly extent: Extent,
     private readonly hole: (x: number, z: number) => boolean = () => false,
+    water: Flat[] = [],
+    private readonly bridged: (x: number, z: number) => boolean = () => false,
   ) {
-    for (const flat of polygons) {
+    for (const [flat, wet] of [...polygons.map((f): [Flat, boolean] => [f, false]), ...water.map((f): [Flat, boolean] => [f, true])]) {
       if (flat.length < 6) continue;
       let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
       for (let i = 0; i + 1 < flat.length; i += 2) {
@@ -119,6 +124,7 @@ export class Obstacles {
       }
       const n = this.polygons.length;
       this.polygons.push(flat);
+      this.wet.push(wet);
       this.boxes.push(x0, z0, x1, z1);
       for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++)
         for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) {
@@ -148,6 +154,7 @@ export class Obstacles {
     if (this.hole(x, z) || this.hole(x + r, z) || this.hole(x - r, z) || this.hole(x, z + r) || this.hole(x, z - r)) return false;
     if (this.fixed.hits(x, z, r) || this.moving.hits(x, z, r)) return false;
     const seen = new Set<number>();
+    let onBridge: boolean | null = null;
     for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++)
       for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++)
         for (const n of this.polyGrid.get(key(cx, cz)) ?? []) {
@@ -156,7 +163,10 @@ export class Obstacles {
           const b = n * 4;
           if (x + r < this.boxes[b] || x - r > this.boxes[b + 2] || z + r < this.boxes[b + 1] || z - r > this.boxes[b + 3]) continue;
           const flat = this.polygons[n];
-          if (inside(x, z, flat) || touchesEdge(x, z, r, flat)) return false;
+          if (!(inside(x, z, flat) || touchesEdge(x, z, r, flat))) continue;
+          // water under a bridge is no obstacle (asked once, and only when it matters)
+          if (this.wet[n] && (onBridge ??= this.bridged(x, z))) continue;
+          return false;
         }
     return true;
   }

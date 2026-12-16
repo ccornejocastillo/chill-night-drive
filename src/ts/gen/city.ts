@@ -12,19 +12,19 @@ import { Water } from './water';
 // The city generator (docs/design.md §7, Phase C): from a hand-drawn skeleton to a city.json the
 // game reads like any other city. The same skeleton and seed always give the same city.
 
-/** Local street names: these, then the same with a suffix, so they do not run out. */
+/** Local street names (English, like the rest of the game): these, then the same with a suffix, so they do not run out. */
 const NAMES = [
-  'Los Aromos', 'Las Acacias', 'Los Alerces', 'Las Camelias', 'Los Ceibos', 'Los Cerezos', 'Las Dalias', 'El Faro',
-  'Los Laureles', 'Las Lilas', 'Los Maitenes', 'Las Magnolias', 'Los Olmos', 'Los Pinos', 'Las Hortensias', 'Los Robles',
-  'Las Violetas', 'Los Sauces', 'Los Tilos', 'Las Gaviotas', 'Los Pelícanos', 'Las Golondrinas', 'Los Albatros',
-  'Las Garzas', 'Los Cisnes', 'El Muelle', 'La Marea', 'El Oleaje', 'La Bruma', 'El Ancla', 'La Brújula', 'El Timón',
-  'Los Navegantes', 'Los Pescadores', 'La Caleta', 'El Mirador', 'La Cumbre', 'El Cerro', 'La Quebrada', 'El Sendero',
-  'La Estación', 'Los Andenes', 'El Mercado', 'La Feria', 'Los Faroles', 'Las Linternas', 'El Neón', 'La Medianoche',
-  'El Lucero', 'La Luna', 'Las Estrellas', 'El Cometa', 'La Aurora', 'El Ocaso', 'La Penumbra', 'El Crepúsculo',
-  'Las Termas', 'El Vapor', 'Los Manantiales', 'La Lava', 'El Cráter', 'Los Volcanes', 'La Ceniza', 'El Basalto',
-  'Los Arces', 'Las Glicinas', 'Los Bambúes', 'Las Azaleas', 'Los Jazmines', 'Las Orquídeas', 'Los Helechos', 'El Musgo',
+  'Pine Street', 'Cedar Street', 'Maple Street', 'Willow Lane', 'Elm Street', 'Cherry Lane', 'Laurel Street', 'Birch Lane',
+  'Magnolia Street', 'Juniper Way', 'Alder Street', 'Linden Street', 'Bamboo Lane', 'Fern Street', 'Ivy Lane', 'Moss Street',
+  'Gull Street', 'Heron Lane', 'Pelican Street', 'Swallow Lane', 'Albatross Street', 'Crane Street', 'Swan Lane', 'Plover Way',
+  'Harbor Lane', 'Anchor Street', 'Compass Street', 'Tide Street', 'Wave Lane', 'Mist Street', 'Pier Street', 'Rudder Lane',
+  'Sailor Street', 'Fisher Lane', 'Cove Street', 'Lookout Lane', 'Summit Street', 'Hill Street', 'Ravine Lane', 'Trail Street',
+  'Platform Street', 'Market Street', 'Fair Lane', 'Lantern Lane', 'Lamp Street', 'Neon Street', 'Midnight Lane', 'Signal Street',
+  'Star Street', 'Moon Lane', 'Comet Street', 'Dawn Street', 'Dusk Lane', 'Twilight Street', 'Shadow Lane', 'Ember Street',
+  'Spring Street', 'Steam Lane', 'Basalt Street', 'Ash Lane', 'Lava Street', 'Crater Street', 'Cinder Lane', 'Pumice Street',
+  'Arcade Street', 'Record Lane', 'Jazz Street', 'Velvet Lane', 'Chrome Street', 'Cassette Lane', 'Radio Street', 'Vinyl Lane',
 ];
-const SUFFIX = ['', ' Norte', ' Sur', ' Oriente', ' Poniente', ' Alto', ' Bajo', ' Chico'];
+const SUFFIX = ['', ' North', ' South', ' East', ' West', ' Upper', ' Lower', ' Little'];
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const flat = (pts: P[]) => pts.flatMap(([x, z]) => [r1(x), r1(z)]);
@@ -60,10 +60,11 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
   let named = 0;
   const nextName = () => {
     const i = named++;
-    return `Calle ${NAMES[i % NAMES.length]}${SUFFIX[Math.floor(i / NAMES.length) % SUFFIX.length]}`;
+    return `${NAMES[i % NAMES.length]}${SUFFIX[Math.floor(i / NAMES.length) % SUFFIX.length]}`;
   };
   const water = new Water(sk);
-  const net = buildStreets(sk, random, nextName);
+  // local streets stay on land: the sea and the lakes cut them, rivers do not (they get bridges)
+  const net = buildStreets(sk, random, nextName, (p) => water.onLand(p) && !sk.lakes.some((r) => inPolygon(p, r)));
   const built = sk.districts.filter((d) => d.kind !== 'park');
   const inBuilt = (p: P) => built.some((d) => inPolygon(p, d.ring));
 
@@ -120,5 +121,7 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     cross,
     pois: filled.pois,
     lamps: [],
+    signs: filled.signs,
+    garlands: filled.garlands,
   };
 }

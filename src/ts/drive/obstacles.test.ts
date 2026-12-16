@@ -33,6 +33,15 @@ describe('Obstacles', () => {
     expect(o.free(99.5, 0, 1)).toBe(false);
   });
 
+  it('blocks water, except where a bridge spans it', () => {
+    // a 40 m wide strait at 30 < x < 70, a bridge across it along z = 0 (4 m either side)
+    const sea = [30, -100, 70, -100, 70, 100, 30, 100];
+    const o = new Obstacles([], extent, undefined, [sea], (_, z) => Math.abs(z) < 4);
+    expect(o.free(50, 0, 1)).toBe(true);
+    expect(o.free(50, 20, 1)).toBe(false);
+    expect(o.free(28, 20, 1)).toBe(true);
+  });
+
   it('takes the end of the map from the streets', () => {
     expect(cityExtent([[8, [0, 0, 50, -20], 0, 2, 0, 0, 50, 0], [8, [-30, 10, 0, 0], 0, 2, 0, 0, 50, 0]])).toEqual({
       minX: -30,

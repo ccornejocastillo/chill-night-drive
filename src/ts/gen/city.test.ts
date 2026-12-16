@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RoadGraph } from '../route/graph';
 import { checkNetwork } from './check';
 import { generateCity } from './city';
+import { BLADE_WORDS, ROOF_WORDS } from './fill';
 import type { P } from './geom';
 import { parseSkeleton } from './skeleton';
 
@@ -12,7 +13,7 @@ const skeleton = parseSkeleton({
   properties: { name: 'Test' },
   features: [
     {
-      properties: { kind: 'sea', name: 'Mar' },
+      properties: { kind: 'sea', name: 'Sea' },
       geometry: {
         type: 'Polygon',
         coordinates: [
@@ -21,14 +22,14 @@ const skeleton = parseSkeleton({
         ],
       },
     },
-    { properties: { kind: 'downtown', name: 'Centro', grid: 0 }, geometry: { type: 'Polygon', coordinates: [ring([[-400, -300], [0, -300], [0, 0], [-400, 0]])] } },
-    { properties: { kind: 'residential', name: 'Barrio', grid: 20 }, geometry: { type: 'Polygon', coordinates: [ring([[0, -300], [400, -300], [400, 300], [0, 300]])] } },
+    { properties: { kind: 'downtown', name: 'Downtown', grid: 0 }, geometry: { type: 'Polygon', coordinates: [ring([[-400, -300], [0, -300], [0, 0], [-400, 0]])] } },
+    { properties: { kind: 'residential', name: 'Suburb', grid: 20 }, geometry: { type: 'Polygon', coordinates: [ring([[0, -300], [400, -300], [400, 300], [0, 300]])] } },
     {
-      properties: { kind: 'coastal', name: 'Costanera', lanes: 2, maxspeed: 60 },
+      properties: { kind: 'coastal', name: 'Shore Road', lanes: 2, maxspeed: 60 },
       geometry: { type: 'LineString', coordinates: ring([[-450, -350], [450, -350], [450, 350], [-450, 350]]) },
     },
     {
-      properties: { kind: 'avenue', name: 'Alameda', lanes: 4, maxspeed: 50 },
+      properties: { kind: 'avenue', name: 'Main Avenue', lanes: 4, maxspeed: 50 },
       geometry: { type: 'LineString', coordinates: deg([[-450, -150], [450, -150]]) },
     },
   ],
@@ -53,6 +54,17 @@ describe('generateCity', () => {
     expect(city.route.length).toBeGreaterThan(400);
     expect(city.routeRoad.length).toBe(city.route.length / 2);
     expect(new RoadGraph(city).mainNodes.size).toBeGreaterThan(10);
+  });
+
+  it('puts word signs downtown, with generic words, above the sidewalk', () => {
+    const signs = city.signs ?? [];
+    expect(signs.length).toBeGreaterThan(0);
+    for (const [x, , , y, , h, word, , kind] of signs) {
+      // the test city's downtown is west of x = 0 (a building on its edge street may stand a little past it)
+      expect(x < 40).toBe(true);
+      expect((kind === 0 ? BLADE_WORDS : ROOF_WORDS).includes(word)).toBe(true);
+      expect(y - h / 2 > 3).toBe(true);
+    }
   });
 
   it('keeps buildings off the streets', () => {

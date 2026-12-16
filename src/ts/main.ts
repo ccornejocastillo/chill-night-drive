@@ -144,7 +144,7 @@ loadCity('lowlight')
 
 const forward = new THREE.Vector3();
 
-/** Puts the world in step with the car: camera, cockpit, minimap, traffic lights and lamps. */
+/** Puts the world in step with the car: camera, cockpit, minimap, traffic lights, lamps and failing neon signs. */
 function follow(s: Session, w: World, now: number, dt: number) {
   const pilot = s.pilot;
   pilot.placeCamera(stage.camera, dt);
@@ -152,6 +152,7 @@ function follow(s: Session, w: World, now: number, dt: number) {
   const cam = stage.camera;
   cam.getWorldDirection(forward);
   const light = cabinLight(w.lamps.bulbs, cam.position.x, cam.position.z, forward.x, forward.z);
+  w.neon.update(s.clock);
   const manual = s.manual;
   if (manual) {
     const { car } = manual;

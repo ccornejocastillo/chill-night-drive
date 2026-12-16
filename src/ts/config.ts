@@ -114,12 +114,14 @@ export const LOOKS = {
 export type LookName = keyof typeof LOOKS;
 
 export const BUILDINGS = {
-  /** Per kind: 0 house, 1 apartments, 2 office/commercial, 3 civic. Emissive drives how bright windows glow. */
+  /** Per kind: 0 house, 1 apartments, 2 office/commercial, 3 civic, 4 shophouse. Emissive drives how bright windows glow. */
   kinds: [
     { color: 0x120d12, emissive: 2.2, roughness: 0.9 },
     { color: 0x090d16, emissive: 2.4, roughness: 0.85 },
     { color: 0x071224, emissive: 2.0, roughness: 0.35 },
     { color: 0x161014, emissive: 2.0, roughness: 0.9 },
+    // the neon district's narrow shops: dim, so the signs carry the light
+    { color: 0x0d0a12, emissive: 1.3, roughness: 0.85 },
   ],
   /** Apartment and office buildings this tall or taller are towers: many small windows, mostly cool. */
   tower: { minHeight: 28, color: 0x060a14, emissive: 2.4, roughness: 0.5 },
@@ -328,6 +330,18 @@ export const SHOPS = {
   /** Share of vertical signs (the rest are horizontal bands over the shop front). */
   vertical: 0.45,
   glow: { size: 5, height: 0.11, inner: 'rgba(255,255,255,0.32)' },
+};
+
+/** The neon district's own lights (Phase C.5): word signs and garlands. */
+export const NEON = {
+  /** Signs are lit at this fraction of their palette color (brighter than shop signs: they are the district's light). */
+  brightness: 0.9,
+  /** Atlas cell size in pixels: blades (word top to bottom) and roof panels. */
+  cell: { blade: [96, 384] as [number, number], roof: [512, 128] as [number, number] },
+  /** Panel color behind the letters (tinted by the sign's color, so it stays dark). */
+  panel: '#15121c',
+  /** Bulbs every `spacing` m, the middle `sag` m below the ends; points `size` m wide. */
+  garland: { spacing: 0.8, sag: 0.6, size: 0.5, warm: 0xffc070, wire: 0x0b0b10 },
 };
 
 export const DISTANCE = {
