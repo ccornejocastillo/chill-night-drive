@@ -69,4 +69,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#minimap .street:empty { display: none; }
+#minimap .street.empty { display: none; }
+/* the district above the street's name, small and cyan */
+#minimap .street .area { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #5ad8ff; }
+#minimap .street .area:empty, #minimap .street .name:empty { display: none; }
+#minimap .street .name { display: block; }
