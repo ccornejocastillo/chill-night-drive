@@ -61,7 +61,7 @@ export class Hud {
     // the start dialog is modal: what lies behind it leaves the Tab order until a mode is chosen
     // (the minimap has nothing to focus)
     const start = $('start');
-    const behind = ['hud', 'osm'].map((id) => $(id));
+    const behind = [$('hud')];
     for (const el of behind) el.inert = true;
     const choose = (mode: Mode) => {
       this.chosen = true;

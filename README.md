@@ -1,6 +1,6 @@
 # Chill Night Drive
 
-A chill, scoreless night drive through real city streets from OpenStreetMap. First-person from inside an illustrated car, in the browser.
+A chill, scoreless night drive through Lowlight, an island city of our own. First-person from inside an illustrated car, in the browser.
 
 **Site:** https://ccornejocastillo.github.io/chill-night-drive/
 
@@ -17,4 +17,4 @@ npm run typecheck
 
 ## Credits
 
-Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL).
+The Santiago data kept in `data/santiago/` as a reference (not played) is © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL).

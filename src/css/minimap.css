@@ -3,8 +3,7 @@
   --size: clamp(110px, 28vh, 220px);
   position: fixed;
   right: max(18px, env(safe-area-inset-right));
-  /* above the OpenStreetMap credit */
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 22px);
+  bottom: max(14px, env(safe-area-inset-bottom));
   width: var(--size);
   z-index: 2;
   pointer-events: none;

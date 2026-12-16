@@ -1,5 +1,5 @@
 // Entry point (docs/design.md §7): wires the stage, the cockpit, the panel and the city together
-// and runs the frame loop. The endless night drive through Santiago from inside the car: the
+// and runs the frame loop. The endless night drive through Lowlight from inside the car: the
 // player picks Relaxed (the autopilot) or Drive (arrows or WASD, on any street), and can switch
 // between them at any time. The game's state lives in game/session.ts, the city in world/build.ts.
 
@@ -128,10 +128,8 @@ function startSession() {
   session.choose(chosen);
 }
 
-// ?city=lowlight loads our own city (Phase C) instead of Santiago; only known folders, never a path
-const CITIES = ['santiago', 'lowlight'];
-const cityName = new URLSearchParams(location.search).get('city');
-loadCity(cityName && CITIES.includes(cityName) ? cityName : 'santiago')
+// our own city (Phase C); Santiago (data/santiago) is kept in the repository as a reference only
+loadCity('lowlight')
   .then((city) => {
     world = buildWorld(city, stage.scene, stage.ground.material);
     minimap = new Minimap($('minimap'), city);
