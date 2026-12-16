@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Network, type Way } from './network';
 
-const local = (): Way => ({ name: 'Calle', lanes: 2, width: 7, oneway: false, maxspeed: 30, main: false, rank: 0, sidewalks: 'all' });
+const local = (): Way => ({ name: 'Street', lanes: 2, width: 7, oneway: false, maxspeed: 30, main: false, rank: 0, sidewalks: 'all' });
 const avenue: Way = { name: 'Avenida', lanes: 4, width: 14, oneway: false, maxspeed: 50, main: true, rank: 2, sidewalks: 'district' };
 
 describe('Network', () => {
@@ -38,7 +38,7 @@ describe('Network', () => {
     net.pruneDeadEnds();
     expect(net.deadEnds()).toEqual([]);
     const names = net.polylines().map((l) => net.ways[l.way].name);
-    expect(names.filter((n) => n === 'Calle').length).toBe(1);
+    expect(names.filter((n) => n === 'Street').length).toBe(1);
   });
 
   it('keeps only the largest connected piece', () => {

@@ -13,7 +13,7 @@ const skeleton = parseSkeleton({
   properties: { name: 'Test' },
   features: [
     {
-      properties: { kind: 'sea', name: 'Mar' },
+      properties: { kind: 'sea', name: 'Sea' },
       geometry: {
         type: 'Polygon',
         coordinates: [
@@ -22,14 +22,14 @@ const skeleton = parseSkeleton({
         ],
       },
     },
-    { properties: { kind: 'downtown', name: 'Centro', grid: 0 }, geometry: { type: 'Polygon', coordinates: [ring([[-400, -300], [0, -300], [0, 0], [-400, 0]])] } },
-    { properties: { kind: 'residential', name: 'Barrio', grid: 20 }, geometry: { type: 'Polygon', coordinates: [ring([[0, -300], [400, -300], [400, 300], [0, 300]])] } },
+    { properties: { kind: 'downtown', name: 'Downtown', grid: 0 }, geometry: { type: 'Polygon', coordinates: [ring([[-400, -300], [0, -300], [0, 0], [-400, 0]])] } },
+    { properties: { kind: 'residential', name: 'Suburb', grid: 20 }, geometry: { type: 'Polygon', coordinates: [ring([[0, -300], [400, -300], [400, 300], [0, 300]])] } },
     {
-      properties: { kind: 'coastal', name: 'Costanera', lanes: 2, maxspeed: 60 },
+      properties: { kind: 'coastal', name: 'Shore Road', lanes: 2, maxspeed: 60 },
       geometry: { type: 'LineString', coordinates: ring([[-450, -350], [450, -350], [450, 350], [-450, 350]]) },
     },
     {
-      properties: { kind: 'avenue', name: 'Alameda', lanes: 4, maxspeed: 50 },
+      properties: { kind: 'avenue', name: 'Main Avenue', lanes: 4, maxspeed: 50 },
       geometry: { type: 'LineString', coordinates: deg([[-450, -150], [450, -150]]) },
     },
   ],
