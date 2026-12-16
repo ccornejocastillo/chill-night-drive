@@ -423,7 +423,13 @@ export const COCKPIT = {
    * top of the dashboard, down perMeter for each meter the lamp comes closer, to bottomY) and its
    * strongest opacity. The spot is a soft ellipse blended over the cabin (screen; its color is in index.html).
    */
-  cabinLight: { reachAhead: 12, reachSide: 7, centerX: 688, sideScale: 420, topY: 390, perMeter: 18, bottomY: 760, max: 0.3 },
+  cabinLight: { reachAhead: 12, reachSide: 7, centerX: 688, sideScale: 420, topY: 390, perMeter: 18, bottomY: 760, max: 0.55 },
+  /**
+   * The wheel's shadow, cut out of the cabin's light when a lamp is overhead or behind (the light's
+   * spot below `fromY`): shifted away from the spot by `shift` × its offset from the wheel; `opacity`
+   * is how much of the light it blocks at most.
+   */
+  wheelShadow: { x: 581, y: 601, fromY: 470, shift: 0.45, opacity: 0.9 },
   rearMirror: { vanish: [949, 168] as [number, number], focal: 32, count: 26 },
   sideMirror: { vanish: [182, 432] as [number, number], focal: 26, count: 18 },
 };
