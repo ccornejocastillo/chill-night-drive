@@ -4,8 +4,8 @@
     python3 tools/preview_skeleton.py data/<city>/skeleton.geojson preview.png
 
 Sea, lakes, rivers and districts are filled by kind, roads are drawn as wide as their lanes and labeled, and
-railways are dashed. Road ends
-that do not meet another road are circled in red: the network must be closed (no dead ends).
+railways are dashed. Road ends that do not meet another road are circled in red: the network must be closed
+(no dead ends). District corners in the sea are marked with a red cross: districts stay on land.
 """
 
 import argparse
@@ -33,6 +33,15 @@ def near_line(p, pts, tol):
         if math.hypot(ax + dx * t - p[0], az + dz * t - p[1]) < tol:
             return True
     return False
+
+
+def inside(p, ring):
+    r = False
+    for i in range(len(ring)):
+        (xi, zi), (xj, zj) = ring[i], ring[i - 1]
+        if (zi > p[1]) != (zj > p[1]) and p[0] < (xj - xi) * (p[1] - zi) / (zj - zi) + xi:
+            r = not r
+    return r
 
 
 def main() -> None:
@@ -105,8 +114,21 @@ def main() -> None:
                 dead += 1
                 x, y = px(end)
                 g.ellipse([x - 9, y - 9, x + 9, y + 9], outline=(255, 60, 60), width=3)
+    # districts stay on land: a corner in the sea (more than 2 m from every coast) is a mistake
+    coasts = [r for props, rings in areas if props["kind"] == "sea" for r in rings[1:]]
+    wet = 0
+    for props, rings in areas:
+        if props["kind"] in ("sea", "lake") or not coasts:
+            continue
+        for p in rings[0]:
+            if any(inside(p, c) for c in coasts) or any(near_line(p, c + c[:1], 2) for c in coasts):
+                continue
+            wet += 1
+            x, y = px(p)
+            g.line([x - 8, y - 8, x + 8, y + 8], fill=(255, 60, 60), width=3)
+            g.line([x - 8, y + 8, x + 8, y - 8], fill=(255, 60, 60), width=3)
     img.save(args.dst)
-    print(f"wrote {args.dst} ({w}×{h} px); {dead} dead end(s)")
+    print(f"wrote {args.dst} ({w}×{h} px); {dead} dead end(s), {wet} district corner(s) in the sea")
 
 
 if __name__ == "__main__":
