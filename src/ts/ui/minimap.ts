@@ -15,7 +15,7 @@ function pathOf(flat: Flat, close = false, into = new Path2D()): Path2D {
 /**
  * The minimap (docs/design.md §5.6): a round map in the lower right corner, like in a video game.
  * The streets around the car turn around it (heading up), the route is in yellow; under the circle,
- * the current street name, and on its rim the speed limit.
+ * the current street name, and on its rim the speed limit and the compass points N, E, S and W.
  */
 export class Minimap {
   private readonly canvas: HTMLCanvasElement;
@@ -36,6 +36,8 @@ export class Minimap {
   private lastDraw = -Infinity;
   private lastName = '';
   private lastLimit = -1;
+  /** The compass letters and the world direction (east, south) each stands for. */
+  private readonly compass: [HTMLElement, number, number][] = [];
 
   constructor(
     private readonly el: HTMLElement,
@@ -52,6 +54,21 @@ export class Minimap {
     this.ctx = ctx;
     this.streetEl = q('.street');
     this.limitEl = q('.limit');
+    const map = q('.map');
+    for (const [letter, ex, ez] of [
+      ['N', 0, -1],
+      ['E', 1, 0],
+      ['S', 0, 1],
+      ['W', -1, 0],
+    ] as [string, number, number][]) {
+      const el = document.createElement('span');
+      el.className = letter === 'N' ? 'point north' : 'point';
+      el.textContent = letter;
+      el.setAttribute('aria-hidden', 'true');
+      // under the speed-limit sign, which also sits on the rim
+      map.insertBefore(el, this.limitEl);
+      this.compass.push([el, ex, ez]);
+    }
 
     for (const [, flat] of city.parks) pathOf(flat, true, this.parks);
     for (const flat of city.water) pathOf(flat, true, this.water);
@@ -179,5 +196,21 @@ export class Minimap {
     ctx.shadowBlur = 3 * d;
     ctx.fill();
     ctx.shadowBlur = 0;
+    this.placeCompass(heading);
+  }
+
+  /**
+   * N, E, S and W on the rim, where those directions lie on the turning map (north is −z), so the
+   * player knows which way the city lies. They are elements over the map's edge, not on the canvas,
+   * so they can sit on the ring itself.
+   */
+  private placeCompass(heading: number) {
+    const t = -(heading + Math.PI / 2);
+    const r = this.size / 2;
+    for (const [el, ex, ez] of this.compass) {
+      const x = (ex * Math.cos(t) - ez * Math.sin(t)) * r;
+      const y = (ex * Math.sin(t) + ez * Math.cos(t)) * r;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    }
   }
 }

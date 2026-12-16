@@ -305,8 +305,8 @@ Earlier ideas: a 2.3 × 1.9 km coastal city after Viña del Mar and Providencia 
   - the gauges are backlit: a faint green glow over each dial, and the needles glow.
 
 ### 5.6 Minimap
-- **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`), in the corner. On a touchscreen in Drive mode it moves left of the accelerate and brake buttons.
-- **What:** streets, parks and water within 200 m, heading up around the car in the middle, the route in yellow (Relaxed). The speed-limit sign sits on its rim and the current street name under it.
+- **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`). On a touchscreen in Drive mode it moves left of the accelerate and brake buttons.
+- **What:** streets, parks and water within 200 m, heading up around the car in the middle, the route in yellow (Relaxed). N, E, S and W sit on the ring, turning with the map (N in red), so the player knows which way the city lies. The speed-limit sign sits on its rim and the current street name under it.
 - **Why:** the cockpit is now a 1980s Japanese sedan (2026-12-16, §5.5), which has no touchscreen. The modern car screen with its Map and Music tabs is gone.
 - **Music (hidden for now):** the YouTube player lived on the car screen, so it is hidden until it has a new place, maybe the radio-cassette's display. The code stays (`screen/music.ts`, `link.ts`, `youtube.ts`) and its rules still apply when it comes back:
   - the link is pasted by the player and lasts for the visit; a playlist, a single video or a video inside a playlist;
