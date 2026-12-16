@@ -21,6 +21,7 @@ export class Cockpit {
   private readonly tachoEl: SVGElement;
   private readonly mirrors: MirrorLights[];
   private readonly spotEl: HTMLElement;
+  private readonly glintEl: HTMLElement;
   private sweep = { x: COCKPIT.cabinLight.centerX, y: COCKPIT.cabinLight.topY, intensity: 0 };
   private steer = 0;
   private lastKmh = -1;
@@ -40,7 +41,8 @@ export class Cockpit {
     this.speedoEl = q<SVGElement>('#speedo');
     this.tachoEl = q<SVGElement>('#tacho');
     this.spotEl = q<HTMLElement>('.spot');
-    void cabinMask(q<HTMLElement>('.sweep'));
+    this.glintEl = q<HTMLElement>('.glint');
+    void lightMasks(q<HTMLElement>('.sweep'), this.glintEl);
     this.mirrors = [
       new MirrorLights(q<SVGGElement>('#rvLights'), { ...COCKPIT.rearMirror, side: false }),
       new MirrorLights(q<SVGGElement>('#smLights'), { ...COCKPIT.sideMirror, side: true }),
@@ -110,6 +112,9 @@ export class Cockpit {
     // the spot is 1120 × 600 frame pixels: centered on (x, y)
     this.spotEl.style.transform = `translate(${(w.x - 560).toFixed(0)}px, ${(w.y - 300).toFixed(0)}px)`;
     this.spotEl.style.opacity = (w.intensity * COCKPIT.cabinLight.max).toFixed(3);
+    // the wheel takes the spot's brightness at its hub (the radial gradient falls off linearly)
+    const r = Math.hypot((w.x - HUB[0]) / 560, (w.y - HUB[1]) / 300);
+    this.glintEl.style.opacity = (w.intensity * COCKPIT.cabinLight.max * Math.max(0, 1 - r)).toFixed(3);
   }
 
   /** Speedometer from 0 to 140 km/h; the tachometer climbs through a gear every 20 km/h. */
@@ -131,24 +136,18 @@ const loadImage = (src: string) =>
     img.src = src;
   });
 
-/**
- * The mask that weighs the street light on the cabin: how light each part of the drawing (cabin and
- * wheel, as it stands straight) is, lifted ×`COCKPIT.cabinLight.lift`, as alpha. Made once at load
- * (it used to be an SVG mask with a filter, redrawn every frame). Transparent windows give 0: the
- * light never falls on them.
- */
-async function cabinMask(el: HTMLElement): Promise<void> {
-  const [cabin, wheel] = await Promise.all([loadImage('assets/cabin9.webp'), loadImage('assets/wheel9.webp')]);
+/** The steering column's hub in the frame, where the wheel turns. */
+const HUB = [581, 601];
+
+/** An image's luminance, lifted ×`COCKPIT.cabinLight.lift`, as the alpha of a white image (an object URL). */
+async function liftedMask(draw: (g: CanvasRenderingContext2D) => void, w: number, h: number): Promise<string> {
   const c = document.createElement('canvas');
-  c.width = 1376;
-  c.height = 768;
+  c.width = w;
+  c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true });
-  if (!g) return;
-  g.drawImage(cabin, 0, 0, 1376, 768);
-  g.setTransform(1.04, 0, 0, 0.94, 581, 601);
-  g.drawImage(wheel, -256, -256, 512, 512);
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  const img = g.getImageData(0, 0, 1376, 768);
+  if (!g) return '';
+  draw(g);
+  const img = g.getImageData(0, 0, w, h);
   const d = img.data;
   const lift = COCKPIT.cabinLight.lift;
   for (let i = 0; i < d.length; i += 4) {
@@ -158,6 +157,22 @@ async function cabinMask(el: HTMLElement): Promise<void> {
     d[i + 3] = Math.min(255, lum * lift);
   }
   g.putImageData(img, 0, 0);
-  const url = URL.createObjectURL(await new Promise<Blob>((ok) => c.toBlob((b) => ok(b ?? new Blob()), 'image/png')));
-  el.style.maskImage = el.style.webkitMaskImage = `url(${url})`;
+  const blob = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b ?? new Blob()), 'image/png'));
+  return URL.createObjectURL(blob);
+}
+
+const setMask = (el: HTMLElement, url: string) => {
+  if (url) el.style.maskImage = el.style.webkitMaskImage = `url(${url})`;
+};
+
+/**
+ * The masks that weigh the street light: how light each part of the cabin is (`sweep`), and of the
+ * wheel (`glint`, inside the turning wheel, so the light on it turns with it). Made once at load (it
+ * used to be an SVG mask with a filter, redrawn every frame). Transparent windows give 0: the light
+ * never falls on them.
+ */
+async function lightMasks(sweep: HTMLElement, glint: HTMLElement): Promise<void> {
+  const [cabin, wheel] = await Promise.all([loadImage('assets/cabin9.webp'), loadImage('assets/wheel9.webp')]);
+  setMask(sweep, await liftedMask((g) => g.drawImage(cabin, 0, 0, 1376, 768), 1376, 768));
+  setMask(glint, await liftedMask((g) => g.drawImage(wheel, 0, 0, 512, 512), 512, 512));
 }
