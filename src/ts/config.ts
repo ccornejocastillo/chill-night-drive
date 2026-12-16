@@ -19,8 +19,11 @@ export const CAMERA = {
   far: 1400,
   /** Driver's eye height above the road, in meters. */
   eyeHeight: 1.15,
-  /** The driver looks at a point 16 m ahead at this height: above the eye looks up a little, at it looks level (more road in view). */
-  lookHeight: 1.15,
+  /**
+   * The driver looks at a point 16 m ahead at this height: below the eye, slightly down (about 8°),
+   * so the road shows over the 80s car's high dashboard.
+   */
+  lookHeight: -1.2,
 };
 
 export const SKY = {
