@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RoadGraph } from '../route/graph';
+import { checkNetwork } from './check';
 import { generateCity } from './city';
 import type { P } from './geom';
 import { parseSkeleton } from './skeleton';
@@ -40,20 +41,10 @@ describe('generateCity', () => {
     expect(JSON.stringify(generateCity(skeleton, 3))).toBe(JSON.stringify(city));
   });
 
-  it('has a closed street network: every street end meets another street', () => {
-    // count how many road ends touch each vertex (rounded to the meter, as the road graph does)
-    const touches = new Map<string, number>();
-    const add = (x: number, z: number) => {
-      const k = `${Math.round(x)},${Math.round(z)}`;
-      touches.set(k, (touches.get(k) ?? 0) + 1);
-    };
-    for (const [, f] of city.roads) for (let i = 0; i + 1 < f.length; i += 2) add(f[i], f[i + 1]);
-    for (const [, f] of city.roads) {
-      for (const i of [0, f.length - 2]) {
-        const closed = f[0] === f[f.length - 2] && f[1] === f[f.length - 1];
-        if (!closed) expect(touches.get(`${Math.round(f[i])},${Math.round(f[i + 1])}`)!).toBeGreaterThan(1);
-      }
-    }
+  it('has a closed street network', () => {
+    const r = checkNetwork(city);
+    expect(r.deadEnds).toEqual([]);
+    expect(r.unreachable).toEqual([]);
   });
 
   it('fills the districts and lets the autopilot drive the main roads', () => {
