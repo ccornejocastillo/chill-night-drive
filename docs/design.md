@@ -77,6 +77,7 @@ This document describes what the game is, how it is built, and the order in whic
 │     └─ minimap.css       # round minimap
 ├─ assets/                 # cabin9.webp, wheel9.webp, trees.webp, lamps.webp, signals.webp
 ├─ data/
+│  ├─ lowlight/skeleton.geojson # our own city's skeleton (§4.5)
 │  └─ santiago/city.json   # one folder per city
 ├─ tools/
 │  ├─ build_city.py        # Overpass GeoJSON → city.json
@@ -196,6 +197,19 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 - **Determinism:** `random.seed` is fixed. Adding new `random` calls changes the filler.
 
 ---
+
+### 4.5 Skeleton format (our own city, Phase C)
+The hand-designed part of a fictional city: `data/<city>/skeleton.geojson`. A GeoJSON `FeatureCollection`, so it can be drawn in any GeoJSON editor (geojson.io, JOSM) and diffed in git; one feature per line pair.
+
+- **Coordinates:** degrees around (0, 0), so editors can open it: `x = lon × 111320 m`, `z = −lat × 110574 m` (north is −z, as in the game).
+- **Polygons** (`kind`, `name`, optional `grid`; holes allowed): `sea` and `lake` (water), and districts the generator fills: `downtown` (towers), `neon` (downtown with neon signs, later), `residential`, `harbor`, `park` (trees, few buildings). Land outside every district is countryside. `grid` is the angle of the district's street grid, in degrees clockwise from east, so neighborhoods are laid out at different angles, as in Santiago and Viña del Mar.
+- **Lines:** roads (`kind` `ring`, `coastal`, `expressway`, `avenue` or `mountain`; `name`, `lanes`, `oneway`, `maxspeed` in km/h; optional `elevated` for a road on pillars), railways (`kind` `rail`, `name`; their ends are stations) and rivers (`kind` `river`, `name`, `width` in meters). Every end of a road must lie on another road: the network is closed. Roads cross rivers on bridges and railways at level crossings. `mountain` roads are narrow and winding.
+- **Preview:** `python3 tools/preview_skeleton.py data/<city>/skeleton.geojson preview.png` draws it, labels it and circles in red any road end that meets nothing.
+- **Overlaps:** districts do not overlap; land outside every district is countryside (fields, scattered houses).
+
+First sketch, the island of **Lowlight** (about 5.4 × 4.3 km, our own design, with the base of a Japanese coastal city and no Japanese names or lettering): a dense city filling the east of the island between the bay and the hills: **Centro**, the **Barrio del Neón** and the **Puerto** with cranes on the waterfront, the **Barrio Alto** on the slopes, and **Barrio Norte**, **Barrio Estación**, **Barrio Sur** and **Barrio del Valle** further back. The elevated **Autopista de la Bahía** runs on the waterfront, with the **Avenida del Puerto** behind it and the **Avenida Estación** across the city and the **Tren de la Costa** running along the city and the north coast. Behind the city, a volcano with a crater lake: the **Paso del Volcán** winds up to the **Camino del Cráter** around the lake, and the **Bajada del Oeste** and the **Camino Norte** wind down to the coast. A hot-spring town (**Termas**) on the south slope, with the **Río Claro** running down to **Caleta Sur**. Fishing coves (**Caleta Norte**, **Oeste**, **Sur**) on the **Ruta Costera**, which with the expressway circles the island. The **Península del Faro** closes the bay, and the **Puente Largo** crosses to the **Isla del Santuario** and back to the city. Polygons may have holes: the sea is a rectangle with the island and the islet cut out.
+
+Earlier ideas: a 2.3 × 1.9 km coastal city after Viña del Mar and Providencia (a river with an avenue on each bank, grids at different angles), then an island around a bay; the city keeps the grids at different angles.
 
 ## 5. Game systems
 
@@ -393,7 +407,7 @@ Goal: let the player drive the car, as an alternative to the autopilot. Phase 5 
 ### Phase C · Our own city
 Goal: a fictional city designed for the game, instead of a crop of a real one (decided 2026-12-02, see §8.1). Why: control of the mood (long avenues, a curved coast road, a neon district), streets designed for driving (no awkward corners or tight L-turns), size and density we choose, complete data (every street has a speed limit, every building a height), and a closed street network: the OSM crop cuts every street that crosses its edge, so the car can reach the end of a street and find nothing.
 The city is still a `city.json` (§4.3), so every game system works unchanged. Santiago stays in `data/` as an alternative city.
-1. **Skeleton format.** The hand-designed part: coastline and sea, a ring road that encloses the city, the main avenues (name, lanes, speed limit) and the districts (polygons with a kind: downtown, residential, coast, park, later neon). GeoJSON with our own properties, so it can be drawn in any GeoJSON editor (geojson.io, JOSM) and diffed in git: `data/<city>/skeleton.geojson`.
+1. **Skeleton format** (§4.5; first sketch, Lowlight, done). The hand-designed part: coastline and sea, a ring road that encloses the city, the main avenues (name, lanes, speed limit) and the districts (polygons with a kind: downtown, residential, coast, park, later neon). GeoJSON with our own properties, so it can be drawn in any GeoJSON editor (geojson.io, JOSM) and diffed in git: `data/<city>/skeleton.geojson`.
 2. **Generator.** Fills each district from the skeleton: local streets, blocks, buildings with heights by district, parks, trees, lamps, traffic lights at the main crossings, crossings, signs, street names, and the autopilot `route` (for example a loop along the ring and the coast). Written in TypeScript so it shares `src/ts/types.ts`, is tested with Vitest, and can later run in the browser for tiles (Phase 7). Seeded random numbers: the same skeleton and seed always give the same city.
 3. **Closed network, tested.** A test over the street graph: no dead ends (every intersection connects to at least two streets) and every point reachable from every other, respecting one-way streets. Beyond the ring there is sea, hills or a wall of dark buildings, never the end of the world.
 4. **First city.** A small city (about 1.5 × 1.5 km) with the coast road, the ring, a downtown, a residential district and a park; it becomes the default. Tune it by driving it in both modes. How to pick Santiago instead is decided here.
