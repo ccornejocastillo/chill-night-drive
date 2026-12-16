@@ -1,5 +1,6 @@
 import { seeded } from '../props/random';
 import type { CityData, Road, River } from '../types';
+import { beachPolygon, boatsAlong, onBeach } from './coast';
 import { fill, SIDEWALK, type Street } from './fill';
 import { dist, inPolygon, lerp, type P } from './geom';
 import { initialRoute } from './route';
@@ -63,8 +64,12 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     return `${NAMES[i % NAMES.length]}${SUFFIX[Math.floor(i / NAMES.length) % SUFFIX.length]}`;
   };
   const water = new Water(sk);
-  // local streets stay on land: the sea and the lakes cut them, rivers do not (they get bridges)
-  const net = buildStreets(sk, random, nextName, (p) => water.onLand(p) && !sk.lakes.some((r) => inPolygon(p, r)));
+  // beaches: sand along the coast, where nothing is built
+  const beaches = sk.beaches.map((b) => beachPolygon(b.pts, b.width, sk.sea.slice(1))).filter((b): b is P[] => b !== null);
+  const sand = onBeach(beaches);
+  // local streets stay on land and off the sand: the sea, the lakes and the beaches cut them, rivers
+  // do not (they get bridges)
+  const net = buildStreets(sk, random, nextName, (p) => water.onLand(p) && !sk.lakes.some((r) => inPolygon(p, r)) && !sand(p));
   const built = sk.districts.filter((d) => d.kind !== 'park');
   const inBuilt = (p: P) => built.some((d) => inPolygon(p, d.ring));
 
@@ -97,7 +102,8 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
   );
 
   const streets: Street[] = roads.map(([width, f], i) => ({ pts: pts(f), width, sidewalks: kinds[i].sidewalks !== 'none' }));
-  const filled = fill(sk.districts, streets, water, random);
+  const filled = fill(sk.districts, streets, water, random, sand);
+  const boats = boatsAlong(sk, (p) => !water.onLand(p), random);
 
   const busy = (p: P) => sk.districts.some((d) => (d.kind === 'downtown' || d.kind === 'neon') && inPolygon(p, d.ring));
   const { signals, cross } = junctionControls(net, busy);
@@ -108,12 +114,13 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     ...route,
     roads,
     streetNames,
-    foot: [],
+    // piers are walkways over the water, drawn as footbridges (deck, railings, a cyan line)
+    foot: sk.piers.map((pier) => [pier.width, flat(pier.pts), 1, 0]),
     walks,
     blds: filled.blds.map(([h, c, k]) => [h, flat(c), k]),
     parks: sk.districts.filter((d) => d.kind === 'park').map((d) => [0, flat(d.ring)]),
     water: [...water.seaPolygons(), ...sk.lakes].map(flat),
-    beach: [],
+    beach: beaches.map(flat),
     rivers,
     trees: filled.trees.flat(),
     treeKind: filled.treeKind,
@@ -123,5 +130,6 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     lamps: [],
     signs: filled.signs,
     garlands: filled.garlands,
+    boats,
   };
 }

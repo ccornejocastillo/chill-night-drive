@@ -42,6 +42,9 @@ canvas { display: block; }
 #cockpit .frame { position: absolute; left: 0; top: 0; width: 1376px; height: 768px; transform-origin: 0 0; }
 /* the wheel turns about the hub (581, 601) and is squashed into the perspective ellipse */
 #cockpit .wheel { position: absolute; left: 325px; top: 345px; width: 512px; height: 512px; will-change: transform; }
+#cockpit .wheel img { display: block; width: 100%; height: 100%; }
+/* the street light on the wheel: the wheel's own mask (set by cockpit.ts), so it turns with it */
+#cockpit .glint { position: absolute; inset: 0; background: rgb(168 220 255); mix-blend-mode: screen; opacity: 0; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; will-change: opacity; }
 /* the street light on the cabin: a mask from the drawing (set by cockpit.ts), a spot moving under it */
 #cockpit .sweep { position: absolute; inset: 0; mix-blend-mode: screen; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
 #cockpit .spot { position: absolute; left: 0; top: 0; width: 1120px; height: 600px; border-radius: 50%; background: radial-gradient(closest-side, rgb(168 220 255), rgb(168 220 255 / 0)); opacity: 0; will-change: transform, opacity; }

@@ -37,6 +37,10 @@ export interface Skeleton {
   districts: District[];
   roads: SkeletonRoad[];
   rails: { name: string; pts: P[] }[];
+  /** Beaches: a line along the coast, snapped to it, `width` meters of sand inland. */
+  beaches: { name: string; pts: P[]; width: number }[];
+  /** Piers: a line from the shore out over the water (a walkway on piles, boats moored along it). */
+  piers: { name: string; pts: P[]; width: number }[];
 }
 
 interface Feature {
@@ -53,7 +57,7 @@ const ROADS = new Set(['ring', 'coastal', 'expressway', 'avenue', 'mountain']);
 
 /** Reads a skeleton GeoJSON (already parsed) into meters. Unknown kinds are an error. */
 export function parseSkeleton(json: { properties?: { name?: string }; features: Feature[] }): Skeleton {
-  const sk: Skeleton = { name: json.properties?.name ?? 'city', sea: [], lakes: [], rivers: [], districts: [], roads: [], rails: [] };
+  const sk: Skeleton = { name: json.properties?.name ?? 'city', sea: [], lakes: [], rivers: [], districts: [], roads: [], rails: [], beaches: [], piers: [] };
   for (const f of json.features) {
     const p = f.properties;
     const kind = String(p.kind);
@@ -69,6 +73,8 @@ export function parseSkeleton(json: { properties?: { name?: string }; features: 
       const pts = toMeters(f.geometry.coordinates as [number, number][]);
       if (kind === 'river') sk.rivers.push({ name, pts, width: Number(p.width ?? 20) });
       else if (kind === 'rail') sk.rails.push({ name, pts });
+      else if (kind === 'beach') sk.beaches.push({ name, pts, width: Number(p.width ?? 30) });
+      else if (kind === 'pier') sk.piers.push({ name, pts, width: Number(p.width ?? 3) });
       else if (ROADS.has(kind))
         sk.roads.push({
           kind: kind as RoadKind,

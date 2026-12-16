@@ -109,6 +109,7 @@ class Clearance {
   constructor(
     streets: Street[],
     private readonly water: Water,
+    private readonly blocked: (p: P) => boolean,
   ) {
     for (const s of streets) {
       const clear = s.width / 2 + (s.sidewalks ? SIDEWALK : 1) + 0.5;
@@ -118,7 +119,7 @@ class Clearance {
 
   /** Is `p` clear of every street (and of the water by `margin`)? */
   clearAt(p: P, margin = 0): boolean {
-    if (this.water.wet(p, 3)) return false;
+    if (this.water.wet(p, 3) || this.blocked(p)) return false;
     for (const [a, b, clear] of this.streets.near(p[0], p[1], 30)) if (closestOnSegment(p, a, b).d < clear + margin) return false;
     return true;
   }
@@ -153,10 +154,11 @@ class Clearance {
 /**
  * Lines each street with buildings in the style of the district they fall in, fills the inside of the
  * blocks, puts shop signs on street-facing facades and plants trees in parks and along streets.
+ * Nothing goes where `blocked` says (the beaches).
  */
-export function fill(districts: District[], streets: Street[], water: Water, random: () => number): Filled {
+export function fill(districts: District[], streets: Street[], water: Water, random: () => number, blocked: (p: P) => boolean = () => false): Filled {
   const out: Filled = { blds: [], pois: [], trees: [], treeKind: [], signs: [], garlands: [] };
-  const clear = new Clearance(streets, water);
+  const clear = new Clearance(streets, water, blocked);
   const built = districts.filter((d) => d.kind !== 'park');
   const districtAt = (p: P) => built.find((d) => inPolygon(p, d.ring));
   const inPark = (p: P) => districts.some((d) => d.kind === 'park' && inPolygon(p, d.ring));
