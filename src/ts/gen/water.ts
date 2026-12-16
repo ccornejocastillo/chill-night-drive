@@ -11,11 +11,24 @@ export class Water {
   private readonly land: P[][];
   private readonly outer: P[];
   private readonly rivers = new Grid<[P, P, number]>(40);
+  private readonly coast = new Grid<[P, P]>(80);
 
   constructor(private readonly sk: Skeleton) {
     this.outer = sk.sea[0] ?? [];
     this.land = sk.sea.slice(1);
     for (const r of sk.rivers) for (let i = 1; i < r.pts.length; i++) this.rivers.addSegment(r.pts[i - 1], r.pts[i], [r.pts[i - 1], r.pts[i], r.width]);
+    for (const ring of this.land)
+      ring.forEach((a, i) => {
+        const b = ring[(i + 1) % ring.length];
+        this.coast.addSegment(a, b, [a, b]);
+      });
+  }
+
+  /** Distance from `p` to the nearest coast, up to `max` meters (`max` if farther). */
+  coastDistance(p: P, max: number): number {
+    let best = max;
+    for (const [a, b] of this.coast.near(p[0], p[1], max)) best = Math.min(best, closestOnSegment(p, a, b).d);
+    return best;
   }
 
   onLand(p: P): boolean {

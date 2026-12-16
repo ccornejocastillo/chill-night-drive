@@ -248,18 +248,25 @@ export const BRIDGES = {
 
 export const TREES = {
   /**
-   * Atlas `trees.webp` (2560×512), one painted tree per species, indexed by TreeKind:
-   * 0 jacaranda, 1 palm, 2 London plane, 3 conifer, 4 generic. u0–u1 is the tree's column, v1 the
-   * top of its crown (the trunk base sits at v = 0), height its typical height in meters.
+   * Atlas `trees.webp` (2560×1024), one painted tree per species, indexed by TreeKind. Bottom row:
+   * 0 jacaranda, 1 fan palm, 2 London plane, 3 conifer, 4 generic; top row (2026-12-16, night-tinted
+   * like the cabin): 5 Japanese black pine, 6 coconut palm, 7 cherry in bloom, 8 bamboo, 9 zelkova.
+   * u0–u1 is the tree's column, v0 its trunk base and v1 the top of its crown, height its typical
+   * height in meters.
    */
   atlas: [
-    { u0: 0.0074, u1: 0.1922, v1: 0.9844, height: 8 },
-    { u0: 0.2676, u1: 0.332, v1: 0.9805, height: 12 },
-    { u0: 0.423, u1: 0.5762, v1: 0.9844, height: 12.5 },
-    { u0: 0.6473, u1: 0.7527, v1: 0.9824, height: 11 },
-    { u0: 0.8199, u1: 0.9801, v1: 0.9844, height: 7.5 },
+    { u0: 0.0074, u1: 0.1922, v0: 0, v1: 0.4922, height: 8 },
+    { u0: 0.2676, u1: 0.332, v0: 0, v1: 0.4903, height: 12 },
+    { u0: 0.423, u1: 0.5762, v0: 0, v1: 0.4922, height: 12.5 },
+    { u0: 0.6473, u1: 0.7527, v0: 0, v1: 0.4912, height: 11 },
+    { u0: 0.8199, u1: 0.9801, v0: 0, v1: 0.4922, height: 7.5 },
+    { u0: 0.0116, u1: 0.1897, v0: 0.529, v1: 0.9342, height: 8 },
+    { u0: 0.2415, u1: 0.3652, v0: 0.5301, v1: 0.9643, height: 11 },
+    { u0: 0.4089, u1: 0.5933, v0: 0.5279, v1: 0.9464, height: 7 },
+    { u0: 0.654, u1: 0.7554, v0: 0.5234, v1: 0.9475, height: 8 },
+    { u0: 0.8179, u1: 0.9799, v0: 0.5257, v1: 0.9531, height: 12 },
   ],
-  atlasAspect: 2560 / 512,
+  atlasAspect: 2560 / 1024,
   /** Each tree is scaled by a random factor in this range, and tinted slightly lighter or darker. */
   scale: [0.75, 1.25] as [number, number],
   tint: [0.85, 1.15] as [number, number],
@@ -368,6 +375,26 @@ export const BOATS = {
  * The big map (ui/bigmap.ts): margin around the city's streets (m), padding in the window (px), how
  * near a name the pointer must be (px), and how far from a click (m) or a place (m) a street may be.
  */
+/**
+ * Which trees grow where in a generated city (gen/fill.ts), as shares of each species (TreeKind:
+ * 0 jacaranda, 1 fan palm, 2 plane, 3 conifer, 4 generic, 5 black pine, 6 coconut palm, 7 cherry,
+ * 8 bamboo, 9 zelkova): near the sea (within `coast` m), in the
+ * woods, and along the streets of each kind of district. Street trees are one species per block.
+ */
+export const BIOMES = {
+  coast: 160,
+  seaside: [0, 0.35, 0, 0, 0.05, 0.25, 0.35, 0, 0, 0],
+  woods: [0, 0, 0, 0.55, 0.2, 0.15, 0, 0, 0, 0.1],
+  streets: {
+    downtown: [0, 0, 0.5, 0, 0.1, 0, 0, 0, 0, 0.4],
+    residential: [0.15, 0, 0.3, 0, 0.2, 0, 0, 0.15, 0, 0.2],
+    /** a district named here gets its own mix: the hot-spring town blossoms, among bamboo */
+    'Hot Springs': [0.3, 0, 0, 0, 0, 0, 0, 0.45, 0.25, 0],
+  } as Record<string, number[]>,
+  /** Palms along the inland edge of each beach, every `beachPalms` meters. */
+  beachPalms: 11,
+};
+
 export const BIGMAP = {
   margin: 150,
   padding: 24,

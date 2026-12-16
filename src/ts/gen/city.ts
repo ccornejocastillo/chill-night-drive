@@ -102,7 +102,7 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
   );
 
   const streets: Street[] = roads.map(([width, f], i) => ({ pts: pts(f), width, sidewalks: kinds[i].sidewalks !== 'none' }));
-  const filled = fill(sk.districts, streets, water, random, sand);
+  const filled = fill(sk.districts, streets, water, random, sand, beaches);
   const boats = boatsAlong(sk, (p) => !water.onLand(p), random);
 
   const busy = (p: P) => sk.districts.some((d) => (d.kind === 'downtown' || d.kind === 'neon') && inPolygon(p, d.ring));
