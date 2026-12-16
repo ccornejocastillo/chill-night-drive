@@ -364,6 +364,33 @@ export const BOATS = {
   streaks: 1.4,
 };
 
+/**
+ * The big map (ui/bigmap.ts): margin around the city's streets (m), padding in the window (px), how
+ * near a name the pointer must be (px), and how far from a click (m) or a place (m) a street may be.
+ */
+export const BIGMAP = {
+  margin: 150,
+  padding: 24,
+  pickRadius: 26,
+  clickReach: 120,
+  placeReach: 400,
+  colors: {
+    land: '#141a24',
+    water: '#123a6b',
+    park: '#163a2c',
+    beach: '#8c7a52',
+    street: '#3a4a60',
+    main: '#9fb3cc',
+    pier: '#b08a60',
+    label: '#e8f2ff',
+    landmark: '#9fe0b0',
+    cove: '#5ad8ff',
+    hover: '#ffd23a',
+    halo: 'rgba(6, 10, 18, 0.9)',
+    car: '#ff4a5e',
+  },
+};
+
 /** The neon district's own lights (Phase C.5): word signs and garlands. */
 export const NEON = {
   /** Signs are lit at this fraction of their palette color (brighter than shop signs: they are the district's light). */

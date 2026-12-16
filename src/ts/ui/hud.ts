@@ -16,6 +16,8 @@ export interface HudActions {
   newRoute(): void;
   switchMode(): void;
   rain(): void;
+  /** Opens the big map (fast travel). */
+  map(): void;
 }
 
 /**
@@ -34,6 +36,9 @@ export class Hud {
     this.rainBtn.addEventListener('click', actions.rain);
     this.switchBtn.addEventListener('click', actions.switchMode);
     $('newroute').addEventListener('click', actions.newRoute);
+    $('openMap').addEventListener('click', actions.map);
+    // the minimap opens the big map too (a tap on a phone)
+    $('minimap').addEventListener('click', actions.map);
     $('hide').addEventListener('click', () => this.hide());
     canvas.addEventListener('click', () => this.toggle());
     // a button clicked with the mouse or a finger lets go of the focus, so the keys go back to the
@@ -56,6 +61,7 @@ export class Hud {
       else if (key === 'r') actions.newRoute();
       else if (key === 'm') actions.switchMode();
       else if (key === 'l') actions.rain();
+      else if (key === 'n') actions.map();
     });
 
     // the start dialog is modal: what lies behind it leaves the Tab order until a mode is chosen

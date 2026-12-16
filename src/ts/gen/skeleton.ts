@@ -33,6 +33,7 @@ export interface Skeleton {
   /** Water: the sea's rings (outer first, then the land it surrounds) and lakes. */
   sea: P[][];
   lakes: P[][];
+  lakeNames: string[];
   rivers: { name: string; pts: P[]; width: number }[];
   districts: District[];
   roads: SkeletonRoad[];
@@ -57,7 +58,7 @@ const ROADS = new Set(['ring', 'coastal', 'expressway', 'avenue', 'mountain']);
 
 /** Reads a skeleton GeoJSON (already parsed) into meters. Unknown kinds are an error. */
 export function parseSkeleton(json: { properties?: { name?: string }; features: Feature[] }): Skeleton {
-  const sk: Skeleton = { name: json.properties?.name ?? 'city', sea: [], lakes: [], rivers: [], districts: [], roads: [], rails: [], beaches: [], piers: [] };
+  const sk: Skeleton = { name: json.properties?.name ?? 'city', sea: [], lakes: [], lakeNames: [], rivers: [], districts: [], roads: [], rails: [], beaches: [], piers: [] };
   for (const f of json.features) {
     const p = f.properties;
     const kind = String(p.kind);
@@ -65,7 +66,10 @@ export function parseSkeleton(json: { properties?: { name?: string }; features: 
     if (f.geometry.type === 'Polygon') {
       const rings = (f.geometry.coordinates as [number, number][][]).map((r) => open(toMeters(r)));
       if (kind === 'sea') sk.sea = rings;
-      else if (kind === 'lake') sk.lakes.push(rings[0]);
+      else if (kind === 'lake') {
+        sk.lakes.push(rings[0]);
+        sk.lakeNames.push(name);
+      }
       else if (DISTRICTS.has(kind))
         sk.districts.push({ kind: kind as DistrictKind, name, ring: rings[0], grid: typeof p.grid === 'number' ? p.grid : undefined });
       else throw new Error(`skeleton: unknown polygon kind "${kind}" (${name})`);

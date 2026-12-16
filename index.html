@@ -11,9 +11,9 @@
   <div id="hud">
     <h1>Chill Night Drive</h1>
     <p>A night drive through Lowlight, an island city of our own.</p>
-    <p class="keys" id="keys"><kbd>Space</kbd> pause · <kbd>R</kbd> new route · <kbd>M</kbd> take the wheel · <kbd>L</kbd> rain · <kbd>H</kbd> or tap: show or hide this panel</p>
-    <p class="keys" id="keysDrive" hidden><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>WASD</kbd> drive · <kbd>Space</kbd> pause · <kbd>M</kbd> autopilot · <kbd>L</kbd> rain · <kbd>H</kbd> or tap: show or hide this panel</p>
-    <div class="row"><button id="pause" type="button" aria-pressed="false">Pause</button><button id="newroute" type="button">New route</button><button id="switchMode" type="button" hidden>Take the wheel</button><button id="rain" type="button" aria-pressed="false">Rain</button><button id="hide" type="button">Hide</button></div>
+    <p class="keys" id="keys"><kbd>Space</kbd> pause · <kbd>R</kbd> new route · <kbd>M</kbd> take the wheel · <kbd>L</kbd> rain · <kbd>N</kbd> map · <kbd>H</kbd> or tap: show or hide this panel</p>
+    <p class="keys" id="keysDrive" hidden><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>WASD</kbd> drive · <kbd>Space</kbd> pause · <kbd>M</kbd> autopilot · <kbd>L</kbd> rain · <kbd>N</kbd> map · <kbd>H</kbd> or tap: show or hide this panel</p>
+    <div class="row"><button id="pause" type="button" aria-pressed="false">Pause</button><button id="newroute" type="button">New route</button><button id="switchMode" type="button" hidden>Take the wheel</button><button id="rain" type="button" aria-pressed="false">Rain</button><button id="openMap" type="button">Map</button><button id="hide" type="button">Hide</button></div>
   </div>
   <div id="cockpit" aria-hidden="true">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">
@@ -61,6 +61,10 @@
   <div id="vignette" class="film" aria-hidden="true" hidden></div>
   <div id="fade"></div>
   <div id="stats" aria-hidden="true" hidden></div>
+  <div id="bigmap" role="dialog" aria-label="Map of the city: pick a place or a street to travel there" hidden>
+    <canvas tabindex="0"></canvas>
+    <p class="hint" aria-live="polite"></p>
+  </div>
   <div id="rot">Turn your phone sideways to see the whole car.</div>
   <div id="msg" role="status">Loading the city…</div>
   <div id="arrows" role="group" aria-label="Driving controls" hidden>
