@@ -41,6 +41,26 @@ describe('drape', () => {
   });
 });
 
+describe('drape between neighbours', () => {
+  it('cuts a shared edge the same way on both sides (no cracks)', () => {
+    // a quad as two triangles sharing the diagonal (0,0)–(30,8); the ground bends only near one corner
+    const quad = [0, 0, 0, 0, 0, 8, 30, 0, 0, 30, 0, 0, 0, 0, 8, 30, 0, 8];
+    const height = (x: number, z: number) => Math.max(0, 1.5 - Math.hypot(x - 28, z - 1) / 4);
+    const out = drape(quad, height);
+    // every vertex on the diagonal must appear in both triangles' pieces: collect the vertices
+    // lying on it from each original triangle's side and compare
+    const onDiagonal = (x: number, z: number) => Math.abs(z - (x * 8) / 30) < 1e-6 && x > 1e-6 && x < 30 - 1e-6;
+    const sides = [new Set<string>(), new Set<string>()];
+    for (let i = 0; i < out.length; i += 9) {
+      const cx = (out[i] + out[i + 3] + out[i + 6]) / 3;
+      const cz = (out[i + 2] + out[i + 5] + out[i + 8]) / 3;
+      const side = cz > (cx * 8) / 30 ? 1 : 0;
+      for (let v = 0; v < 9; v += 3) if (onDiagonal(out[i + v], out[i + v + 2])) sides[side].add(`${out[i + v].toFixed(4)},${out[i + v + 2].toFixed(4)}`);
+    }
+    expect([...sides[0]].sort()).toEqual([...sides[1]].sort());
+  });
+});
+
 describe('decks', () => {
   const t = new Terrain(0, 0, 10, 11, 2, Float32Array.from([...Array(11).keys(), ...Array(11).keys()].map((c) => c * 2)));
 
