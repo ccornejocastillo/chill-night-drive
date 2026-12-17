@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import { bridgeHeight, DRAPE, drape, footbridgeHeight } from './drape';
+import { skirtQuads } from './geometry';
 import { Terrain } from './terrain';
 
 /** One triangle, counter-clockwise from above, 60 m long, at y = 0.1. */
@@ -75,5 +77,20 @@ describe('decks', () => {
     const h = footbridgeHeight([80, 5, 20, 5], t);
     expect(h(20, 5)).toBeCloseTo(16);
     expect(h(80, 5)).toBeCloseTo(16);
+  });
+});
+
+describe('skirtQuads', () => {
+  it('runs from its top down to the ground beside it, never far below (a 60 m curb on a 5% slope)', () => {
+    const ground = (x: number) => 10 + 0.05 * x;
+    const level = (x: number) => ground(x) + 0.5;
+    const out = skirtQuads([new THREE.Vector2(0, 0), new THREE.Vector2(60, 0)], 0, 0.15, level, ground, 0.3);
+    expect(out.length).toBeGreaterThan(0);
+    for (let i = 0; i < out.length; i += 3) {
+      const x = out[i];
+      const y = out[i + 1];
+      expect(y).toBeGreaterThan(ground(x) - 0.31);
+      expect(y).toBeLessThan(level(x) + 0.16);
+    }
   });
 });

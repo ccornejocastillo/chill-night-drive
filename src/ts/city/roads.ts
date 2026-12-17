@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ROADS, WET } from '../config';
 import type { Road } from '../types';
 import { append, drape, roadHeight } from './drape';
-import { offsetLine, ribbon, toPoints, wallQuads } from './geometry';
+import { offsetLine, ribbon, skirtQuads, toPoints } from './geometry';
 import { Terrain } from './terrain';
 import { tiledTriangles } from './tiles';
 import { clearAround, junctionClearances } from './junctions';
@@ -83,7 +83,7 @@ export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (numbe
   const asphalt: number[] = [];
   const white: number[] = [];
   const yellow: number[] = [];
-  // on a city with relief each road's edges reach down past the bed it sits on (`ROADS.skirt`)
+  // on a city with relief each road's edges reach down to the ground beside it (`ROADS.skirt` past it)
   const edges: number[] = [];
 
   const clearances = junctionClearances(roads, ROADS.junctionMargin);
@@ -98,6 +98,12 @@ export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (numbe
     append(asphalt, drape(surface, height));
     append(white, drape(whiteHere, height));
     append(yellow, drape(yellowHere, height));
+    // a road on the ground: its edges reach down to the ground beside it (bridges have their own deck)
+    if (height && !road[7]) {
+      const pts = toPoints(flat);
+      const ground = (x: number, z: number) => terrain.height(x, z);
+      for (const o of [w / 2, -w / 2]) skirtQuads(pts, o, ROADS.height, height, ground, ROADS.skirt, edges);
+    }
   });
 
   const wet = new THREE.MeshStandardMaterial({ color: ROADS.asphalt, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide });

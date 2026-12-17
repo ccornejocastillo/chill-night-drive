@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { BRIDGES, ROADS, SEAWALL, STREETSCAPE } from '../config';
 import type { CityData } from '../types';
 import type { ChannelMask } from './channels';
-import { append, drape, footHeight, groundOf, type Height, roadHeight, SKIRT_MARK, skirtDown } from './drape';
-import { flatPolygons, meshFromTriangles, ribbon, toPoints, wallQuads } from './geometry';
+import { append, drape, footHeight, groundOf, type Height, roadHeight } from './drape';
+import { flatPolygons, meshFromTriangles, ribbon, skirtQuads, toPoints, wallQuads } from './geometry';
 import { Terrain } from './terrain';
 import { tiledTriangles } from './tiles';
 
@@ -66,13 +66,14 @@ export function createSidewalks(city: CityData, mask: ChannelMask, terrain = Ter
   // on a city with relief a sidewalk lies level with its road (`street`), and its curbs reach down
   // past the bed the road sits on, so no gap shows under them
   const level = street ?? ground;
-  const skirt = terrain.isFlat ? 0 : SKIRT_MARK;
   const top: number[] = [];
   const curb: number[] = [];
   const add = (w: number, pts: THREE.Vector2[]) => {
     ribbon(pts, w, sidewalk.height, top);
-    wallQuads(pts, w / 2, skirt, sidewalk.height, curb);
-    wallQuads(pts, -w / 2, skirt, sidewalk.height, curb);
+    for (const o of [w / 2, -w / 2]) {
+      if (level && ground) skirtQuads(pts, o, sidewalk.height, level, ground, ROADS.skirt, curb);
+      else wallQuads(pts, o, 0, sidewalk.height, curb);
+    }
   };
   for (const [w, flat] of city.walks) add(w, toPoints(flat));
   const paths: number[] = [];
@@ -82,8 +83,7 @@ export function createSidewalks(city: CityData, mask: ChannelMask, terrain = Ter
     else if (bridge) append(bridgePaths, drape(ribbon(toPoints(flat), w, footpath.height), footHeight(flat, bridge, terrain)));
     else ribbon(toPoints(flat), w, footpath.height, paths);
   }
-  drapeAll(level, top, curb);
-  if (!terrain.isFlat) skirtDown(curb, terrain, ROADS.skirt);
+  drapeAll(level, top);
   drapeAll(ground, paths);
 
   const group = new THREE.Group();

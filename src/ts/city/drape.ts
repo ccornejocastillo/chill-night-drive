@@ -154,19 +154,20 @@ export function footHeight(flat: Flat, bridge: number, terrain: Terrain): Height
 /** The ground of a terrain as a height function. Null in a flat city. */
 export const groundOf = (terrain: Terrain): Height | null => (terrain.isFlat ? null : (x, z) => terrain.height(x, z));
 
-/** A wall's bottom built at this height (far below anything) is taken down to the ground by `skirtDown`. */
-export const SKIRT_MARK = -1000;
-
 /**
- * Walls built from `SKIRT_MARK` up and then draped: their bottom becomes the ground under them, or
- * their own foot if that is lower, and `ROADS.skirt` below that, so a curb or a road's edge always
- * reaches the ground beside it, however far the ground falls away (an embankment). In place.
+ * Where to cut a straight run from (ax, az) to (bx, bz) so it follows every height in `heights` by
+ * the same rules as `drape`: the fractions along it, ending with 1.
  */
-export function skirtDown(positions: number[], terrain: Terrain, below: number): number[] {
-  for (let i = 0; i < positions.length; i += 3) {
-    if (positions[i + 1] > SKIRT_MARK / 2) continue;
-    const foot = positions[i + 1] - SKIRT_MARK;
-    positions[i + 1] = Math.min(foot, terrain.height(positions[i], positions[i + 2])) - below;
-  }
-  return positions;
+export function cuts(ax: number, az: number, bx: number, bz: number, heights: Height[]): number[] {
+  const out: number[] = [];
+  const split = (t0: number, t1: number, depth: number) => {
+    const [x0, z0, x1, z1] = [ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1];
+    if (depth < DRAPE.depth && heights.some((h) => needs(h, x0, z0, x1, z1))) {
+      const m = (t0 + t1) / 2;
+      split(t0, m, depth + 1);
+      split(m, t1, depth + 1);
+    } else out.push(t1);
+  };
+  split(0, 1, 0);
+  return out;
 }
