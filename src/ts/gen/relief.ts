@@ -41,11 +41,11 @@ export const RELIEF = {
   window: 60,
   blur: 4,
   /**
-   * Built districts are settled (`settleTowns`): their ground is never steeper than `town` (rise over
-   * run), however steep the hill, easing back into it over `townFade` m outside them.
+   * Districts on hills are settled (`settleTowns`): their ground is never steeper than `town` (rise
+   * over run), however steep the hill, easing back to it over `townFade` m outside them.
    */
   town: 0.09,
-  townFade: 150,
+  townFade: 200,
   /**
    * Carving: flat across the road plus `shoulder` grid cells (1.5: every corner of every cell the road
    * touches, so the mesh is flat under it), then a 1:`embankment` slope, at most `reach` m wide.
@@ -329,35 +329,46 @@ export function simplifyProfile(p: Profile, tolerance = 0.02): { pts: P[]; y: nu
 const key = ([x, z]: P) => `${Math.round(x * 10)},${Math.round(z * 10)}`;
 
 /**
- * The ground made no steeper than `g` (rise over run) anywhere: the mean of its highest and lowest
- * such envelopes (each found by sweeping the grid both ways, chamfer distances). The mean of two
- * functions that never rise faster than `g` does not either, and it stays close to the ground.
+ * The ground inside `mask` made no steeper than `g` (rise over run): the mean of its highest and
+ * lowest such envelopes, each found by sweeping the box both ways (chamfer distances), and only
+ * through the mask, so nothing outside it (a hill next door) reaches in. The mean of two functions
+ * that never rise faster than `g` does not either, and it stays close to the ground.
  */
-function gentle(h: Float32Array, cols: number, rows: number, cell: number, g: number): Float32Array {
+function gentle(
+  h: Float32Array,
+  cols: number,
+  mask: Uint8Array,
+  box: { c0: number; c1: number; r0: number; r1: number },
+  cell: number,
+  g: number,
+): Float32Array {
   const step = [g * cell, g * cell, g * cell * Math.SQRT2, g * cell * Math.SQRT2];
   const envelope = (sign: 1 | -1) => {
     // sign 1: the highest gentle surface under the ground (min of h_j + g d); -1: the lowest over it
     const e = Float32Array.from(h);
     const relax = (i: number, j: number, d: number) => {
+      if (!mask[j]) return;
       const v = e[j] + sign * d;
       if (sign * (v - e[i]) < 0) e[i] = v;
     };
     for (let sweep = 0; sweep < 3; sweep++) {
-      for (let r = 0; r < rows; r++)
-        for (let c = 0; c < cols; c++) {
+      for (let r = box.r0; r <= box.r1; r++)
+        for (let c = box.c0; c <= box.c1; c++) {
           const i = r * cols + c;
-          if (c > 0) relax(i, i - 1, step[0]);
-          if (r > 0) relax(i, i - cols, step[1]);
-          if (r > 0 && c > 0) relax(i, i - cols - 1, step[2]);
-          if (r > 0 && c < cols - 1) relax(i, i - cols + 1, step[3]);
+          if (!mask[i]) continue;
+          if (c > box.c0) relax(i, i - 1, step[0]);
+          if (r > box.r0) relax(i, i - cols, step[1]);
+          if (r > box.r0 && c > box.c0) relax(i, i - cols - 1, step[2]);
+          if (r > box.r0 && c < box.c1) relax(i, i - cols + 1, step[3]);
         }
-      for (let r = rows - 1; r >= 0; r--)
-        for (let c = cols - 1; c >= 0; c--) {
+      for (let r = box.r1; r >= box.r0; r--)
+        for (let c = box.c1; c >= box.c0; c--) {
           const i = r * cols + c;
-          if (c < cols - 1) relax(i, i + 1, step[0]);
-          if (r < rows - 1) relax(i, i + cols, step[1]);
-          if (r < rows - 1 && c < cols - 1) relax(i, i + cols + 1, step[2]);
-          if (r < rows - 1 && c > 0) relax(i, i + cols - 1, step[3]);
+          if (!mask[i]) continue;
+          if (c < box.c1) relax(i, i + 1, step[0]);
+          if (r < box.r1) relax(i, i + cols, step[1]);
+          if (r < box.r1 && c < box.c1) relax(i, i + cols + 1, step[2]);
+          if (r < box.r1 && c > box.c0) relax(i, i + cols - 1, step[3]);
         }
     }
     return e;
@@ -370,10 +381,10 @@ function gentle(h: Float32Array, cols: number, rows: number, cell: number, g: nu
 /**
  * The street surface every road follows: the ground blurred over about `RELIEF.blur` grid cells
  * around (three passes of a box blur, ~45 m), with the sea floor raised to the shore first so
- * coastal roads are not pulled under the water; inside built districts (`towns`), also no steeper
- * than `RELIEF.town`. One surface for every road, so streets that cross meet without a bump.
+ * coastal roads are not pulled under the water. One surface for every road, so streets that cross
+ * meet without a bump.
  */
-function streetSurface(t: Terrain, towns: P[][]): Terrain {
+function streetSurface(t: Terrain): Terrain {
   const { cols, rows } = t;
   let a = Float32Array.from(t.h, (v) => Math.max(v, RELIEF.plain.shore));
   const r = RELIEF.blur;
@@ -392,46 +403,81 @@ function streetSurface(t: Terrain, towns: P[][]): Terrain {
     return out;
   };
   for (let i = 0; i < 3; i++) a = pass(pass(a, true), false);
-  const surface = new Terrain(t.x0, t.z0, t.cell, cols, rows, a);
-  if (!towns.length) return surface;
-  const calm = gentle(a, cols, rows, t.cell, RELIEF.town);
-  const weight = townWeight(t, towns);
-  for (let i = 0; i < a.length; i++) a[i] += (calm[i] - a[i]) * weight[i];
-  return surface;
+  return new Terrain(t.x0, t.z0, t.cell, cols, rows, a);
 }
 
-/** How much each grid point belongs to a built district: 1 inside, easing to 0 over `RELIEF.townFade` m. */
-function townWeight(t: Terrain, towns: P[][]): Float32Array {
-  const weight = new Float32Array(t.h.length);
-  for (const ring of towns)
-    each(t, bbox(ring, RELIEF.townFade), (i, p) => {
-      const w = inPolygon(p, ring) ? 1 : 1 - Math.min(1, toLine(p, ring, true).d / RELIEF.townFade);
-      weight[i] = Math.max(weight[i], smoothstep(0, 1, w));
-    });
-  return weight;
+/** Chamfer sweeps over the whole grid: each cell takes `relax(i, j, d)` from its 8 neighbours, both ways, `n` times. */
+function sweep(cols: number, rows: number, cell: number, n: number, relax: (i: number, j: number, d: number) => void) {
+  const [a, b] = [cell, cell * Math.SQRT2];
+  for (let k = 0; k < n; k++) {
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
+        const i = r * cols + c;
+        if (c > 0) relax(i, i - 1, a);
+        if (r > 0) relax(i, i - cols, a);
+        if (r > 0 && c > 0) relax(i, i - cols - 1, b);
+        if (r > 0 && c < cols - 1) relax(i, i - cols + 1, b);
+      }
+    for (let r = rows - 1; r >= 0; r--)
+      for (let c = cols - 1; c >= 0; c--) {
+        const i = r * cols + c;
+        if (c < cols - 1) relax(i, i + 1, a);
+        if (r < rows - 1) relax(i, i + cols, a);
+        if (r < rows - 1 && c < cols - 1) relax(i, i + cols + 1, b);
+        if (r < rows - 1 && c > 0) relax(i, i + cols - 1, b);
+      }
+  }
 }
 
 /**
- * Settles the built districts: inside them the ground becomes the gentle street surface (never
- * steeper than `RELIEF.town`), easing back into the hill over `RELIEF.townFade` m around them. The
- * streets then keep an even grade and the blocks lie level with them; what is left of the hill rises
- * at the edge of town.
+ * Settles the districts on hills (`hills`) into one town with the flat districts (`flats`, already
+ * flattened): the hills' ground becomes the blurred ground made no steeper than `RELIEF.town`
+ * (worked out over all the hill districts together, never through a flat one), and rising from a
+ * flat district at no more than that, so a hill district starts level with the flat center next to
+ * it. Outside the districts it eases back to the ground as it was over `RELIEF.townFade` m, so every
+ * street in a district, the ones at its edge too, lies on gentle ground. The streets keep an even
+ * grade and the blocks lie level with them.
  */
-export function settleTowns(t: Terrain, towns: P[][]) {
-  const s = streetSurface(t, towns);
-  const weight = townWeight(t, towns);
-  for (let i = 0; i < t.h.length; i++) t.h[i] += (s.h[i] - t.h[i]) * weight[i];
+export function settleTowns(t: Terrain, hills: P[][], flats: P[][]) {
+  const { cols, rows, cell } = t;
+  const blurred = streetSurface(t).h;
+  const core = new Uint8Array(t.h.length);
+  const flat = new Uint8Array(t.h.length);
+  for (const ring of hills) each(t, bbox(ring, 0), (i, p) => inPolygon(p, ring) && (core[i] = 1));
+  for (const ring of flats) each(t, bbox(ring, 0), (i, p) => inPolygon(p, ring) && !core[i] && (flat[i] = 1));
+  if (!core.some((v) => v)) return;
+  // the settled area: the hill districts and a margin around them (never into a flat district)
+  const out = Float32Array.from(core, (c) => (c ? 0 : Infinity));
+  sweep(cols, rows, cell, 2, (i, j, d) => {
+    if (out[j] + d < out[i]) out[i] = out[j] + d;
+  });
+  const hill = Uint8Array.from(out, (d, i) => (d < RELIEF.townFade && !flat[i] ? 1 : 0));
+  // gentle over it
+  const calm = gentle(blurred, cols, hill, { c0: 0, c1: cols - 1, r0: 0, r1: rows - 1 }, cell, RELIEF.town);
+  // within the cone that rises (and falls) at `town` from the flat districts' own ground
+  const up = Float32Array.from(t.h, (h, i) => (flat[i] ? h : Infinity));
+  const down = Float32Array.from(t.h, (h, i) => (flat[i] ? h : -Infinity));
+  const g = RELIEF.town;
+  sweep(cols, rows, cell, 2, (i, j, d) => {
+    if (flat[i]) return;
+    if (up[j] + g * d < up[i]) up[i] = up[j] + g * d;
+    if (down[j] - g * d > down[i]) down[i] = down[j] - g * d;
+  });
+  for (let i = 0; i < t.h.length; i++) {
+    if (!hill[i]) continue;
+    const settled = Math.max(down[i], Math.min(up[i], calm[i]));
+    t.h[i] += (settled - t.h[i]) * (1 - smoothstep(0, RELIEF.townFade, out[i]));
+  }
 }
 
 /**
- * Height profiles for roads on the ground, along the street surface (`streetSurface`, gentle inside
- * the built districts `towns`): every end and
+ * Height profiles for roads on the ground, along the street surface (`streetSurface`): every end and
  * every point two roads share (a junction) is pinned to it; pins too steep for the roads between
  * them are eased toward each other. Between pins, each road follows the surface smoothed over
  * ~60 m, clamped to its grade limit. `natural` in the result is the ground as it was.
  */
-export function profiles(ground: Terrain, roads: ProfileRoad[], towns: P[][] = []): Profile[] {
-  const t = streetSurface(ground, towns);
+export function profiles(ground: Terrain, roads: ProfileRoad[]): Profile[] {
+  const t = streetSurface(ground);
   const dense = roads.map((r) => densify(r.pts, RELIEF.step));
   // pins: ends, and points shared by two roads
   const uses = new Map<string, number>();

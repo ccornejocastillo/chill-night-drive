@@ -5,9 +5,9 @@ import type { CityData } from '../types';
 import { carve, profiles, riverProfile, settleTowns, steepest } from './relief';
 import type { P } from './geom';
 
-/** A 400 × 400 m grid, 10 m cells, rising 0.3 m per meter eastwards (30%: too steep for any road). */
-function hill(): Terrain {
-  const n = 41;
+/** A square grid `size` m across (400 by default), 10 m cells, rising 0.3 m per meter eastwards (30%: too steep for any road). */
+function hill(size = 400): Terrain {
+  const n = size / 10 + 1;
   const h = new Float32Array(n * n);
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) h[r * n + c] = c * 10 * 0.3;
   return new Terrain(0, 0, 10, n, n, h);
@@ -46,10 +46,11 @@ describe('carve', () => {
 
 describe('settleTowns', () => {
   it('makes a town on a steep hill gentle, and leaves the hill outside it', () => {
-    const t = hill();
-    settleTowns(t, [[[150, 150], [250, 150], [250, 250], [150, 250]]]);
+    const t = hill(800);
+    settleTowns(t, [[[100, 100], [300, 100], [300, 300], [100, 300]]], []);
     expect(t.slope(200, 200)).toBeLessThan(0.1);
-    expect(t.slope(20, 30)).toBeCloseTo(0.3);
+    // past the fade around the town, the hill is as it was
+    expect(t.slope(700, 700)).toBeCloseTo(0.3);
   });
 });
 

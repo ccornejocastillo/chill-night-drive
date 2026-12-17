@@ -131,7 +131,9 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
   // bridges span between the ground at their ends (0: no profile of their own)
   const roadY: (number[] | 0)[] = roads.map(() => 0);
   if (ground) {
-    settleTowns(ground, sk.districts.filter((d) => d.kind !== 'park').map((d) => d.ring));
+    // the districts on hills, rising gently from the flat ones (downtown, the neon district, the harbor)
+    const ringsOf = (kinds: string[]) => sk.districts.filter((d) => kinds.includes(d.kind)).map((d) => d.ring);
+    settleTowns(ground, ringsOf(['residential']), ringsOf(['downtown', 'neon', 'harbor']));
     carve(ground, sk.rivers.map((r) => ({ ...riverProfile(ground, r.pts), half: r.width / 2 })));
     const onGround = roads.map((r, i) => i).filter((i) => roads[i][7] === 0);
     const solved = profiles(
