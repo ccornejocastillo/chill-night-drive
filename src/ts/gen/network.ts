@@ -121,6 +121,47 @@ export class Network {
     this.edges = this.liveEdges;
   }
 
+  /**
+   * Joins each local street that ends nowhere to the nearest street ahead of it, within `reach`
+   * meters and at most `cone` radians off its way, with a straight piece (the piece is cut where it
+   * crosses other streets on the way: call `splitCrossings` after). A street traced along the field
+   * can stop in the middle of a block where the field turns; joined, it ends in a T-junction instead
+   * of being pruned back to its last crossing.
+   */
+  closeDeadEnds(reach: number, cone: number): void {
+    const degree = this.degrees();
+    const grid = new Grid<number>(60);
+    this.edges.forEach((e, i) => grid.addSegment(this.nodes[e.a], this.nodes[e.b], i));
+    const added: Edge[] = [];
+    this.edges.forEach((e, i) => {
+      if (this.ways[e.way].rank > 0) return;
+      for (const [n, other] of [
+        [e.a, e.b],
+        [e.b, e.a],
+      ]) {
+        if (degree[n] !== 1) continue;
+        const p = this.nodes[n];
+        const o = this.nodes[other];
+        const l = dist(o, p) || 1;
+        const out: P = [(p[0] - o[0]) / l, (p[1] - o[1]) / l];
+        let best: { j: number; q: P; d: number } | null = null;
+        for (const j of new Set(grid.near(p[0], p[1], reach))) {
+          const f = this.edges[j];
+          if (j === i || f.a === n || f.b === n) continue;
+          const { q, d } = closestOnSegment(p, this.nodes[f.a], this.nodes[f.b]);
+          if (d > reach || d < 0.5) continue;
+          const cos = ((q[0] - p[0]) * out[0] + (q[1] - p[1]) * out[1]) / d;
+          if (cos < Math.cos(cone)) continue;
+          // the nearest, favouring those straight ahead
+          const score = d / (0.5 + 0.5 * cos);
+          if (!best || score < best.d) best = { j, q, d: score };
+        }
+        if (best) added.push({ a: n, b: this.node(best.q), way: e.way, alive: true });
+      }
+    });
+    this.edges.push(...added);
+  }
+
   /** Collapses edges shorter than `MIN_EDGE` into one node, so near-coincident crossings become one junction. */
   collapseShort(): void {
     const parent = this.nodes.map((_, i) => i);
@@ -235,6 +276,77 @@ export class Network {
     return this.nodes.filter((_, i) => d[i] === 1);
   }
 
+  /**
+   * Merges junctions joined by a stretch of local street shorter than `r` meters into one: two
+   * crossings almost on top of each other read as one muddled crossing, with a sliver of a block
+   * between them. The stretch between them goes; the merged junction stays where a main road (or
+   * the busier of the two) runs, or else halfway between them.
+   */
+  mergeJunctions(r: number): void {
+    for (let pass = 0; pass < 4; pass++) {
+      const at = new Map<number, number[]>();
+      this.edges.forEach((e, i) => {
+        (at.get(e.a) ?? at.set(e.a, []).get(e.a)!).push(i);
+        (at.get(e.b) ?? at.set(e.b, []).get(e.b)!).push(i);
+      });
+      const degree = (n: number) => at.get(n)?.length ?? 0;
+      const onMain = (n: number) => (at.get(n) ?? []).some((i) => this.ways[this.edges[i].way].rank > 0);
+      const merged = new Map<number, number>();
+      const gone = new Set<number>();
+      for (const [j, list] of at) {
+        if (list.length < 3 || merged.has(j)) continue;
+        for (const first of list) {
+          if (gone.has(first) || this.ways[this.edges[first].way].rank > 0) continue;
+          // walk the street from j through bends to the next node with a crossing
+          const chain = [first];
+          let n = this.edges[first].a === j ? this.edges[first].b : this.edges[first].a;
+          let run = dist(this.nodes[j], this.nodes[n]);
+          let prev = first;
+          while (degree(n) === 2 && run < r) {
+            const o = at.get(n)!.find((i) => i !== prev)!;
+            if (this.ways[this.edges[o].way].rank > 0) break;
+            chain.push(o);
+            const m = this.edges[o].a === n ? this.edges[o].b : this.edges[o].a;
+            run += dist(this.nodes[n], this.nodes[m]);
+            n = m;
+            prev = o;
+          }
+          if (run >= r || degree(n) < 3 || n === j || merged.has(n)) continue;
+          if (onMain(j) && onMain(n)) continue;
+          // keep the node on a main road, or the busier one, else meet halfway
+          const [keep, drop] = onMain(n) && !onMain(j) ? [n, j] : degree(n) > degree(j) && !onMain(j) ? [n, j] : [j, n];
+          if (!onMain(keep) && degree(keep) === degree(drop)) {
+            const [a, b] = [this.nodes[keep], this.nodes[drop]];
+            this.nodes[keep] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+          }
+          for (const i of chain) gone.add(i);
+          merged.set(drop, keep);
+          merged.set(keep, keep);
+          break;
+        }
+      }
+      if (!merged.size) return;
+      for (const i of gone) this.edges[i].alive = false;
+      const keyOf = new Set<string>();
+      for (const e of this.edges) {
+        if (!e.alive) continue;
+        if (merged.has(e.a) && merged.get(e.a) !== e.a) e.a = merged.get(e.a)!;
+        if (merged.has(e.b) && merged.get(e.b) !== e.b) e.b = merged.get(e.b)!;
+        const k = e.a < e.b ? `${e.a},${e.b}` : `${e.b},${e.a}`;
+        if (e.a === e.b || keyOf.has(k)) e.alive = false;
+        else keyOf.add(k);
+      }
+      this.edges = this.liveEdges;
+    }
+  }
+
+  /** Gives the edges `list` (indices into the edges, as `polylines` lists them) a different way. */
+  setWay(list: number[], way: Way): void {
+    let w = this.ways.indexOf(way);
+    if (w < 0) w = this.ways.push(way) - 1;
+    for (const i of list) this.edges[i].way = w;
+  }
+
   /** Nodes where three or more edges meet, with the ways that meet there. */
   junctions(): { node: number; p: P; ways: number[]; edges: [to: number, way: number][] }[] {
     const at = new Map<number, [number, number][]>();
@@ -251,14 +363,14 @@ export class Network {
    * The network as polylines: chains of edges of the same way, continuing through crossings, as OSM
    * ways do (the crossing is a vertex both streets share).
    */
-  polylines(): { way: number; pts: P[] }[] {
+  polylines(): { way: number; pts: P[]; edges: number[] }[] {
     const at = new Map<number, number[]>();
     this.edges.forEach((e, i) => {
       (at.get(e.a) ?? at.set(e.a, []).get(e.a)!).push(i);
       (at.get(e.b) ?? at.set(e.b, []).get(e.b)!).push(i);
     });
     const used = new Set<number>();
-    const out: { way: number; pts: P[] }[] = [];
+    const out: { way: number; pts: P[]; edges: number[] }[] = [];
     /** The one other edge of the same way through `n` (a street keeps going through its crossings). */
     const next = (n: number, from: number): number | null => {
       const same = at.get(n)!.filter((o) => o !== from && !used.has(o) && this.edges[o].way === this.edges[from].way);
@@ -268,20 +380,23 @@ export class Network {
       if (used.has(i)) return;
       used.add(i);
       const chain = [e.a, e.b];
+      const list = [i];
       // grow forward from b, then backward from a
       for (let cur = i, n = e.b, o = next(n, cur); o !== null; o = next(n, cur)) {
         used.add(o);
+        list.push(o);
         n = this.edges[o].a === n ? this.edges[o].b : this.edges[o].a;
         chain.push(n);
         cur = o;
       }
       for (let cur = i, n = e.a, o = next(n, cur); o !== null; o = next(n, cur)) {
         used.add(o);
+        list.push(o);
         n = this.edges[o].a === n ? this.edges[o].b : this.edges[o].a;
         chain.unshift(n);
         cur = o;
       }
-      out.push({ way: e.way, pts: chain.map((n) => this.nodes[n]) });
+      out.push({ way: e.way, pts: chain.map((n) => this.nodes[n]), edges: list });
     });
     return out;
   }

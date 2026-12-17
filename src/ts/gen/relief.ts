@@ -88,7 +88,7 @@ const smax = (a: number, b: number, k: number) => {
 };
 
 /** Hashed value noise in −1…1, smooth between integer lattice points. */
-function noise(x: number, z: number): number {
+export function noise(x: number, z: number): number {
   const i = Math.floor(x);
   const j = Math.floor(z);
   const hash = (a: number, b: number) => {
