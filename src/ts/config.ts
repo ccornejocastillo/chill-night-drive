@@ -361,6 +361,24 @@ export const SIGNALS = {
   faceTint: 0x8c8c9c,
 };
 
+/** The card at the start (ui/intro.ts): it goes once the car has driven `drive` meters, or after `last` seconds. */
+export const INTRO = { drive: 250, last: 25 };
+
+/** The "Welcome to Lowlight" sign by the road ahead of the start (props/welcome.ts). */
+export const WELCOME = {
+  /** Panel size and the height of its lower edge, meters. */
+  width: 7,
+  height: 2.8,
+  bottom: 2.6,
+  /** The face is lit at this fraction of its colors (bloom does the rest); the frame and posts are dark metal. */
+  brightness: 0.8,
+  frame: 0x1a2230,
+  /** Two posts, this far in from the panel's ends. */
+  postInset: 1.2,
+  /** A soft cyan pool on the ground under it. */
+  glow: { size: 9, color: 'rgba(90,216,255,0.35)' },
+};
+
 export const SHOPS = {
   /** Neon colors by OSM shop kind: 0 food, 1 cafe, 2 pub/bar, 3 pharmacy, 4 bank/ATM, 5 shop. */
   colors: [0xff3dc8, 0xffb347, 0xb05cff, 0x39ff9e, 0x3df0ff, 0x8aff5d],

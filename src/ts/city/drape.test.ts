@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { bridgeHeight, DRAPE, drape, footbridgeHeight } from './drape';
+import { bridgeHeight, DRAPE, drape, footbridgeHeight, lineHeight } from './drape';
 import { skirtQuads } from './geometry';
 import { Terrain } from './terrain';
 
@@ -74,9 +74,7 @@ describe('decks', () => {
   });
 
   it('keeps a pier level with its higher end', () => {
-    const h = footbridgeHeight([80, 5, 20, 5], t);
-    expect(h(20, 5)).toBeCloseTo(16);
-    expect(h(80, 5)).toBeCloseTo(16);
+    expect(footbridgeHeight([80, 5, 20, 5], t)).toBeCloseTo(16);
   });
 });
 
@@ -92,5 +90,34 @@ describe('skirtQuads', () => {
       expect(y).toBeGreaterThan(ground(x) - 0.31);
       expect(y).toBeLessThan(level(x) + 0.16);
     }
+  });
+});
+
+describe('lineHeight', () => {
+  it('finds the nearest segment of a long line, near it or far from it', () => {
+    // a 100-point zigzag, long enough to keep its segments in a grid
+    const flat: number[] = [];
+    const ys: number[] = [];
+    for (let i = 0; i < 100; i++) {
+      flat.push(i * 12, (i % 2) * 9 + (i % 7) * 3);
+      ys.push(Math.sin(i / 5) * 10);
+    }
+    const brute = (x: number, z: number) => {
+      let best = Infinity;
+      let y = 0;
+      for (let i = 0; i + 1 < 100; i++) {
+        const [ax, az, dx, dz] = [flat[2 * i], flat[2 * i + 1], flat[2 * i + 2] - flat[2 * i], flat[2 * i + 3] - flat[2 * i + 1]];
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+        const d = (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2;
+        if (d < best) {
+          best = d;
+          y = ys[i] + (ys[i + 1] - ys[i]) * t;
+        }
+      }
+      return y;
+    };
+    const h = lineHeight(flat, ys);
+    for (let x = -50; x < 1250; x += 7.3)
+      for (const z of [-200, -12, 0, 4.5, 11, 30, 250]) expect(h(x, z)).toBeCloseTo(brute(x, z), 9);
   });
 });

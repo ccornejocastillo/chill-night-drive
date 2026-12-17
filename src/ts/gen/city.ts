@@ -8,6 +8,7 @@ import { initialRoute } from './route';
 import type { Skeleton } from './skeleton';
 import { buildStreets } from './streets';
 import { junctionControls } from './traffic';
+import { startOn } from './start';
 import { seafront, sidewalks } from './walks';
 import { Water } from './water';
 
@@ -183,6 +184,9 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     ...sk.beaches.map((b) => place(b.name, b.pts[Math.floor(b.pts.length / 2)], 'beach')),
     ...sk.lakes.map((r, i) => place(sk.lakeNames[i] ?? 'Lake', middle(r), 'landmark')),
   ];
+  // where the game starts, and the welcome sign ahead of it
+  const entry = sk.start ? startOn(roads.map(([width, f]) => ({ width, pts: pts(f) })), sk.start.pts, sk.start.sign, sk.start.side === 'left') : null;
+  if (sk.start && !entry) throw new Error('skeleton: the start is on no road');
   const sea = water.seaPolygons();
   const route = initialRoute(roads, streetNames);
   return {
@@ -207,6 +211,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     garlands: filled.garlands,
     boats,
     places,
+    ...(entry ?? {}),
     land: sk.sea.slice(1).map(flat),
     // the built districts and Hot Springs: parks are not places one drives through by name
     districts: sk.districts.filter((d) => d.kind !== 'park').map((d): [string, number[]] => [d.name, flat(d.ring)]),

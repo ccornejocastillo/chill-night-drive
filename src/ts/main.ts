@@ -1,13 +1,13 @@
 // Entry point (docs/design.md §7): wires the stage, the cockpit, the panel and the city together
 // and runs the frame loop. The endless night drive through Lowlight from inside the car: the
-// player picks Relaxed (the autopilot) or Drive (arrows or WASD, on any street), and can switch
-// between them at any time. The game's state lives in game/session.ts, the city in world/build.ts.
+// game opens in Drive (arrows or WASD, on any street) once the loading screen is done, and the
+// player can switch to Relaxed (the autopilot) and back at any time. The game's state lives in game/session.ts, the city in world/build.ts.
 
 import * as THREE from 'three';
 import { loadCity } from './city/load';
 import { Cockpit } from './cockpit/cockpit';
 import { LOOKS, type LookName } from './config';
-import { bindKeyboard, bindTouchArrows, combine, Pad, readGamepads } from './drive/controls';
+import { bindKeyboard, bindTouchArrows, combine, isTouchScreen, Pad, readGamepads } from './drive/controls';
 import type { Mode } from './drive/pilot';
 import { Session } from './game/session';
 import { Driver } from './route/driver';
@@ -22,10 +22,13 @@ import { createStage } from './scene/stage';
 import { Weather } from './scene/weather';
 import { $, Hud } from './ui/hud';
 import { BigMap, type Stop } from './ui/bigmap';
+import { Intro } from './ui/intro';
+import { Loading } from './ui/loading';
 import { Minimap } from './ui/minimap';
 import { buildWorld, type World } from './world/build';
 
-const msg = $('msg');
+const loading = new Loading($('loading'));
+const intro = new Intro($('intro'));
 const fade = $('fade');
 
 const stage = createStage($('app'));
@@ -56,11 +59,9 @@ let minimap: Minimap | null = null;
 let bigMap: BigMap | null = null;
 /** Whether the game was paused before the big map opened (it pauses while open). */
 let pausedBeforeMap = false;
-/** The mode picked in the start dialog, kept until the city is loaded if it comes first. */
-let chosen: Mode | null = null;
 
 /**
- * While paused (and on the start panel) the 3D view stands still, so it is drawn only for a short
+ * While paused (and while loading) the 3D view stands still, so it is drawn only for a short
  * while after something changes it (pausing, a resize, a new route) and the canvas keeps the last
  * frame; the cockpit and the minimap stand still with it. Nothing is drawn while nothing moves.
  */
@@ -72,10 +73,6 @@ const redraw = () => {
 
 const hud = new Hud(
   {
-    choose(mode) {
-      chosen = mode;
-      startSession();
-    },
     pause() {
       if (!session) return;
       session.paused = !session.paused;
@@ -142,43 +139,53 @@ function fadeThrough(swap: () => void) {
   }, 850);
 }
 
-/** Starts the game once both the mode and the city are known. */
-function startSession() {
-  if (!world || !chosen || session) return;
-  session = new Session({
-    driver: new Driver(world.firstRoute, world.drive.roads, world.drive.surface),
-    planner: world.planner,
-    drive: world.drive,
+/** Starts the game in Drive mode once the city is built. */
+function startSession(w: World): Session {
+  const s = new Session({
+    driver: new Driver(w.firstRoute, w.drive.roads, w.drive.surface),
+    planner: w.planner,
+    drive: w.drive,
     input: playerInput,
     fade: fadeThrough,
   });
-  session.choose(chosen);
+  s.choose('drive', w.start ?? undefined);
+  return s;
 }
 
 // our own city (Phase C); Santiago (data/santiago) is kept in the repository as a reference only
-loadCity('lowlight')
-  .then((city) => {
-    world = buildWorld(city, stage.scene, stage.ground);
-    minimap = new Minimap($('minimap'), city);
-    bigMap = new BigMap($('bigmap'), city);
-    bigMap.onClose = () => {
-      if (!session) return;
-      session.paused = pausedBeforeMap;
-      hud.setPaused(session.paused);
-      redraw();
-    };
-    bigMap.onTravel = (stop: Stop) => {
-      // the fade runs on its own timer, so the trip goes ahead even though the map paused the game
-      if (session?.travelTo(stop.x, stop.z, stop.heading)) redraw();
-    };
-    layout();
-    startSession();
-    msg.remove();
-  })
-  .catch((err: unknown) => {
-    console.error(err);
-    msg.textContent = 'Could not load the city data.';
-  });
+async function load() {
+  await loading.step('Reading the map', 0.05);
+  const city = await loadCity('lowlight');
+  const built = await buildWorld(city, stage.scene, stage.ground, (label, done) => loading.step(label, done));
+  minimap = new Minimap($('minimap'), city);
+  bigMap = new BigMap($('bigmap'), city);
+  bigMap.onClose = () => {
+    if (!session) return;
+    session.paused = pausedBeforeMap;
+    hud.setPaused(session.paused);
+    redraw();
+  };
+  bigMap.onTravel = (stop: Stop) => {
+    // the fade runs on its own timer, so the trip goes ahead even though the map paused the game
+    if (session?.travelTo(stop.x, stop.z, stop.heading)) redraw();
+  };
+  layout();
+  // the shaders compile behind the loading screen, not on the first frames of the drive
+  await loading.step('Warming up the engine', 0.92);
+  await stage.renderer.compileAsync(stage.scene, stage.camera);
+  world = built;
+  session = startSession(built);
+  hud.start();
+  // the first frame is drawn (and the post-processing compiled) while the screen still covers it
+  follow(session, built, performance.now(), 0);
+  post.render(performance.now() / 1000);
+  loading.done();
+  intro.show(isTouchScreen(), performance.now());
+}
+load().catch((err: unknown) => {
+  console.error(err);
+  loading.fail('Could not load the city data.');
+});
 
 const forward = new THREE.Vector3();
 
@@ -243,10 +250,14 @@ function tick(now: number) {
       shownMode = session.mode;
       hud.showMode(shownMode, session.canSwitch);
     }
-    // while the view stands still (paused, or the start panel), the cockpit and minimap do too
+    const car = session.manual?.car;
+    intro.update(now, car && world.start ? Math.hypot(car.x - world.start.x, car.z - world.start.z) : 0, !!car);
+    // while the view stands still (paused, or loading), the cockpit and minimap do too
     if (running || framesToDraw > 0) follow(session, world, now, dt);
   }
-  if (running || framesToDraw > 0) {
+  // nothing is drawn under the loading screen: it covers the view, and the frames it lets through
+  // between steps of the build would only slow the build down
+  if (session && (running || framesToDraw > 0)) {
     framesToDraw--;
     farCull.update(stage.camera);
     stage.sky.position.copy(stage.camera.position);

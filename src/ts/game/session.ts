@@ -41,7 +41,7 @@ export interface SessionDeps {
  * main.ts reads it every frame to draw the world.
  */
 export class Session {
-  /** Chosen on entry; nothing moves until then. */
+  /** Set when the game starts; nothing moves until then. */
   mode: Mode | null = null;
   /** The player's car in Drive mode, null in Relaxed. */
   manual: ManualPilot | null = null;
@@ -74,13 +74,19 @@ export class Session {
     return this.deps.drive !== null;
   }
 
-  /** The first choice, on entry. Drive starts, stopped, where the first route starts. */
-  choose(mode: Mode) {
+  /**
+   * Starts the game in a mode. Drive starts, stopped, at `at` (the city's start, already in its lane)
+   * or else where the first route starts.
+   */
+  choose(mode: Mode, at?: { x: number; z: number; heading: number }) {
     if (this.mode) return;
     if (mode === 'drive' && this.deps.drive) {
-      const r = this.driver.route;
-      const p = r.at(0);
-      this.takeWheel(p.x, p.y, r.heading(4), 0);
+      if (at) this.takeWheel(at.x, at.z, at.heading, 0);
+      else {
+        const r = this.driver.route;
+        const p = r.at(0);
+        this.takeWheel(p.x, p.y, r.heading(4), 0);
+      }
     }
     this.mode = this.manual ? 'drive' : 'relaxed';
   }

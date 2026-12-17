@@ -91,10 +91,13 @@ const groundAt = (terrain: Terrain, x: number, z: number, min: number) => Math.m
  */
 export function lineHeight(flat: Flat, ys: number[]): Height {
   const n = flat.length / 2;
-  return (x, z) => {
+  // the height of the nearest point of segments [from, to) (`list`: those segments' first points, in order)
+  const scan = (x: number, z: number, list: ArrayLike<number> | null): { d: number; y: number } => {
     let best = Infinity;
     let y = ys[0];
-    for (let i = 0; i + 1 < n; i++) {
+    const m = list ? list.length : n - 1;
+    for (let k = 0; k < m; k++) {
+      const i = list ? list[k] : k;
       const ax = flat[2 * i];
       const az = flat[2 * i + 1];
       const dx = flat[2 * i + 2] - ax;
@@ -107,26 +110,59 @@ export function lineHeight(flat: Flat, ys: number[]): Height {
         y = ys[i] + (ys[i + 1] - ys[i]) * t;
       }
     }
-    return y;
+    return { d: best, y };
+  };
+  if (n <= LINE_INDEX.from) return (x, z) => scan(x, z, null).y;
+  // a long road is draped point by point along its whole length, and measuring every point against
+  // every segment took seconds: segments are kept in a grid, each in the cells within `pad` of it.
+  // The nearest listed segment is the nearest of all when it is within `pad`; else all are measured
+  const { cell, pad } = LINE_INDEX;
+  const grid = new Map<number, number[]>();
+  const key = (cx: number, cz: number) => cx * 65536 + cz;
+  for (let i = 0; i + 1 < n; i++) {
+    const [x0, x1] = [Math.min(flat[2 * i], flat[2 * i + 2]) - pad, Math.max(flat[2 * i], flat[2 * i + 2]) + pad];
+    const [z0, z1] = [Math.min(flat[2 * i + 1], flat[2 * i + 3]) - pad, Math.max(flat[2 * i + 1], flat[2 * i + 3]) + pad];
+    for (let cx = Math.floor(x0 / cell); cx <= Math.floor(x1 / cell); cx++)
+      for (let cz = Math.floor(z0 / cell); cz <= Math.floor(z1 / cell); cz++) {
+        const k = key(cx, cz);
+        const list = grid.get(k);
+        if (list) list.push(i);
+        else grid.set(k, [i]);
+      }
+  }
+  return (x, z) => {
+    const list = grid.get(key(Math.floor(x / cell), Math.floor(z / cell)));
+    if (list) {
+      const near = scan(x, z, list);
+      if (near.d <= pad * pad) return near.y;
+    }
+    return scan(x, z, null).y;
   };
 }
 
+/** `lineHeight` keeps the segments of lines longer than `from` points in a grid of `cell` m, each in the cells within `pad` m of it. */
+const LINE_INDEX = { from: 16, cell: 20, pad: 16 };
+
 /** A bridge's deck: a straight grade from the ground at one end to the ground at the other. */
 export function bridgeHeight(flat: Flat, terrain: Terrain): Height {
+  return lineHeight(flat, bridgeHeights(flat, terrain));
+}
+
+/** A bridge deck's height at each of its points (`bridgeHeight`). */
+export function bridgeHeights(flat: Flat, terrain: Terrain): number[] {
   const n = flat.length / 2;
   const at = [0];
   for (let i = 1; i < n; i++) at.push(at[i - 1] + Math.hypot(flat[2 * i] - flat[2 * i - 2], flat[2 * i + 1] - flat[2 * i - 1]));
   const total = at[n - 1] || 1;
   const y0 = groundAt(terrain, flat[0], flat[1], 1);
   const y1 = groundAt(terrain, flat[2 * n - 2], flat[2 * n - 1], 1);
-  return lineHeight(flat, at.map((s) => y0 + ((y1 - y0) * s) / total));
+  return at.map((s) => y0 + ((y1 - y0) * s) / total);
 }
 
 /** A footbridge or pier: level, at the height of its higher end. */
-export function footbridgeHeight(flat: Flat, terrain: Terrain): Height {
+export function footbridgeHeight(flat: Flat, terrain: Terrain): number {
   const n = flat.length / 2;
-  const y = Math.max(groundAt(terrain, flat[0], flat[1], 0), groundAt(terrain, flat[2 * n - 2], flat[2 * n - 1], 0));
-  return () => y;
+  return Math.max(groundAt(terrain, flat[0], flat[1], 0), groundAt(terrain, flat[2 * n - 2], flat[2 * n - 1], 0));
 }
 
 /** Appends a triangle list to another (without spreading, which overflows the stack on long lists). */
@@ -148,7 +184,9 @@ export function roadHeight(road: Road, terrain: Terrain, ys?: number[] | 0): Hei
 /** The height under a footpath: the ground, or for a footbridge or pier its level deck. Null in a flat city. */
 export function footHeight(flat: Flat, bridge: number, terrain: Terrain): Height | null {
   if (terrain.isFlat) return null;
-  return bridge ? footbridgeHeight(flat, terrain) : (x, z) => terrain.height(x, z);
+  if (!bridge) return (x, z) => terrain.height(x, z);
+  const y = footbridgeHeight(flat, terrain);
+  return () => y;
 }
 
 /** The ground of a terrain as a height function. Null in a flat city. */
