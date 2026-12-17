@@ -1,5 +1,5 @@
 import type { Foot, Road } from '../types';
-import { bridgeHeight, footbridgeHeight, type Height, lineHeight } from './drape';
+import { bridgeHeights, footbridgeHeight } from './drape';
 import type { Terrain } from './terrain';
 
 // What is under a point (docs/design.md §4.6): a road (level across, on its own profile), a bridge's
@@ -16,7 +16,14 @@ export interface Ground {
 interface Deck {
   flat: number[];
   half: number;
-  height: Height;
+  /** The deck's height at each point of `flat`; between points it changes evenly. */
+  ys: number[];
+}
+
+/** A deck and those of its segments (by first point) that come near a grid cell. */
+interface Near {
+  deck: Deck;
+  segs: number[];
 }
 
 /** Grid cell size for finding the roads near a point, meters. */
@@ -26,7 +33,9 @@ const CELL = 40;
 export const SIDEWALK_REACH = 6;
 
 export class Surface implements Ground {
-  private readonly cells = new Map<string, Deck[]>();
+  // each cell lists only the segments near it, not whole roads: a long road would otherwise be
+  // measured end to end at every query, which made building the sidewalks take seconds
+  private readonly cells = new Map<string, Near[]>();
 
   constructor(
     private readonly terrain: Terrain,
@@ -37,16 +46,17 @@ export class Surface implements Ground {
     if (terrain.isFlat) return;
     roads.forEach((r, i) => {
       const ys = roadY[i];
-      if (ys) this.add(r[1], r[0], lineHeight(r[1], ys));
-      else if (r[7]) this.add(r[1], r[0], bridgeHeight(r[1], terrain));
+      if (ys) this.add(r[1], r[0], ys);
+      else if (r[7]) this.add(r[1], r[0], bridgeHeights(r[1], terrain));
     });
-    for (const [w, flat, bridge] of foot) if (bridge) this.add(flat, w, footbridgeHeight(flat, terrain));
+    for (const [w, flat, bridge] of foot) if (bridge) this.add(flat, w, new Array<number>(flat.length / 2).fill(footbridgeHeight(flat, terrain)));
   }
 
-  private add(flat: number[], w: number, height: Height) {
-    const deck: Deck = { flat, half: w / 2 + 0.5, height };
-    const seen = new Set<string>();
-    // registered as far as a sidewalk beside it reaches (`street`)
+  private add(flat: number[], w: number, ys: number[]) {
+    const deck: Deck = { flat, half: w / 2 + 0.5, ys };
+    const mine = new Map<string, Near>();
+    // each segment is registered as far as a sidewalk beside it reaches (`street`), so the segment
+    // nearest a point it covers or borders is always listed in the point's cell
     const pad = deck.half + SIDEWALK_REACH;
     for (let i = 0; i + 3 < flat.length; i += 2) {
       const [x0, x1] = [Math.min(flat[i], flat[i + 2]) - pad, Math.max(flat[i], flat[i + 2]) + pad];
@@ -54,11 +64,15 @@ export class Surface implements Ground {
       for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++)
         for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) {
           const k = `${cx},${cz}`;
-          if (seen.has(k)) continue;
-          seen.add(k);
-          const list = this.cells.get(k);
-          if (list) list.push(deck);
-          else this.cells.set(k, [deck]);
+          let near = mine.get(k);
+          if (!near) {
+            near = { deck, segs: [] };
+            mine.set(k, near);
+            const list = this.cells.get(k);
+            if (list) list.push(near);
+            else this.cells.set(k, [near]);
+          }
+          near.segs.push(i / 2);
         }
     }
   }
@@ -67,16 +81,16 @@ export class Surface implements Ground {
   height(x: number, z: number): number {
     const list = this.cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
     if (list) {
-      let best: Deck | null = null;
-      let near = Infinity;
-      for (const d of list) {
-        const dd = distance(d.flat, x, z);
-        if (dd <= d.half && dd < near) {
-          near = dd;
-          best = d;
+      let best = Infinity;
+      let y = 0;
+      for (const n of list) {
+        const at = nearest(n, x, z);
+        if (at.d <= n.deck.half && at.d < best) {
+          best = at.d;
+          y = at.y;
         }
       }
-      if (best) return best.height(x, z);
+      if (best < Infinity) return y;
     }
     return this.terrain.height(x, z);
   }
@@ -91,11 +105,12 @@ export class Surface implements Ground {
     let sum = 0;
     let weights = 0;
     if (list)
-      for (const d of list) {
-        const dd = Math.max(0, distance(d.flat, x, z) - d.half);
+      for (const n of list) {
+        const at = nearest(n, x, z);
+        const dd = Math.max(0, at.d - n.deck.half);
         if (dd >= reach) continue;
         const w = (1 - dd / reach) ** 4;
-        sum += w * d.height(x, z);
+        sum += w * at.y;
         weights += w;
       }
     return weights > 0 ? sum / weights : this.terrain.height(x, z);
@@ -110,14 +125,23 @@ export class Surface implements Ground {
   }
 }
 
-/** Distance from (x, z) to a polyline. */
-function distance(f: number[], x: number, z: number): number {
+/** The point of a deck's listed segments nearest (x, z): its distance and the deck's height there. */
+function nearest({ deck: { flat: f, ys }, segs }: Near, x: number, z: number): { d: number; y: number } {
   let best = Infinity;
-  for (let i = 0; i + 3 < f.length; i += 2) {
-    const [ax, az, dx, dz] = [f[i], f[i + 1], f[i + 2] - f[i], f[i + 3] - f[i + 1]];
+  let y = ys[0];
+  for (const s of segs) {
+    const i = 2 * s;
+    const ax = f[i];
+    const az = f[i + 1];
+    const dx = f[i + 2] - ax;
+    const dz = f[i + 3] - az;
     const l2 = dx * dx + dz * dz || 1;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
-    best = Math.min(best, (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2);
+    const d = (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2;
+    if (d < best) {
+      best = d;
+      y = ys[s] + (ys[s + 1] - ys[s]) * t;
+    }
   }
-  return Math.sqrt(best);
+  return { d: Math.sqrt(best), y };
 }

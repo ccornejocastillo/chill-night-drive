@@ -255,7 +255,9 @@ function tick(now: number) {
     // while the view stands still (paused, or loading), the cockpit and minimap do too
     if (running || framesToDraw > 0) follow(session, world, now, dt);
   }
-  if (running || framesToDraw > 0) {
+  // nothing is drawn under the loading screen: it covers the view, and the frames it lets through
+  // between steps of the build would only slow the build down
+  if (session && (running || framesToDraw > 0)) {
     framesToDraw--;
     farCull.update(stage.camera);
     stage.sky.position.copy(stage.camera.position);
