@@ -81,7 +81,7 @@ export async function buildWorld(
   scene.add(createSidewalks(city, mask, terrain, terrain.isFlat ? null : (x, z) => surface.street(x, z, SIDEWALK_REACH)));
   scene.add(createBridges(city, terrain));
   scene.add(createSeawalls(city.seawalls ?? [], terrain));
-  scene.add(createRoads(city.roads, terrain, city.roadY));
+  scene.add(createRoads(city.roads, terrain, city.roadY, surface));
   await progress('Planting the trees', 0.55);
   // props keep off carriageways, channels and the water (a lamp beside a road on the shore would
   // otherwise stand in the sea)
