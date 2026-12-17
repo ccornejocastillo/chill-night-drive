@@ -153,3 +153,20 @@ export function footHeight(flat: Flat, bridge: number, terrain: Terrain): Height
 
 /** The ground of a terrain as a height function. Null in a flat city. */
 export const groundOf = (terrain: Terrain): Height | null => (terrain.isFlat ? null : (x, z) => terrain.height(x, z));
+
+/** A wall's bottom built at this height (far below anything) is taken down to the ground by `skirtDown`. */
+export const SKIRT_MARK = -1000;
+
+/**
+ * Walls built from `SKIRT_MARK` up and then draped: their bottom becomes the ground under them, or
+ * their own foot if that is lower, and `ROADS.skirt` below that, so a curb or a road's edge always
+ * reaches the ground beside it, however far the ground falls away (an embankment). In place.
+ */
+export function skirtDown(positions: number[], terrain: Terrain, below: number): number[] {
+  for (let i = 0; i < positions.length; i += 3) {
+    if (positions[i + 1] > SKIRT_MARK / 2) continue;
+    const foot = positions[i + 1] - SKIRT_MARK;
+    positions[i + 1] = Math.min(foot, terrain.height(positions[i], positions[i + 2])) - below;
+  }
+  return positions;
+}

@@ -40,7 +40,11 @@ export const RELIEF = {
   step: 5,
   window: 60,
   blur: 4,
-  /** A junction is level as far as the widest road meeting there reaches, plus this margin, meters (CityEngine's flat nodes). */
+  /**
+   * A junction is level as far as the widest road meeting there reaches, plus this margin, meters
+   * (CityEngine's flat nodes). Wider makes the corners' sidewalks level too, but leaves less of each
+   * block for the grade, and the streets bumpier.
+   */
   levelMargin: 1,
   /** Passes of averaging that round off the bends of a profile (each spreads a bend over about 5 m more). */
   rounding: 8,

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BRIDGES, ROADS, SEAWALL, STREETSCAPE } from '../config';
 import type { CityData } from '../types';
 import type { ChannelMask } from './channels';
-import { append, drape, footHeight, groundOf, type Height, roadHeight } from './drape';
+import { append, drape, footHeight, groundOf, type Height, roadHeight, SKIRT_MARK, skirtDown } from './drape';
 import { flatPolygons, meshFromTriangles, ribbon, toPoints, wallQuads } from './geometry';
 import { Terrain } from './terrain';
 import { tiledTriangles } from './tiles';
@@ -66,7 +66,7 @@ export function createSidewalks(city: CityData, mask: ChannelMask, terrain = Ter
   // on a city with relief a sidewalk lies level with its road (`street`), and its curbs reach down
   // past the bed the road sits on, so no gap shows under them
   const level = street ?? ground;
-  const skirt = terrain.isFlat ? 0 : -ROADS.skirt;
+  const skirt = terrain.isFlat ? 0 : SKIRT_MARK;
   const top: number[] = [];
   const curb: number[] = [];
   const add = (w: number, pts: THREE.Vector2[]) => {
@@ -83,6 +83,7 @@ export function createSidewalks(city: CityData, mask: ChannelMask, terrain = Ter
     else ribbon(toPoints(flat), w, footpath.height, paths);
   }
   drapeAll(level, top, curb);
+  if (!terrain.isFlat) skirtDown(curb, terrain, ROADS.skirt);
   drapeAll(ground, paths);
 
   const group = new THREE.Group();

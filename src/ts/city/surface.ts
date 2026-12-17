@@ -82,24 +82,23 @@ export class Surface implements Ground {
   }
 
   /**
-   * The street level at (x, z): the height of the nearest road whose middle line is within its half
-   * width plus `reach` m (so a sidewalk lies level with its road), else the ground.
+   * The street level at (x, z), for a sidewalk: the heights of the roads whose edges are within
+   * `reach` m, blended by how near each is (so at a corner the sidewalk turns smoothly from one road's
+   * height to the other's), or the ground if there is none.
    */
   street(x: number, z: number, reach: number): number {
     const list = this.cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
-    if (list) {
-      let best: Deck | null = null;
-      let near = Infinity;
+    let sum = 0;
+    let weights = 0;
+    if (list)
       for (const d of list) {
-        const dd = distance(d.flat, x, z) - d.half;
-        if (dd <= reach && dd < near) {
-          near = dd;
-          best = d;
-        }
+        const dd = Math.max(0, distance(d.flat, x, z) - d.half);
+        if (dd >= reach) continue;
+        const w = (1 - dd / reach) ** 4;
+        sum += w * d.height(x, z);
+        weights += w;
       }
-      if (best) return best.height(x, z);
-    }
-    return this.terrain.height(x, z);
+    return weights > 0 ? sum / weights : this.terrain.height(x, z);
   }
 
   /** Unit normal of what is under (x, z), from heights 1 m around it. */

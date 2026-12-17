@@ -158,11 +158,11 @@ export const ROADS = {
   /** Road surface height above the ground, in meters. */
   height: 0.07,
   /**
-   * On a city with relief, how far a road's edges and its curbs reach down, meters: past the bed the
-   * road sits on (`RELIEF.sink`, 0.25 m) and then some, so no gap shows between a road and the ground
-   * beside it.
+   * On a city with relief a road's edges and its curbs reach down to the ground beside them, and this
+   * many meters past it, so no gap shows between a road and the ground (an embankment, the bed the road
+   * sits on).
    */
-  skirt: 1,
+  skirt: 0.3,
   asphalt: 0x0a0f18,
   /** Lane markings stop this far (meters) past the edge of a road that meets theirs. */
   junctionMargin: 1.5,
