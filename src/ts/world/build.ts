@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { createBuildings } from '../city/buildings';
 import { ChannelMask, createChannels } from '../city/channels';
 import { createBridges, createParksAndWater, createSeawalls, createSidewalks, seawallFootprints, waterMaterial } from '../city/ground';
-import { maskArea, roadMask } from '../city/mask';
+import { maskArea, roadMask, underRoadMask } from '../city/mask';
 import { createRoads } from '../city/roads';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { Surface } from '../city/surface';
@@ -51,7 +51,7 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mes
   mask.cut(ground.material);
   if (!terrain.isFlat) {
     ground.position.y = OUTSIDE;
-    scene.add(createTerrain(terrain, city, mask));
+    scene.add(createTerrain(terrain, city, mask, underRoadMask(city.roads, area), area));
   }
   const water = waterMaterial();
   scene.add(createParksAndWater(city, mask, water, terrain));

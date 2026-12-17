@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GROUND, STREETSCAPE, TERRAIN, TILES } from '../config';
 import type { CityData, Flat } from '../types';
 import type { ChannelMask } from './channels';
+import type { MaskArea, TopDownMask } from './mask';
 import { farCull } from './tiles';
 import type { Terrain } from './terrain';
 
@@ -27,7 +28,7 @@ const inside = (x: number, z: number, f: Flat) => {
 };
 
 /** A material with per-vertex color and glow (the `glow` attribute adds to the emissive light). */
-function terrainMaterial(key: string, extra = ''): THREE.MeshStandardMaterial {
+function terrainMaterial(key: string, extra = '', uniforms: Record<string, THREE.IUniform> = {}, declare = ''): THREE.MeshStandardMaterial {
   // pushed back a little in depth: whatever lies on the ground (roads, sidewalks, paint) wins
   const m = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -39,11 +40,12 @@ function terrainMaterial(key: string, extra = ''): THREE.MeshStandardMaterial {
   });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.nearCut = { value: TERRAIN.farFrom };
+    Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 glow;\nvarying vec3 vGlow;\nvarying vec2 vTerrainXZ;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;\nvTerrainXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float nearCut;\nvarying vec3 vGlow;\nvarying vec2 vTerrainXZ;')
+      .replace('#include <common>', `#include <common>\nuniform float nearCut;\nvarying vec3 vGlow;\nvarying vec2 vTerrainXZ;\n${declare}`)
       .replace('void main() {', `void main() {\n${extra}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow;');
   };
@@ -52,10 +54,11 @@ function terrainMaterial(key: string, extra = ''): THREE.MeshStandardMaterial {
 }
 
 /**
- * The terrain mesh. `mask` cuts the channels out of the near tiles, as it does for the flat ground.
- * Returns the group to add to the scene.
+ * The terrain mesh. `mask` cuts the channels out of the near tiles, as it does for the flat ground,
+ * and `under` the carriageways (the ground is never drawn under a road, so it cannot show through
+ * one where two roads meet at slightly different heights). Returns the group to add to the scene.
  */
-export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMask): THREE.Group {
+export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMask, under: TopDownMask, area: MaskArea): THREE.Group {
   const { cols, rows, cell, x0, z0, h } = terrain;
   // per grid point: color, glow and normal
   const color = new Float32Array(cols * rows * 3);
@@ -132,7 +135,21 @@ export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMas
   };
 
   const group = new THREE.Group();
-  const near = mask.cut(terrainMaterial('terrain-near'));
+  const roads = new THREE.DataTexture(under.bytes(), area.size, area.size, THREE.RedFormat, THREE.UnsignedByteType);
+  roads.unpackAlignment = 1;
+  roads.magFilter = THREE.LinearFilter;
+  roads.minFilter = THREE.LinearFilter;
+  roads.needsUpdate = true;
+  const e = area.extent.toFixed(1);
+  const near = mask.cut(
+    terrainMaterial(
+      'terrain-near',
+      // rows of the mask run from −z (painted top) down, as the texture's v does
+      `  if (texture2D(underRoads, (vTerrainXZ + ${e}) / (2.0 * ${e})).r > 0.5) discard;`,
+      { underRoads: { value: roads } },
+      'uniform sampler2D underRoads;',
+    ),
+  );
   const per = Math.round(TILES.size / cell);
   for (let r0 = 0; r0 < rows - 1; r0 += per)
     for (let c0 = 0; c0 < cols - 1; c0 += per) {

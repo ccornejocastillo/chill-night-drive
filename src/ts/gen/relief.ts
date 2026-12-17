@@ -51,6 +51,8 @@ export const RELIEF = {
    * touches, so the mesh is flat under it), then a 1:`embankment` slope, at most `reach` m wide.
    */
   shoulder: 1.5,
+  /** How far below its road the carved ground lies (so it does not show through where two roads meet). */
+  sink: 0.08,
   embankment: 2,
   reach: 60,
   /** Passes of averaging over the embankments, to soften the creases between them. */
@@ -219,15 +221,13 @@ export interface Carve {
 
 /**
  * Carves the ground along lines: flat at the line's height across its width plus 1.5 grid cells,
- * then a 1:2 embankment or cutting back to the ground as it was. Where the flat strips of two lines
- * overlap the ground takes the lower one, so it never rises above either road (each road is drawn
- * from its own profile, not from the ground); elsewhere each grid point follows the nearest line.
+ * then a 1:2 embankment or cutting back to the ground as it was. Each grid point follows the
+ * nearest line, `RELIEF.sink` below it: roads are drawn from their own profiles, and the ground stays
+ * just under them (where two roads meet they follow one street surface, so they nearly agree).
  */
 export function carve(t: Terrain, lines: Carve[]) {
   const best = new Float32Array(t.h.length).fill(Infinity);
   const target = new Float32Array(t.h.length);
-  // where the flat strips of two roads overlap, the lower one: the ground never rises above a road
-  const flatLow = new Float32Array(t.h.length).fill(Infinity);
   const shoulder = t.cell * RELIEF.shoulder;
   for (const line of lines) {
     const pad = line.half + shoulder + RELIEF.reach;
@@ -238,7 +238,6 @@ export function carve(t: Terrain, lines: Carve[]) {
         const c = closestOnSegment(p, a, b);
         const score = c.d - line.half;
         const y = line.y[s] + (line.y[s + 1] - line.y[s]) * c.t;
-        if (score <= shoulder) flatLow[i] = Math.min(flatLow[i], y);
         if (score < best[i]) {
           best[i] = score;
           target[i] = y;
@@ -249,8 +248,8 @@ export function carve(t: Terrain, lines: Carve[]) {
   const flat = new Uint8Array(t.h.length);
   for (let i = 0; i < t.h.length; i++) {
     if (best[i] === Infinity) continue;
-    if (flatLow[i] !== Infinity) {
-      t.h[i] = flatLow[i];
+    if (best[i] <= shoulder) {
+      t.h[i] = target[i] - RELIEF.sink;
       flat[i] = 1;
       continue;
     }

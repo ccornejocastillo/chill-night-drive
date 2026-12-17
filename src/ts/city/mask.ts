@@ -40,6 +40,13 @@ export class TopDownMask {
     this.data = ctx.getImageData(0, 0, size, size).data;
   }
 
+  /** The mask as one byte per pixel (the red channel), rows from the top (−z) down, as painted. */
+  bytes(): Uint8Array {
+    const out = new Uint8Array(this.size * this.size);
+    for (let i = 0; i < out.length; i++) out[i] = this.data[i * 4];
+    return out;
+  }
+
   /** Whether (x, z) falls on a painted line. */
   at(x: number, z: number): boolean {
     const i = Math.floor((x + this.extent) / this.px);
@@ -70,5 +77,15 @@ export function maskArea(roads: Road[]): MaskArea {
 /** Carriageways (slightly widened): props such as trees and lamps keep off them. */
 export function roadMask(roads: Road[], area: MaskArea): TopDownMask {
   const lines = roads.map(([width, flat]) => ({ width: width + MASK.roadMargin, flat }));
+  return new TopDownMask(lines, area.size, area.extent);
+}
+
+/**
+ * Carriageways on the ground, a little narrower than the asphalt (`MASK.underRoad` less on each
+ * side): the terrain is not drawn under them, so it can never show through a road (docs/design.md
+ * §4.6). Bridges are left out: under them is water or a channel.
+ */
+export function underRoadMask(roads: Road[], area: MaskArea): TopDownMask {
+  const lines = roads.filter((r) => !r[7]).map(([width, flat]) => ({ width: Math.max(0.5, width - 2 * MASK.underRoad), flat }));
   return new TopDownMask(lines, area.size, area.extent);
 }

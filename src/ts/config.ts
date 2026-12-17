@@ -223,6 +223,8 @@ export const STREETSCAPE = {
 
 /** Top-down masks of the city (channels, carriageways): `size`² pixels over ±`extent` meters, 2 m per pixel. */
 export const MASK = {
+  /** The terrain is not drawn under carriageways, this many meters in from their edges (city/mask.ts). */
+  underRoad: 0.35,
   /** The masks reach at least ±this many meters, and as far as the city's roads plus `margin`. */
   extent: 2048,
   margin: 100,

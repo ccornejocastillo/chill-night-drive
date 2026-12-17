@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Terrain } from '../city/terrain';
 import lowlight from '../../../data/lowlight/city.json';
 import type { CityData } from '../types';
-import { carve, profiles, riverProfile, settleTowns, steepest } from './relief';
+import { carve, profiles, RELIEF, riverProfile, settleTowns, steepest } from './relief';
 import type { P } from './geom';
 
 /** A square grid `size` m across (400 by default), 10 m cells, rising 0.3 m per meter eastwards (30%: too steep for any road). */
@@ -34,12 +34,12 @@ describe('profiles', () => {
 });
 
 describe('carve', () => {
-  it('makes the ground flat across a road and leaves it alone far away', () => {
+  it('makes the ground flat across a road, just under it, and leaves it alone far away', () => {
     const t = hill();
     const before = t.height(200, 50);
     const y = 40;
     carve(t, [{ pts: [[200, 150], [200, 250]], y: [y, y], half: 4 }]);
-    for (const x of [196, 200, 204]) expect(t.height(x, 200)).toBeCloseTo(y);
+    for (const x of [196, 200, 204]) expect(t.height(x, 200)).toBeCloseTo(y - RELIEF.sink);
     expect(t.height(200, 50)).toBeCloseTo(before);
   });
 });
