@@ -4,7 +4,10 @@ import { ChannelMask, createChannels } from '../city/channels';
 import { createBridges, createParksAndWater, createSeawalls, createSidewalks, seawallFootprints, waterMaterial } from '../city/ground';
 import { maskArea, roadMask } from '../city/mask';
 import { createRoads } from '../city/roads';
-import { CAR } from '../config';
+import { OUTSIDE, Terrain } from '../city/terrain';
+import { Surface } from '../city/surface';
+import { createTerrain } from '../city/terrainMesh';
+import { CAR, DRIVE } from '../config';
 import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
@@ -37,19 +40,26 @@ export interface World {
 /**
  * Builds a city into the scene (docs/design.md §5): ground, water, streets, props and buildings,
  * plus the route planner and what Drive mode needs to know where the car may be. `ground` is the
- * stage's ground material, which gets holes where the channels run.
+ * stage's ground plane: its material gets holes where the channels run, and on a city with relief
+ * it sinks under the sea floor, below the terrain mesh.
  */
-export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Material): World {
+export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mesh<THREE.BufferGeometry, THREE.Material>): World {
   const area = maskArea(city.roads);
   const mask = new ChannelMask(city.rivers, area);
-  mask.cut(ground);
+  // the ground: the terrain mesh on a city with relief (the flat plane then sinks under the sea floor)
+  const terrain = Terrain.from(city.terrain);
+  mask.cut(ground.material);
+  if (!terrain.isFlat) {
+    ground.position.y = OUTSIDE;
+    scene.add(createTerrain(terrain, city, mask));
+  }
   const water = waterMaterial();
-  scene.add(createParksAndWater(city, mask, water));
-  scene.add(createChannels(city.rivers, water));
-  scene.add(createSidewalks(city, mask));
-  scene.add(createBridges(city));
-  scene.add(createSeawalls(city.seawalls ?? []));
-  scene.add(createRoads(city.roads));
+  scene.add(createParksAndWater(city, mask, water, terrain));
+  scene.add(createChannels(city.rivers, water, terrain));
+  scene.add(createSidewalks(city, mask, terrain));
+  scene.add(createBridges(city, terrain));
+  scene.add(createSeawalls(city.seawalls ?? [], terrain));
+  scene.add(createRoads(city.roads, terrain));
   // props keep off carriageways, channels and the water (a lamp beside a road on the shore would
   // otherwise stand in the sea)
   const roads = roadMask(city.roads, area);
@@ -57,25 +67,25 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mat
   const extent = cityExtent(city.roads, 40);
   const waterOnly = new Obstacles([], extent, undefined, city.water);
   const blocked = (x: number, z: number) => roads.at(x, z) || mask.holeAt(x, z) || !waterOnly.free(x, z, 0.01);
-  const trees = createTrees(city, blocked);
+  const trees = createTrees(city, blocked, terrain);
   scene.add(trees.mesh);
-  const lamps = new StreetLamps(city.roads, blocked);
+  const lamps = new StreetLamps(city.roads, blocked, terrain);
   scene.add(lamps.group);
-  const crossings = createCrossings(city.cross);
+  const crossings = createCrossings(city.cross, terrain);
   scene.add(crossings.group);
-  const signals = new TrafficSignals(city.signals);
+  const signals = new TrafficSignals(city.signals, terrain);
   scene.add(signals.group);
-  scene.add(createShopSigns(city.pois));
-  const neon = new NeonLights(city.signs ?? [], city.garlands ?? []);
+  scene.add(createShopSigns(city.pois, terrain));
+  const neon = new NeonLights(city.signs ?? [], city.garlands ?? [], terrain);
   scene.add(neon.group);
-  const boats = new Boats(city.boats ?? [], city.foot);
+  const boats = new Boats(city.boats ?? [], city.foot, terrain);
   scene.add(boats.group);
-  scene.add(createBuildings(city.blds));
+  scene.add(createBuildings(city.blds, terrain));
 
   const planner = new Planner(city);
   const firstRoute = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
 
-  // Drive mode: the car goes anywhere but through buildings, water, trunks, poles, channels (bridges
+  // Drive mode: the car goes anywhere but through buildings, water, trunks, poles, steep ground, channels (bridges
   // span the channels; any road or bridge spans the water, as a shore road may run a little over
   // the sea's edge) and the end of the map
   const bridges = new RoadFinder([
@@ -85,10 +95,12 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mat
   const onBridge = (x: number, z: number) => bridges.onRoad(x, z, 0.5);
   const anyRoad = new RoadFinder(city.roads);
   const onRoad = (x: number, z: number) => anyRoad.onRoad(x, z, 0.5) || onBridge(x, z);
+  // off the road, ground too steep (a cutting's side, the volcano's flank) stops the car too
+  const steep = (x: number, z: number) => !terrain.isFlat && terrain.slope(x, z) > DRIVE.steep && !onRoad(x, z);
   const obstacles = new Obstacles(
     [...city.blds.map((b) => b[1]), ...seawallFootprints(city.seawalls ?? [])],
     extent,
-    (x, z) => mask.holeAt(x, z) && !onBridge(x, z),
+    (x, z) => (mask.holeAt(x, z) && !onBridge(x, z)) || steep(x, z),
     city.water,
     onRoad,
   );
@@ -101,6 +113,7 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mat
     finder: new RoadFinder(city.roads),
     roads: city.roads,
     names: city.streetNames,
+    surface: new Surface(terrain, city.roads, city.foot),
   };
   return { lamps, signals, neon, boats, planner, firstRoute, drive };
 }

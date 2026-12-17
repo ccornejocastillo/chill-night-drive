@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TREES } from '../config';
 import type { CityData, Flat } from '../types';
+import { Terrain } from '../city/terrain';
 import { farCull, tileOf } from '../city/tiles';
 import { seeded } from './random';
 
@@ -47,7 +48,11 @@ void main() {
  * channel is moved to the nearest free spot within a few meters, or dropped. Also returns where the
  * trunks ended up, for collisions.
  */
-export function createTrees(city: CityData, blocked: (x: number, z: number) => boolean): { mesh: THREE.Group; trunks: Flat } {
+export function createTrees(
+  city: CityData,
+  blocked: (x: number, z: number) => boolean,
+  terrain = Terrain.flat,
+): { mesh: THREE.Group; trunks: Flat } {
   const random = seeded(1234);
   const between = ([lo, hi]: [number, number]) => lo + random() * (hi - lo);
 
@@ -74,7 +79,7 @@ export function createTrees(city: CityData, blocked: (x: number, z: number) => b
     }
     const flip = random() < 0.5;
     if (ok) trunks.push(x, z);
-    offset.set([x, 0, z], i * 3);
+    offset.set([x, terrain.height(x, z), z], i * 3);
     size.set(ok ? [h * aspect, h] : [0, 0], i * 2);
     uv.set(flip ? [kind.u1, kind.u0, kind.v0, kind.v1] : [kind.u0, kind.u1, kind.v0, kind.v1], i * 4);
     tint[i] = between(TREES.tint);
@@ -124,9 +129,13 @@ export function createTrees(city: CityData, blocked: (x: number, z: number) => b
     for (let j = 0; j < ids.length; j++) center.x += o[j * 3] / ids.length;
     for (let j = 0; j < ids.length; j++) center.z += o[j * 3 + 2] / ids.length;
     let r = 0;
-    for (let j = 0; j < ids.length; j++) r = Math.max(r, Math.hypot(o[j * 3] - center.x, o[j * 3 + 2] - center.z));
-    center.y = MAX_HEIGHT / 2;
-    geometry.boundingSphere = new THREE.Sphere(center, r + MAX_HEIGHT);
+    let [low, high] = [Infinity, -Infinity];
+    for (let j = 0; j < ids.length; j++) {
+      r = Math.max(r, Math.hypot(o[j * 3] - center.x, o[j * 3 + 2] - center.z));
+      [low, high] = [Math.min(low, o[j * 3 + 1]), Math.max(high, o[j * 3 + 1])];
+    }
+    center.y = (low + high + MAX_HEIGHT) / 2;
+    geometry.boundingSphere = new THREE.Sphere(center, r + MAX_HEIGHT + (high - low) / 2);
     const mesh = new THREE.Mesh(geometry, material);
     farCull.add(mesh);
     group.add(mesh);

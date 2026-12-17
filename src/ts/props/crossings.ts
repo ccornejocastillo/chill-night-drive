@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CROSSINGS } from '../config';
 import { paint as roadPaint } from '../city/roads';
+import { Terrain } from '../city/terrain';
 import type { Crossing, Flat } from '../types';
 
 /** Blue zebra-crossing sign: white triangle with a walking figure over stripes. */
@@ -53,7 +54,7 @@ function zebraSignTexture(): THREE.CanvasTexture {
  * - marked without signals: the two lines only
  * Also returns the zebra sign posts, for collisions.
  */
-export function createCrossings(crossings: Crossing[]): { group: THREE.Group; posts: Flat } {
+export function createCrossings(crossings: Crossing[], terrain = Terrain.flat): { group: THREE.Group; posts: Flat } {
   const stripes: [number, number, number][] = [];
   const bars: [number, number, number, number, number][] = [];
   const signs: [number, number, number][] = [];
@@ -85,16 +86,23 @@ export function createCrossings(crossings: Crossing[]): { group: THREE.Group; po
   const up = new THREE.Vector3(0, 1, 0);
   const y = CROSSINGS.height;
   const paint = roadPaint(CROSSINGS.color);
+  // paint lies on the road: lifted to the ground and tilted with it
+  const tilt = new THREE.Quaternion();
+  const normal = new THREE.Vector3();
+  const onGround = (x: number, z: number, a: number) => {
+    p.set(x, terrain.height(x, z) + y, z);
+    return q.setFromUnitVectors(up, normal.set(...terrain.normal(x, z))).multiply(tilt.setFromAxisAngle(up, -a));
+  };
 
   const stripe = new THREE.PlaneGeometry(2.6, 0.55).rotateX(-Math.PI / 2);
   const zebra = new THREE.InstancedMesh(stripe, paint, Math.max(1, stripes.length));
-  stripes.forEach(([sx, sz, a], i) => zebra.setMatrixAt(i, m.compose(p.set(sx, y, sz), q.setFromAxisAngle(up, -a), sc.set(1, 1, 1))));
+  stripes.forEach(([sx, sz, a], i) => zebra.setMatrixAt(i, m.compose(p, onGround(sx, sz, a), sc.set(1, 1, 1))));
   zebra.count = stripes.length;
 
   const unit = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const lines = new THREE.InstancedMesh(unit, paint, Math.max(1, bars.length));
   bars.forEach(([bx, bz, a, thick, len], i) =>
-    lines.setMatrixAt(i, m.compose(p.set(bx, y, bz), q.setFromAxisAngle(up, -a), sc.set(thick, 1, len))),
+    lines.setMatrixAt(i, m.compose(p, onGround(bx, bz, a), sc.set(thick, 1, len))),
   );
   lines.count = bars.length;
 
@@ -116,7 +124,7 @@ export function createCrossings(crossings: Crossing[]): { group: THREE.Group; po
     Math.max(1, signs.length),
   );
   signs.forEach(([sx, sz, a], i) => {
-    m.compose(p.set(sx, 0, sz), q.setFromAxisAngle(up, -a + Math.PI / 2), sc.set(1, 1, 1));
+    m.compose(p.set(sx, terrain.height(sx, sz), sz), q.setFromAxisAngle(up, -a + Math.PI / 2), sc.set(1, 1, 1));
     plates.setMatrixAt(i, m);
     posts.setMatrixAt(i, m);
   });

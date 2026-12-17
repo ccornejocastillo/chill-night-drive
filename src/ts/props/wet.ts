@@ -4,6 +4,8 @@ import { CAMERA, WET } from '../config';
 const VERTEX = /* glsl */ `
 attribute vec4 aSource;
 attribute vec3 aColor;
+attribute float aGround;
+uniform float follow;
 uniform float eye;
 uniform float width;
 uniform vec2 spread;
@@ -39,7 +41,10 @@ void main() {
   }
   vAlong = mix(a, b, position.y) + aSource.x * 0.37;
   vec2 p = foot + dir * mix(a, b, position.y) + side * position.x * width * (1.0 + d / 120.0);
-  vec4 mvPosition = viewMatrix * vec4(p.x, y, p.y, 1.0);
+  // on a slope the streak lies on the road between the light's foot and the viewer's own road
+  // (straight between the two heights); on water (follow = 0) it stays at the foot's level
+  float ground = mix(aGround, cameraPosition.y - eye, follow * mix(a, b, position.y) / d);
+  vec4 mvPosition = viewMatrix * vec4(p.x, y + ground, p.y, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
@@ -76,12 +81,15 @@ export class Streaks {
   private readonly geometry = new THREE.InstancedBufferGeometry();
   private readonly source: THREE.InstancedBufferAttribute;
   private readonly color: THREE.InstancedBufferAttribute;
+  private readonly ground: THREE.InstancedBufferAttribute;
   private readonly tmp = new THREE.Color();
 
   /** `max` lights at most; `gain` scales their colors. */
+  /** `onWater`: the streaks lie on water at the lights' own level instead of on the road (boats). */
   constructor(
     max: number,
     private readonly gain: number,
+    onWater = false,
   ) {
     const base = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
     this.geometry.index = base.index;
@@ -90,12 +98,15 @@ export class Streaks {
     this.color = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, max) * 3), 3);
     this.geometry.setAttribute('aSource', this.source);
     this.geometry.setAttribute('aColor', this.color);
+    this.ground = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, max)), 1);
+    this.geometry.setAttribute('aGround', this.ground);
     this.geometry.instanceCount = 0;
     const material = new THREE.ShaderMaterial({
       uniforms: THREE.UniformsUtils.merge([
         THREE.UniformsLib.fog,
         {
           eye: { value: CAMERA.eyeHeight },
+          follow: { value: onWater ? 0 : 1 },
           width: { value: WET.width },
           spread: { value: new THREE.Vector2(...WET.spread) },
           y: { value: WET.height },
@@ -116,11 +127,13 @@ export class Streaks {
   }
 
   /**
-   * Light `i`: under (x, z), `h` meters high, of this color. `face` is the direction it shines
-   * towards, (sin, cos) of the angle as for the traffic-light heads; leave it out for all around.
+   * Light `i`: under (x, z), `h` meters above the ground there (at height `ground`), of this color.
+   * `face` is the direction it shines towards, (sin, cos) of the angle as for the traffic-light
+   * heads; leave it out for all around.
    */
-  set(i: number, x: number, h: number, z: number, color: THREE.ColorRepresentation, face = 99) {
+  set(i: number, x: number, h: number, z: number, color: THREE.ColorRepresentation, face = 99, ground = 0) {
     this.source.setXYZW(i, x, h, z, face);
+    this.ground.setX(i, ground);
     this.recolor(i, color);
   }
 
@@ -135,5 +148,6 @@ export class Streaks {
     this.geometry.instanceCount = count;
     this.source.needsUpdate = true;
     this.color.needsUpdate = true;
+    this.ground.needsUpdate = true;
   }
 }

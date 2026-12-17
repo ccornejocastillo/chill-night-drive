@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BUILDINGS } from '../config';
 import type { Building, BuildingKind } from '../types';
 import { mergeGeometries } from './geometry';
+import { Terrain } from './terrain';
 import { farCull, tileOf } from './tiles';
 
 type Rgba = (alpha: number) => string;
@@ -128,7 +129,7 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
  * buildings from `BUILDINGS.tower.minHeight` up are towers, with many small windows. Office towers
  * over 35 m get a cyan light crown; anything over 55 m gets a red aviation beacon.
  */
-export function createBuildings(blds: Building[]): THREE.Group {
+export function createBuildings(blds: Building[], terrain = Terrain.flat): THREE.Group {
   const group = new THREE.Group();
   // one bucket per kind (towers last), each split by tile
   const buckets: Map<string, THREE.BufferGeometry[]>[] = [0, 1, 2, 3, 4, 5].map(() => new Map());
@@ -153,13 +154,30 @@ export function createBuildings(blds: Building[]): THREE.Group {
       cx += flat[i] / n;
       cz += flat[i + 1] / n;
     }
+    // on a slope a building stands on the lowest ground under it, its walls starting a little below
+    // (so the uphill side is buried, not floating), and its height counts from the highest corner
+    let low = 0;
+    let rise = 0;
+    if (!terrain.isFlat) {
+      let high = -Infinity;
+      low = Infinity;
+      for (let i = 0; i + 1 < flat.length; i += 2) {
+        const g = terrain.height(flat[i], flat[i + 1]);
+        low = Math.min(low, g);
+        high = Math.max(high, g);
+      }
+      low -= BUILDINGS.sink;
+      rise = high - low;
+    }
     let geo: THREE.ExtrudeGeometry;
     try {
-      geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+      geo = new THREE.ExtrudeGeometry(shape, { depth: h + rise, bevelEnabled: false });
     } catch {
       continue; // degenerate footprint
     }
     geo.rotateX(-Math.PI / 2);
+    geo.translate(0, low, 0);
+    const top = low + rise + h;
     add((kind === 1 || kind === 2) && h >= BUILDINGS.tower.minHeight ? TOWER : kind, tileOf(cx, cz), geo);
 
     if (kind === 2 && h > BUILDINGS.crownMinHeight) {
@@ -168,13 +186,13 @@ export function createBuildings(blds: Building[]): THREE.Group {
         crown.rotateX(-Math.PI / 2);
         crown.translate(-cx, 0, -cz);
         crown.scale(1.02, 1, 1.02);
-        crown.translate(cx, h - 1.6, cz);
+        crown.translate(cx, top - 1.6, cz);
         crowns.push(crown);
       } catch {
         // degenerate footprint: no crown
       }
     }
-    if (h > BUILDINGS.beaconMinHeight) beacons.push(new THREE.Vector3(cx, h + 0.8, cz));
+    if (h > BUILDINGS.beaconMinHeight) beacons.push(new THREE.Vector3(cx, top + 0.8, cz));
   }
 
   buckets.forEach((tiles, kind) => {

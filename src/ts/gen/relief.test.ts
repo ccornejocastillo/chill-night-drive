@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { Terrain } from '../city/terrain';
+import lowlight from '../../../data/lowlight/city.json';
+import type { CityData } from '../types';
+import { carve, profiles, riverProfile, steepest } from './relief';
+import type { P } from './geom';
+
+/** A 400 × 400 m grid, 10 m cells, rising 0.3 m per meter eastwards (30%: too steep for any road). */
+function hill(): Terrain {
+  const n = 41;
+  const h = new Float32Array(n * n);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) h[r * n + c] = c * 10 * 0.3;
+  return new Terrain(0, 0, 10, n, n, h);
+}
+
+describe('profiles', () => {
+  it('holds a road to its grade limit between its ends', () => {
+    const t = hill();
+    const [p] = profiles(t, [{ pts: [[20, 200], [380, 200]], grade: 0.1 }]);
+    expect(steepest(p)).toBeLessThan(0.101);
+    // the ends are eased toward each other, but the road still climbs
+    expect(p.y[p.y.length - 1] - p.y[0]).toBeGreaterThan(30);
+  });
+
+  it('shares the height of a junction between the roads that meet there', () => {
+    const t = hill();
+    const j: P = [200, 200];
+    const [a, b] = profiles(t, [
+      { pts: [[100, 200], j], grade: 0.12 },
+      { pts: [j, [200, 380]], grade: 0.12 },
+    ]);
+    expect(a.y[a.y.length - 1]).toBeCloseTo(b.y[0]);
+  });
+});
+
+describe('carve', () => {
+  it('makes the ground flat across a road and leaves it alone far away', () => {
+    const t = hill();
+    const before = t.height(200, 50);
+    const y = 40;
+    carve(t, [{ pts: [[200, 150], [200, 250]], y: [y, y], half: 4 }]);
+    for (const x of [196, 200, 204]) expect(t.height(x, 200)).toBeCloseTo(y);
+    expect(t.height(200, 50)).toBeCloseTo(before);
+  });
+});
+
+describe('riverProfile', () => {
+  it('falls steadily from the higher end to the lower', () => {
+    const t = hill();
+    const { y } = riverProfile(t, [[30, 100], [200, 300], [380, 120]]);
+    const down = y[0] > y[y.length - 1] ? y : [...y].reverse();
+    for (let i = 1; i < down.length; i++) expect(down[i]).toBeLessThan(down[i - 1] + 1e-6);
+  });
+});
+
+describe('Lowlight', () => {
+  it('has relief: a volcano over a nearly flat downtown', () => {
+    const t = Terrain.from((lowlight as unknown as CityData).terrain);
+    expect(t.isFlat).toBe(false);
+    let top = 0;
+    for (let i = 0; i < t.h.length; i++) top = Math.max(top, t.h[i]);
+    expect(top).toBeGreaterThan(100);
+  });
+});

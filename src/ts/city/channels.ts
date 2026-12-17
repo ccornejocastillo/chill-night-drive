@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { CHANNELS } from '../config';
 import type { River } from '../types';
+import { drape, groundOf } from './drape';
 import { meshFromTriangles, ribbon, toPoints, wallQuads } from './geometry';
+import { Terrain } from './terrain';
 import { type MaskArea, TopDownMask } from './mask';
 
 /**
@@ -27,10 +29,12 @@ export class ChannelMask {
     return this.mask.at(x, z);
   }
 
-  /** Makes a material discard the pixels that fall over a channel. Returns the same material. */
+  /** Makes a material discard the pixels that fall over a channel (after any shader changes it already has). Returns the same material. */
   cut<M extends THREE.Material>(material: M): M {
     const extent = this.area.extent.toFixed(1);
-    material.onBeforeCompile = (shader) => {
+    const before = material.onBeforeCompile.bind(material);
+    material.onBeforeCompile = (shader, renderer) => {
+      before(shader, renderer);
       shader.uniforms.channelMask = { value: this.texture };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vChannelXZ;')
@@ -50,7 +54,7 @@ export class ChannelMask {
 }
 
 /** The channels themselves: water down below, concrete walls and a light line at the water level. */
-export function createChannels(rivers: River[], waterMaterial: THREE.Material): THREE.Group {
+export function createChannels(rivers: River[], waterMaterial: THREE.Material, terrain = Terrain.flat): THREE.Group {
   const water: number[] = [];
   const walls: number[] = [];
   const line: number[] = [];
@@ -73,11 +77,13 @@ export function createChannels(rivers: River[], waterMaterial: THREE.Material): 
       }
     }
   }
+  // on a city with relief, the channel follows its banks down (the generator carves them level across)
+  const ground = groundOf(terrain);
   const group = new THREE.Group();
-  group.add(meshFromTriangles(water, waterMaterial));
+  group.add(meshFromTriangles(drape(water, ground), waterMaterial));
   group.add(
     meshFromTriangles(
-      walls,
+      drape(walls, ground),
       new THREE.MeshStandardMaterial({
         color: CHANNELS.wall,
         roughness: 0.95,
@@ -87,6 +93,6 @@ export function createChannels(rivers: River[], waterMaterial: THREE.Material): 
       }),
     ),
   );
-  group.add(meshFromTriangles(line, new THREE.MeshBasicMaterial({ color: CHANNELS.waterLine, side: THREE.DoubleSide })));
+  group.add(meshFromTriangles(drape(line, ground), new THREE.MeshBasicMaterial({ color: CHANNELS.waterLine, side: THREE.DoubleSide })));
   return group;
 }

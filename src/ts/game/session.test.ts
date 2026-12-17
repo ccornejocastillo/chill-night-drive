@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { Surface } from '../city/surface';
+import { Terrain } from '../city/terrain';
 import { DRIVE } from '../config';
 import { RoadFinder } from '../drive/roads';
 import { Driver } from '../route/driver';
@@ -15,7 +17,7 @@ function straight(length: number, x0 = 0, z = 0): Route {
   return new Route(flat, [[0, 'Test']], new Array(flat.length / 2).fill(0));
 }
 
-const kit: DriveKit = { bounds: () => true, finder: new RoadFinder([road]), roads: [road], names: ['Test'] };
+const kit: DriveKit = { bounds: () => true, finder: new RoadFinder([road]), roads: [road], names: ['Test'], surface: new Surface(Terrain.flat) };
 
 /** A session on a 1 km route; the planner hands out straight routes and counts the calls. */
 function setup(over: Partial<SessionDeps> = {}) {

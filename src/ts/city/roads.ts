@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { ROADS, WET } from '../config';
 import type { Road } from '../types';
-import { meshFromTriangles, offsetLine, ribbon, toPoints } from './geometry';
+import { append, drape, roadHeight } from './drape';
+import { offsetLine, ribbon, toPoints } from './geometry';
+import { Terrain } from './terrain';
+import { tiledTriangles } from './tiles';
 import { clearAround, junctionClearances } from './junctions';
 
 /** Dashed line along `line`: `on` meters painted, then `off` meters blank, continuous across segments. */
@@ -75,22 +78,56 @@ export function paint(color: number): THREE.MeshBasicMaterial {
  * white dashes between lanes, a double yellow center line on two-way roads and edge lines on main roads.
  * Markings stop short of every junction, so they never run across the road that meets this one.
  */
-export function createRoads(roads: Road[]): THREE.Group {
+export function createRoads(roads: Road[], terrain = Terrain.flat): THREE.Group {
   const group = new THREE.Group();
   const asphalt: number[] = [];
   const white: number[] = [];
   const yellow: number[] = [];
 
   const clearances = junctionClearances(roads, ROADS.junctionMargin);
-  roads.forEach(([w, flat, , lanes, oneway, main], r) => {
+  roads.forEach((road, r) => {
+    // each road is built flat, then laid on the ground (or its bridge deck)
+    const [w, flat, , lanes, oneway, main] = road;
+    const height = roadHeight(road, terrain);
+    const surface: number[] = [];
+    const whiteHere: number[] = [];
+    const yellowHere: number[] = [];
+    build(w, flat, lanes, oneway, main, clearances[r], surface, whiteHere, yellowHere);
+    append(asphalt, drape(surface, height));
+    append(white, drape(whiteHere, height));
+    append(yellow, drape(yellowHere, height));
+  });
+
+  const wet = new THREE.MeshStandardMaterial({ color: ROADS.asphalt, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide });
+  wet.onBeforeCompile = (shader) => addSheen(shader, 'outgoingLight');
+  // in tiles, so only the ones near the camera are drawn
+  group.add(tiledTriangles(asphalt, wet));
+  group.add(tiledTriangles(white, paint(ROADS.white)));
+  group.add(tiledTriangles(yellow, paint(ROADS.yellow)));
+  return group;
+}
+
+/** One road's surface and markings, flat (at the heights above the ground they will have). */
+function build(
+  w: number,
+  flat: Road[1],
+  lanes: number,
+  oneway: Road[4],
+  main: Road[5],
+  clearance: Parameters<typeof clearAround>[1],
+  asphalt: number[],
+  white: number[],
+  yellow: number[],
+) {
     const pts = toPoints(flat);
     ribbon(pts, w, ROADS.height, asphalt);
     if (lanes < 2 && !main) return;
 
     const laneW = Math.min(3.6, (w - 0.6) / lanes);
     const half = (laneW * lanes) / 2;
-    const y = ROADS.height + 0.03;
-    for (const piece of clearAround(pts, clearances[r])) {
+    // above the asphalt by more than draping's tolerance, so a marking never sinks into it on a slope
+    const y = ROADS.height + 0.05;
+    for (const piece of clearAround(pts, clearance)) {
       for (let k = 1; k < lanes; k++) {
         const line = offsetLine(piece, -half + k * laneW);
         if (!oneway && k === lanes / 2) {
@@ -101,12 +138,4 @@ export function createRoads(roads: Road[]): THREE.Group {
       }
       if (main && lanes >= 2) for (const e of [-half + 0.25, half - 0.25]) ribbon(offsetLine(piece, e), 0.1, y, white);
     }
-  });
-
-  const wet = new THREE.MeshStandardMaterial({ color: ROADS.asphalt, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide });
-  wet.onBeforeCompile = (shader) => addSheen(shader, 'outgoingLight');
-  group.add(meshFromTriangles(asphalt, wet));
-  group.add(meshFromTriangles(white, paint(ROADS.white)));
-  group.add(meshFromTriangles(yellow, paint(ROADS.yellow)));
-  return group;
 }

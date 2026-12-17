@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LAMPS, WET } from '../config';
 import type { Route } from '../route/route';
+import { Terrain } from '../city/terrain';
 import type { Flat, Road } from '../types';
 import { radialTexture } from './textures';
 import { Streaks } from './wet';
@@ -115,6 +116,7 @@ export class StreetLamps {
   constructor(
     private readonly roads: Road[],
     private readonly blocked: (x: number, z: number) => boolean,
+    private readonly terrain = Terrain.flat,
   ) {
     const n = LAMPS.max;
     const base = new THREE.PlaneGeometry(1, 1);
@@ -206,6 +208,9 @@ export class StreetLamps {
     const q = new THREE.Quaternion();
     const pos = new THREE.Vector3();
     const scale = new THREE.Vector3();
+    const tilt = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const normal = new THREE.Vector3();
     let pools = 0;
     this.bulbs.length = 0;
     const poles: Flat = [];
@@ -235,7 +240,7 @@ export class StreetLamps {
         this.size.setXYZ(i, 0, 0, 0);
         return;
       }
-      this.offset.setXYZ(i, x, 0, z);
+      this.offset.setXYZ(i, x, this.terrain.height(x, z), z);
       poles.push(x, z);
       this.size.setXYZ(i, w, type.height, flip ? 1 - type.pole : type.pole);
       this.uv.setXYZ(i, flip ? type.u1 : type.u0, flip ? type.u0 : type.u1, type.v1);
@@ -246,9 +251,13 @@ export class StreetLamps {
         const size = Math.max(LAMPS.pool.minSize, fy * type.height * 1.05);
         const bx = x - rx * side * reach;
         const bz = z - rz * side * reach;
-        m.compose(pos.set(bx, LAMPS.pool.height, bz), q, scale.set(size, 1, size));
-        this.streaks.set(pools, bx, fy * type.height, bz, WET.lampColor);
-        this.bulbs.push(bx, fy * type.height, bz);
+        // the pool lies on the ground under the bulb, tilted with it; the bulb hangs over the pole's foot
+        const foot = this.terrain.height(x, z);
+        const under = this.terrain.height(bx, bz);
+        tilt.setFromUnitVectors(up, normal.set(...this.terrain.normal(bx, bz))).multiply(q);
+        m.compose(pos.set(bx, under + LAMPS.pool.height, bz), tilt, scale.set(size, 1, size));
+        this.streaks.set(pools, bx, foot + fy * type.height - under, bz, WET.lampColor, 99, under);
+        this.bulbs.push(bx, foot + fy * type.height, bz);
         this.pools.setMatrixAt(pools++, m);
       }
     });

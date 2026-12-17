@@ -1,0 +1,366 @@
+import { Terrain } from '../city/terrain';
+import { closestOnSegment, dist, inPolygon, lerp, type P } from './geom';
+import type { Skeleton } from './skeleton';
+import type { Water } from './water';
+
+// The relief (docs/design.md §4.6): the natural ground from the skeleton's ridges, peaks and
+// plateaus, then each road's height profile within its grade limit, then the ground carved so that
+// it is flat across every road. Deterministic: the noise is hashed, it draws no random numbers.
+
+export const RELIEF = {
+  /** Grid spacing, meters, and how far past the land it reaches. */
+  cell: 10,
+  margin: 300,
+  /** The coastal plain: from `shore` at the water to `inland` meters, rising over about `reach` meters. */
+  plain: { shore: 1.5, inland: 12, reach: 400 },
+  /** The sea floor: falls from the shore to `depth` (below the water, so the shore has no seam). */
+  sea: { depth: -10, slope: 0.036 },
+  /** The coastal belt stays low: relief fades in over this many meters from the shore. */
+  belt: 350,
+  /** Relief features fall off as (1 − t)^power; they are combined with a smooth maximum this soft. */
+  power: 1.6,
+  blend: 12,
+  /** A plateau blends into its surroundings over this many meters. */
+  plateauBlend: 150,
+  /** Noise on the slopes: amplitude (m) per scale (m); none below 15 m, full from 55 m up. */
+  noise: [
+    [6, 400],
+    [2.5, 160],
+    [0.8, 60],
+  ] as [number, number][],
+  /** Downtown, the neon district and the harbor keep this share of the slopes, around `base` meters, easing out over `fade` m. */
+  flat: { keep: 0.15, base: 3, fade: 200 },
+  /** Lakes are this deep under their level. */
+  lakeDepth: 4,
+  /** Profiles: sampled every `step` m, smoothed over `window` m. */
+  step: 5,
+  window: 60,
+  /** Carving: flat across the road plus `shoulder` (one grid cell, so the grid is flat under it), then a 1:`embankment` slope, at most `reach` m wide. */
+  embankment: 2,
+  reach: 60,
+  /** Passes of averaging over the embankments, to soften the creases between them. */
+  soften: 4,
+};
+
+/** Grade limits by kind of road (rise over run). */
+export const GRADE = { expressway: 0.05, main: 0.08, mountain: 0.1, local: 0.12, rail: 0.025 };
+
+const smoothstep = (a: number, b: number, v: number) => {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Smooth maximum (polynomial): never above max(a, b) + k/4, so a plain stays where it is. */
+const smax = (a: number, b: number, k: number) => {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.max(a, b) + (h * h * k) / 4;
+};
+
+/** Hashed value noise in −1…1, smooth between integer lattice points. */
+function noise(x: number, z: number): number {
+  const i = Math.floor(x);
+  const j = Math.floor(z);
+  const hash = (a: number, b: number) => {
+    let h = Math.imul(a, 374761393) + Math.imul(b, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 2147483647.5 - 1;
+  };
+  const fx = x - i;
+  const fz = z - j;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sz = fz * fz * (3 - 2 * fz);
+  const top = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * sx;
+  const bottom = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * sx;
+  return top + (bottom - top) * sz;
+}
+
+/** Distance from `p` to a polyline, and the parameter along it (point index + fraction). */
+function toLine(p: P, pts: P[], closed = false): { d: number; at: number } {
+  let best = { d: Infinity, at: 0 };
+  const n = closed ? pts.length : pts.length - 1;
+  for (let i = 0; i < n; i++) {
+    const c = closestOnSegment(p, pts[i], pts[(i + 1) % pts.length]);
+    if (c.d < best.d) best = { d: c.d, at: i + c.t };
+  }
+  return best;
+}
+
+const bbox = (pts: P[], pad: number) => {
+  let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, z] of pts) [x0, z0, x1, z1] = [Math.min(x0, x), Math.min(z0, z), Math.max(x1, x), Math.max(z1, z)];
+  return { x0: x0 - pad, z0: z0 - pad, x1: x1 + pad, z1: z1 + pad };
+};
+
+/** A grid covering the land with a margin, every height 0. */
+function emptyGrid(sk: Skeleton): Terrain {
+  const land = sk.sea.length > 1 ? sk.sea.slice(1).flat() : sk.roads.flatMap((r) => r.pts);
+  const b = bbox(land, RELIEF.margin);
+  const cell = RELIEF.cell;
+  const x0 = Math.floor(b.x0 / cell) * cell;
+  const z0 = Math.floor(b.z0 / cell) * cell;
+  const cols = Math.ceil((b.x1 - x0) / cell) + 1;
+  const rows = Math.ceil((b.z1 - z0) / cell) + 1;
+  return new Terrain(x0, z0, cell, cols, rows, new Float32Array(cols * rows));
+}
+
+/** Visits every grid point inside a box: (index, point). */
+function each(t: Terrain, box: { x0: number; z0: number; x1: number; z1: number }, fn: (i: number, p: P) => void) {
+  const c0 = Math.max(0, Math.floor((box.x0 - t.x0) / t.cell));
+  const c1 = Math.min(t.cols - 1, Math.ceil((box.x1 - t.x0) / t.cell));
+  const r0 = Math.max(0, Math.floor((box.z0 - t.z0) / t.cell));
+  const r1 = Math.min(t.rows - 1, Math.ceil((box.z1 - t.z0) / t.cell));
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) fn(r * t.cols + c, [t.x0 + c * t.cell, t.z0 + r * t.cell]);
+}
+
+/**
+ * The natural ground, before any road: the coastal plain and the sea floor, the relief features
+ * (smooth maximum), noise on the slopes, the coastal belt held low, the flat districts eased down
+ * and the lakes dug out. Null for a skeleton without relief (the city stays flat).
+ */
+export function naturalTerrain(sk: Skeleton, water: Water): Terrain | null {
+  const { ridges, peaks, plateaus } = sk.relief;
+  if (!ridges.length && !peaks.length && !plateaus.length) return null;
+  const t = emptyGrid(sk);
+  const coast = new Float32Array(t.h.length);
+  const all = { x0: -Infinity, z0: -Infinity, x1: Infinity, z1: Infinity };
+  // the plain and the sea floor, by distance to the coast
+  each(t, all, (i, p) => {
+    const land = water.onLand(p);
+    const d = water.coastDistance(p, RELIEF.plain.reach * 2);
+    coast[i] = land ? d : -d;
+    t.h[i] = land
+      ? RELIEF.plain.shore + (RELIEF.plain.inland - RELIEF.plain.shore) * (1 - Math.exp(-d / RELIEF.plain.reach))
+      : Math.max(RELIEF.sea.depth, -1 - d * RELIEF.sea.slope);
+  });
+  // the relief features, each over its own box
+  const relief = new Float32Array(t.h.length).fill(-Infinity);
+  const add = (i: number, v: number) => (relief[i] = relief[i] === -Infinity ? v : smax(relief[i], v, RELIEF.blend));
+  for (const r of ridges)
+    each(t, bbox(r.pts, r.width), (i, p) => {
+      const { d, at } = toLine(p, r.pts, false);
+      if (d >= r.width) return;
+      const k = Math.min(Math.floor(at), r.alt.length - 2);
+      const alt = r.alt[k] + (r.alt[k + 1] - r.alt[k]) * (at - k);
+      add(i, alt * (1 - d / r.width) ** RELIEF.power);
+    });
+  for (const pk of peaks)
+    each(t, bbox([pk.p], pk.radius), (i, p) => {
+      const d = dist(p, pk.p);
+      if (d < pk.radius) add(i, pk.height * (1 - d / pk.radius) ** RELIEF.power);
+    });
+  for (const pl of plateaus)
+    each(t, bbox(pl.ring, RELIEF.plateauBlend), (i, p) => {
+      if (inPolygon(p, pl.ring)) return add(i, pl.height);
+      const { d } = toLine(p, pl.ring, true);
+      if (d < RELIEF.plateauBlend) add(i, pl.height * (1 - d / RELIEF.plateauBlend) ** RELIEF.power);
+    });
+  // combined with the plain inside the coastal belt, plus noise on the slopes
+  const floors = plateaus.map((pl) => pl.ring);
+  each(t, all, (i, p) => {
+    if (coast[i] <= 0 || relief[i] === -Infinity) return;
+    const base = t.h[i];
+    let h = base + Math.max(0, relief[i] - base) * smoothstep(0, RELIEF.belt, coast[i]);
+    const n = RELIEF.noise.reduce((s, [amp, scale]) => s + amp * noise(p[0] / scale, p[1] / scale), 0);
+    const calm = floors.some((f) => inPolygon(p, f)) ? 0.2 : 1;
+    h += n * smoothstep(15, 55, h) * calm;
+    t.h[i] = Math.max(base, h);
+  });
+  // downtown, the neon district and the harbor: nearly flat
+  const { keep, base, fade } = RELIEF.flat;
+  for (const d of sk.districts.filter((d) => d.kind === 'downtown' || d.kind === 'neon' || d.kind === 'harbor'))
+    each(t, bbox(d.ring, fade), (i, p) => {
+      if (coast[i] <= 0) return;
+      const w = inPolygon(p, d.ring) ? 1 : 1 - Math.min(1, toLine(p, d.ring, true).d / fade);
+      const h = t.h[i];
+      if (h > base) t.h[i] = h + (base + (h - base) * keep - h) * smoothstep(0, 1, w);
+    });
+  // lakes: a bed under their level
+  sk.lakes.forEach((ring, k) =>
+    each(t, bbox(ring, 0), (i, p) => {
+      if (inPolygon(p, ring)) t.h[i] = Math.min(t.h[i], (sk.lakeLevels[k] ?? 0) - RELIEF.lakeDepth);
+    }),
+  );
+  return t;
+}
+
+/** Points every ~`step` m along a polyline, keeping its own points; `own[k]` is the dense index of point k. */
+function densify(pts: P[], step: number): { pts: P[]; own: number[] } {
+  const out: P[] = [pts[0]];
+  const own = [0];
+  for (let i = 1; i < pts.length; i++) {
+    const n = Math.max(1, Math.ceil(dist(pts[i - 1], pts[i]) / step));
+    for (let k = 1; k <= n; k++) out.push(lerp(pts[i - 1], pts[i], k / n));
+    own.push(out.length - 1);
+  }
+  return { pts: out, own };
+}
+
+/** A line to carve the ground for: dense points, a height at each, and half its width. */
+export interface Carve {
+  pts: P[];
+  y: number[];
+  half: number;
+}
+
+/**
+ * Carves the ground along lines: flat at the line's height across its width plus one grid cell,
+ * then a 1:2 embankment or cutting back to the ground as it was. Where lines are close, each grid
+ * point follows the nearest one.
+ */
+export function carve(t: Terrain, lines: Carve[]) {
+  const best = new Float32Array(t.h.length).fill(Infinity);
+  const target = new Float32Array(t.h.length);
+  for (const line of lines) {
+    const pad = line.half + t.cell + RELIEF.reach;
+    for (let s = 0; s + 1 < line.pts.length; s++) {
+      const a = line.pts[s];
+      const b = line.pts[s + 1];
+      each(t, bbox([a, b], pad), (i, p) => {
+        const c = closestOnSegment(p, a, b);
+        const score = c.d - line.half;
+        if (score < best[i]) {
+          best[i] = score;
+          target[i] = line.y[s] + (line.y[s + 1] - line.y[s]) * c.t;
+        }
+      });
+    }
+  }
+  const flat = new Uint8Array(t.h.length);
+  for (let i = 0; i < t.h.length; i++) {
+    if (best[i] === Infinity) continue;
+    const natural = t.h[i];
+    const extra = Math.max(0, best[i] - t.cell);
+    const reach = Math.min(Math.abs(natural - target[i]) * RELIEF.embankment + 4, RELIEF.reach);
+    const w = extra === 0 ? 1 : 1 - smoothstep(0, reach, extra);
+    t.h[i] = natural + (target[i] - natural) * w;
+    flat[i] = extra === 0 ? 1 : 0;
+  }
+  // soften the creases where two roads' embankments meet (mid-block on a slope): a few passes of
+  // averaging over the embankments only, never under a road
+  for (let pass = 0; pass < RELIEF.soften; pass++) {
+    const h = t.h.slice();
+    for (let r = 1; r < t.rows - 1; r++)
+      for (let c = 1; c < t.cols - 1; c++) {
+        const i = r * t.cols + c;
+        if (flat[i] || best[i] === Infinity) continue;
+        t.h[i] = (h[i] * 4 + h[i - 1] + h[i + 1] + h[i - t.cols] + h[i + t.cols]) / 8;
+      }
+  }
+}
+
+/** A river's banks: the ground along it, falling steadily from its higher end to its lower end. */
+export function riverProfile(t: Terrain, pts: P[]): Carve & { half: number } {
+  const d = densify(pts, RELIEF.step).pts;
+  const y = d.map(([x, z]) => t.height(x, z));
+  const down = y[0] >= y[y.length - 1];
+  const order = down ? y.map((_, i) => i) : y.map((_, i) => y.length - 1 - i);
+  for (let k = 1; k < order.length; k++) y[order[k]] = Math.min(y[order[k]], y[order[k - 1]]);
+  return { pts: d, y, half: 0 };
+}
+
+/** A road for the profile solver: its points and grade limit. */
+export interface ProfileRoad {
+  pts: P[];
+  grade: number;
+}
+
+/** The solved profile of a road: dense points, heights, and the natural ground under each. */
+export interface Profile {
+  pts: P[];
+  y: number[];
+  natural: number[];
+}
+
+const key = ([x, z]: P) => `${Math.round(x * 10)},${Math.round(z * 10)}`;
+
+/**
+ * Height profiles for roads on the ground. Every end and every point two roads share (a junction) is
+ * pinned to the ground there; pins too steep for the roads between them are eased toward each other.
+ * Between pins, each road follows the ground smoothed over ~60 m, clamped to its grade limit.
+ */
+export function profiles(t: Terrain, roads: ProfileRoad[]): Profile[] {
+  const dense = roads.map((r) => densify(r.pts, RELIEF.step));
+  // pins: ends, and points shared by two roads
+  const uses = new Map<string, number>();
+  for (const r of roads) for (const p of r.pts) uses.set(key(p), (uses.get(key(p)) ?? 0) + 1);
+  const pinY = new Map<string, number>();
+  const pinsOf = roads.map((r, ri) =>
+    r.pts.flatMap((p, k) => {
+      if (k !== 0 && k !== r.pts.length - 1 && (uses.get(key(p)) ?? 0) < 2) return [];
+      if (!pinY.has(key(p))) pinY.set(key(p), t.height(p[0], p[1]));
+      return [{ at: dense[ri].own[k], key: key(p) }];
+    }),
+  );
+  // ease pins that are too steep for the road between them (a few sweeps over every pair)
+  for (let sweep = 0; sweep < 400; sweep++) {
+    let moved = 0;
+    roads.forEach((r, ri) => {
+      const pins = pinsOf[ri];
+      for (let k = 1; k < pins.length; k++) {
+        const a = pins[k - 1];
+        const b = pins[k];
+        const run = pathLength(dense[ri].pts, a.at, b.at);
+        const ya = pinY.get(a.key)!;
+        const yb = pinY.get(b.key)!;
+        const excess = Math.abs(yb - ya) - r.grade * run * 0.95;
+        if (excess <= 0.01) continue;
+        const s = Math.sign(yb - ya) * excess * 0.5;
+        pinY.set(a.key, ya + s);
+        pinY.set(b.key, yb - s);
+        moved++;
+      }
+    });
+    if (!moved) break;
+  }
+  return roads.map((r, ri) => {
+    const pts = dense[ri].pts;
+    const natural = pts.map(([x, z]) => t.height(x, z));
+    // smoothed ground
+    const half = Math.round(RELIEF.window / RELIEF.step / 2);
+    const y = natural.map((_, i) => {
+      let s = 0;
+      let n = 0;
+      for (let k = Math.max(0, i - half); k <= Math.min(pts.length - 1, i + half); k++, n++) s += natural[k];
+      return s / n;
+    });
+    const fixed = new Map(pinsOf[ri].map((p) => [p.at, pinY.get(p.key)!]));
+    for (const [at, v] of fixed) y[at] = v;
+    // clamp the grade, forward and backward, until it holds
+    for (let pass = 0; pass < 50; pass++) {
+      let changed = false;
+      const clamp = (i: number, j: number) => {
+        if (fixed.has(i)) return;
+        const g = r.grade * dist(pts[i], pts[j]);
+        const v = Math.max(y[j] - g, Math.min(y[j] + g, y[i]));
+        if (Math.abs(v - y[i]) > 1e-4) {
+          y[i] = v;
+          changed = true;
+        }
+      };
+      for (let i = 1; i < pts.length; i++) clamp(i, i - 1);
+      for (let i = pts.length - 2; i >= 0; i--) clamp(i, i + 1);
+      if (!changed) break;
+    }
+    return { pts, y, natural };
+  });
+}
+
+/** Length along a dense polyline between two of its indices. */
+function pathLength(pts: P[], a: number, b: number): number {
+  let s = 0;
+  for (let i = a + 1; i <= b; i++) s += dist(pts[i - 1], pts[i]);
+  return s;
+}
+
+/** The steepest grade along a profile, over runs of at least `run` meters (so one short step does not count). */
+export function steepest(p: Profile, run = 20): number {
+  const at = [0];
+  for (let i = 1; i < p.pts.length; i++) at.push(at[i - 1] + dist(p.pts[i - 1], p.pts[i]));
+  let worst = 0;
+  for (let i = 0, j = 0; i < p.pts.length; i++) {
+    while (j < p.pts.length - 1 && at[j] - at[i] < run) j++;
+    const len = at[j] - at[i];
+    if (len >= run * 0.99) worst = Math.max(worst, Math.abs(p.y[j] - p.y[i]) / len);
+  }
+  return worst;
+}

@@ -146,7 +146,7 @@ function fadeThrough(swap: () => void) {
 function startSession() {
   if (!world || !chosen || session) return;
   session = new Session({
-    driver: new Driver(world.firstRoute, world.drive.roads),
+    driver: new Driver(world.firstRoute, world.drive.roads, world.drive.surface),
     planner: world.planner,
     drive: world.drive,
     input: playerInput,
@@ -158,7 +158,7 @@ function startSession() {
 // our own city (Phase C); Santiago (data/santiago) is kept in the repository as a reference only
 loadCity('lowlight')
   .then((city) => {
-    world = buildWorld(city, stage.scene, stage.ground.material);
+    world = buildWorld(city, stage.scene, stage.ground);
     minimap = new Minimap($('minimap'), city);
     bigMap = new BigMap($('bigmap'), city);
     bigMap.onClose = () => {

@@ -14,7 +14,7 @@ if (!src || !dst) {
   process.exit(1);
 }
 const t0 = Date.now();
-const city = generateCity(parseSkeleton(JSON.parse(readFileSync(src, 'utf8'))), seed ? Number(seed) : 1);
+const city = generateCity(parseSkeleton(JSON.parse(readFileSync(src, 'utf8'))), seed ? Number(seed) : 1, (line) => console.log(line));
 const json = JSON.stringify(city);
 writeFileSync(dst, json);
 const counts = Object.entries(city)

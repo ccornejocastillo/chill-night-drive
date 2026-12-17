@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SIGNALS, WET } from '../config';
+import { Terrain } from '../city/terrain';
 import type { Route } from '../route/route';
 import type { Flat, Signal } from '../types';
 import { seeded } from './random';
@@ -95,7 +96,8 @@ function figureTexture(walking: boolean): THREE.CanvasTexture {
 }
 
 /** A head placed in the world: position, facing angle and the signal it belongs to. */
-type Head = { x: number; y: number; z: number; face: number; signal: number };
+/** A signal head: `y` is its height in the world, `ground` the ground under it. */
+type Head = { x: number; y: number; z: number; face: number; signal: number; ground: number };
 /** An intersection: signals within `groupRadius` share one clock. */
 /**
  * Traffic lights (docs/design.md §5.3). Each OSM signal gets one head per traffic direction, on a
@@ -125,7 +127,8 @@ export class TrafficSignals {
   /** Reflections on the wet road, one per vehicle head, in the color of its lit lens. */
   private readonly streaks: Streaks;
 
-  constructor(signals: Signal[]) {
+  constructor(signals: Signal[], terrain = Terrain.flat) {
+    const g = (x: number, z: number) => terrain.height(x, z);
     const random = seeded(4321);
     // OSM often maps the same signal twice; drop near-duplicates facing the same way
     const kept: Signal[] = [];
@@ -152,14 +155,14 @@ export class TrafficSignals {
         const face = Math.atan2(-side * ux, -side * uz);
         posts.push([px, pz, 4.05]);
         // the head is mounted in front of the pole
-        this.vehicleHeads.push({ x: px + Math.sin(face) * 0.24, y: 3.575, z: pz + Math.cos(face) * 0.24, face, signal: si });
+        this.vehicleHeads.push({ x: px + Math.sin(face) * 0.24, y: 3.575 + g(px, pz), z: pz + Math.cos(face) * 0.24, face, signal: si, ground: g(px, pz) });
         if (w >= SIGNALS.armMinWidth) {
           const len = Math.min(w * 0.55, 7);
           const ex = px - side * nx * len;
           const ez = pz - side * nz * len;
           posts.push([px + side * ux * 0.6, pz + side * uz * 0.6, 6.4]);
           arms.push([(px + ex) / 2 + side * ux * 0.6, (pz + ez) / 2 + side * uz * 0.6, a, len]);
-          this.vehicleHeads.push({ x: ex + side * ux * 0.6, y: 5.675, z: ez + side * uz * 0.6, face, signal: si });
+          this.vehicleHeads.push({ x: ex + side * ux * 0.6, y: 5.675 + g(px, pz), z: ez + side * uz * 0.6, face, signal: si, ground: g(px, pz) });
         }
       }
       // pedestrian heads: on the vehicle pole, lower, facing the opposite sidewalk (own pole if there is none)
@@ -168,13 +171,13 @@ export class TrafficSignals {
         const pz = cz + side * nz * (w / 2 + 1);
         const face = Math.atan2(-side * nx, -side * nz);
         if (oneway && side < 0) posts.push([px, pz, 2.95]);
-        this.pedHeads.push({ x: px + Math.sin(face) * 0.24, y: 2.36, z: pz + Math.cos(face) * 0.24, face, signal: si });
+        this.pedHeads.push({ x: px + Math.sin(face) * 0.24, y: 2.36 + g(px, pz), z: pz + Math.cos(face) * 0.24, face, signal: si, ground: g(px, pz) });
       }
     });
 
     for (const [x, z] of posts) this.poles.push(x, z);
     this.streaks = new Streaks(this.vehicleHeads.length, WET.signals);
-    this.vehicleHeads.forEach((h, i) => this.streaks.set(i, h.x, h.y, h.z, 0, h.face));
+    this.vehicleHeads.forEach((h, i) => this.streaks.set(i, h.x, h.y - h.ground, h.z, 0, h.face, h.ground));
     this.streaks.commit(this.vehicleHeads.length);
     this.group.add(this.streaks.mesh);
     const m = new THREE.Matrix4();
@@ -212,10 +215,10 @@ export class TrafficSignals {
       emissiveIntensity: 1,
     });
     instanced(new THREE.CylinderGeometry(0.07, 0.09, 1, 6).translate(0, 0.5, 0), steel, posts, ([x, z, h]) =>
-      m.compose(p.set(x, 0, z), q.identity(), s.set(1, h, 1)),
+      m.compose(p.set(x, g(x, z), z), q.identity(), s.set(1, h, 1)),
     );
     instanced(new THREE.BoxGeometry(1, 0.12, 0.12), steel, arms, ([x, z, a, len]) =>
-      m.compose(p.set(x, 6.3, z), q.setFromAxisAngle(up, -a + Math.PI / 2), s.set(len, 1, 1)),
+      m.compose(p.set(x, 6.3 + g(x, z), z), q.setFromAxisAngle(up, -a + Math.PI / 2), s.set(len, 1, 1)),
     );
 
     // lights: additive discs over each lens (red top, amber, green bottom) and figures on the pedestrian heads

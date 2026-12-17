@@ -4,7 +4,8 @@
     python3 tools/preview_skeleton.py data/<city>/skeleton.geojson preview.png
 
 Sea, lakes, rivers and districts are filled by kind, roads are drawn as wide as their lanes and labeled, and
-railways are dashed, beaches are sand along the coast and piers brown lines out over the water. Road ends that do not meet another road are circled in red: the network must be closed
+railways are dashed, beaches are sand along the coast and piers brown lines out over the water. Relief (ridges and
+plateaus, §4.6) is drawn as thin brown outlines with their heights. Road ends that do not meet another road are circled in red: the network must be closed
 (no dead ends). District corners in the sea are marked with a red cross: districts stay on land.
 """
 
@@ -21,10 +22,12 @@ ROAD = {"ring": (120, 210, 240), "coastal": (150, 230, 250), "expressway": (255,
 RAIL = (230, 120, 150)
 SAND = (196, 170, 110)
 PIER = (150, 120, 90)
+RELIEF = (170, 130, 90)
 
 
 def meters(lonlat):
-    return [(lon * MX, -lat * MZ) for lon, lat in lonlat]
+    # relief lines carry an altitude as a third coordinate (docs/design.md §4.6)
+    return [(c[0] * MX, -c[1] * MZ) for c in lonlat]
 
 
 def near_line(p, pts, tol):
@@ -54,8 +57,13 @@ def main() -> None:
     args = ap.parse_args()
     feats = json.load(open(args.src, encoding="utf-8"))["features"]
     # polygons: outer ring and holes (the sea has the island and its islets as holes)
-    areas = [(f["properties"], [meters(r) for r in f["geometry"]["coordinates"]]) for f in feats if f["geometry"]["type"] == "Polygon"]
+    polys = [(f["properties"], [meters(r) for r in f["geometry"]["coordinates"]]) for f in feats if f["geometry"]["type"] == "Polygon"]
+    areas = [a for a in polys if a[0]["kind"] != "plateau"]
+    plateaus = [a for a in polys if a[0]["kind"] == "plateau"]
+    alts = {f["properties"]["name"]: [c[2] for c in f["geometry"]["coordinates"]] for f in feats if f["properties"]["kind"] == "ridge"}
     lines = [(f["properties"], meters(f["geometry"]["coordinates"])) for f in feats if f["geometry"]["type"] == "LineString"]
+    ridges = [(p, pts) for p, pts in lines if p["kind"] == "ridge"]
+    lines = [(p, pts) for p, pts in lines if p["kind"] != "ridge"]
     rivers = [(p, pts) for p, pts in lines if p["kind"] == "river"]
     rails = [(p, pts) for p, pts in lines if p["kind"] == "rail"]
     shore = [(p, pts) for p, pts in lines if p["kind"] in ("beach", "pier")]
@@ -91,6 +99,15 @@ def main() -> None:
         sand = props["kind"] == "beach"
         width = max(2, int(props.get("width", 3) * args.scale)) if sand else max(2, int(4 * args.scale))
         g.line([px(p) for p in pts], fill=SAND if sand else PIER, width=width)
+    # relief: plateau outlines and ridge crests, with heights
+    for props, rings in plateaus:
+        g.polygon([px(p) for p in rings[0]], outline=RELIEF)
+        g.text(px(rings[0][0]), f'{props["name"]} {props["height"]} m', fill=RELIEF, font=font, anchor="lb")
+    for props, pts in ridges:
+        g.line([px(p) for p in pts], fill=RELIEF, width=1)
+        a = alts[props["name"]]
+        for k in range(0, len(pts), max(1, len(pts) // 8)):
+            g.text(px(pts[k]), f"{a[k]:.0f}", fill=RELIEF, font=font, anchor="mm")
     for props, pts in rails:
         # dashes every ~60 m, so a railway does not read as a road (its ends are stations, not dead ends)
         for k, (a, b) in enumerate(zip(pts, pts[1:])):
