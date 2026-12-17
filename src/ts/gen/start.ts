@@ -9,9 +9,15 @@ const SIGN_SIDE = 3;
  * stands towards where it faces, snapped to the nearest road (`roads`: each road's width and
  * polyline). The car faces along that road, the way the line points. The welcome sign stands `ahead`
  * meters further along the same road, `SIGN_SIDE` meters off its right edge (Chile drives on the
- * right), facing the car. Returns null without roads.
+ * right) or, with `onLeft`, off its left edge (where the right side is built up), facing the car.
+ * Returns null without roads.
  */
-export function startOn(roads: { width: number; pts: P[] }[], line: P[], ahead: number): { start: Start; welcome: Welcome } | null {
+export function startOn(
+  roads: { width: number; pts: P[] }[],
+  line: P[],
+  ahead: number,
+  onLeft = false,
+): { start: Start; welcome: Welcome } | null {
   const from = line[0];
   const toward = line[line.length - 1];
   let best: { road: number; seg: number; q: P; d: number } | null = null;
@@ -46,7 +52,7 @@ export function startOn(roads: { width: number; pts: P[] }[], line: P[], ahead: 
     left -= l;
   }
   // right of travel is (−sin h, cos h): x east, z south, a heading turning right as it grows
-  const side = roads[road].width / 2 + SIGN_SIDE;
+  const side = (roads[road].width / 2 + SIGN_SIDE) * (onLeft ? -1 : 1);
   const r1 = (v: number) => Math.round(v * 10) / 10;
   const r3 = (v: number) => Math.round(v * 1000) / 1000;
   return {

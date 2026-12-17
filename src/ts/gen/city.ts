@@ -185,7 +185,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     ...sk.lakes.map((r, i) => place(sk.lakeNames[i] ?? 'Lake', middle(r), 'landmark')),
   ];
   // where the game starts, and the welcome sign ahead of it
-  const entry = sk.start ? startOn(roads.map(([width, f]) => ({ width, pts: pts(f) })), sk.start.pts, sk.start.sign) : null;
+  const entry = sk.start ? startOn(roads.map(([width, f]) => ({ width, pts: pts(f) })), sk.start.pts, sk.start.sign, sk.start.side === 'left') : null;
   if (sk.start && !entry) throw new Error('skeleton: the start is on no road');
   const sea = water.seaPolygons();
   const route = initialRoute(roads, streetNames);

@@ -29,6 +29,11 @@ describe('startOn', () => {
     expect(r.welcome[1]).toBeCloseTo(7, 1);
   });
 
+  it('puts the sign on the left when asked', () => {
+    const r = startOn(roads, [[60, -2], [200, 0]], 100, true)!;
+    expect(r.welcome[1]).toBeCloseTo(-7, 1);
+  });
+
   it('stops at the end of the road', () => {
     const r = startOn(roads, [[250, 0], [300, 0]], 500)!;
     expect(r.welcome[0]).toBeCloseTo(300, 1);
