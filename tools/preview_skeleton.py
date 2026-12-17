@@ -6,7 +6,8 @@
 Sea, lakes, rivers and districts are filled by kind, roads are drawn as wide as their lanes and labeled, and
 railways are dashed, beaches are sand along the coast and piers brown lines out over the water. Relief (ridges and
 plateaus, §4.6) is drawn as thin brown outlines with their heights. Road ends that do not meet another road are circled in red: the network must be closed
-(no dead ends). District corners in the sea are marked with a red cross: districts stay on land.
+(no dead ends). District corners in the sea are marked with a red cross: districts stay on land. The start is a red
+arrow, from where the car stands towards where it faces.
 """
 
 import argparse
@@ -67,7 +68,8 @@ def main() -> None:
     rivers = [(p, pts) for p, pts in lines if p["kind"] == "river"]
     rails = [(p, pts) for p, pts in lines if p["kind"] == "rail"]
     shore = [(p, pts) for p, pts in lines if p["kind"] in ("beach", "pier")]
-    roads = [(p, pts) for p, pts in lines if p["kind"] not in ("river", "rail", "beach", "pier")]
+    starts = [(p, pts) for p, pts in lines if p["kind"] == "start"]
+    roads = [(p, pts) for p, pts in lines if p["kind"] not in ("river", "rail", "beach", "pier", "start")]
     land = [p for props, rings in areas for r in (rings[1:] if props["kind"] == "sea" else rings) for p in r]
     xs = [x for _, pts in roads for x, _ in pts] + [x for x, _ in land]
     zs = [z for _, pts in roads for _, z in pts] + [z for _, z in land]
@@ -129,6 +131,14 @@ def main() -> None:
                 break
             target -= l
         g.text(px(at), f'{props["name"]} · {props.get("maxspeed", "?")} km/h', fill=(255, 220, 120), font=font, anchor="mb")
+    # the start: an arrow from where the car stands towards where it faces
+    for props, pts in starts:
+        (ax, ay), (bx, by) = px(pts[0]), px(pts[-1])
+        ang = math.atan2(by - ay, bx - ax)
+        tip = (ax + math.cos(ang) * 40, ay + math.sin(ang) * 40)
+        g.line([(ax, ay), tip], fill=(255, 70, 90), width=4)
+        g.polygon([tip, (tip[0] - math.cos(ang - 0.5) * 14, tip[1] - math.sin(ang - 0.5) * 14), (tip[0] - math.cos(ang + 0.5) * 14, tip[1] - math.sin(ang + 0.5) * 14)], fill=(255, 70, 90))
+        g.text((ax, ay + 6), f'Start · {props["name"]}', fill=(255, 70, 90), font=font, anchor="mt")
     dead = 0
     for i, (_, pts) in enumerate(roads):
         for end in (pts[0], pts[-1]):

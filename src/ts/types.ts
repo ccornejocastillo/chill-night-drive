@@ -47,6 +47,13 @@ export type NeonSign = [x: number, z: number, angle: number, y: number, width: n
 export type Garland = [x0: number, z0: number, x1: number, z1: number, y: number];
 /** A named place for the big map and fast travel: districts, coves, beaches, landmarks. */
 export type Place = [name: string, x: number, z: number, kind: 'district' | 'cove' | 'beach' | 'landmark'];
+/**
+ * Where the game starts (generated cities): a point on a road's centerline (`road` indexes `roads`)
+ * and the heading the car faces along it (radians, atan2(dz, dx)).
+ */
+export type Start = [x: number, z: number, heading: number, road: number];
+/** The "Welcome to Lowlight" sign by the road ahead of the start: its foot and the way its face looks (radians). */
+export type Welcome = [x: number, z: number, angle: number];
 /** A boat on the water: center, heading of the bow (radians, as a road's direction) and length in meters. */
 export type Boat = [x: number, z: number, angle: number, length: number];
 
@@ -82,6 +89,10 @@ export interface CityData {
   garlands?: Garland[];
   boats?: Boat[];
   places?: Place[];
+  /** Where the game starts (generated cities); without it the car starts on the autopilot's first route. */
+  start?: Start;
+  /** The welcome sign ahead of the start (with `start`). */
+  welcome?: Welcome;
   /** The districts by name and outline (generated cities), so the minimap can say where the car is. */
   districts?: [name: string, flat: Flat][];
   /** The outline of each piece of land (the island, its islets), for maps. */

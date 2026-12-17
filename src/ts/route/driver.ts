@@ -15,7 +15,7 @@ const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos
  * Chile drives on the right: on two-way roads the car takes the inner lane of its half, on one-way
  * roads the second lane from the right on wide roads.
  */
-function laneOffset(road: Road | undefined): number {
+export function laneOffset(road: Road | undefined): number {
   if (!road) return 1.4;
   const [w, , , lanes, oneway] = road;
   const ln = Math.max(1, lanes);

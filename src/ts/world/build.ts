@@ -18,9 +18,17 @@ import { NeonLights } from '../props/neon';
 import { createShopSigns } from '../props/shops';
 import { TrafficSignals } from '../props/signals';
 import { createTrees } from '../props/trees';
+import { createWelcome } from '../props/welcome';
 import { Planner } from '../route/planner';
+import { laneOffset } from '../route/driver';
 import { Route } from '../route/route';
 import type { CityData, Road } from '../types';
+
+/**
+ * Reports a step of the build (`label`, with `done` of the way, 0…1) and resolves once the browser
+ * has had a chance to draw it: building the city holds the page, so it gives way between steps.
+ */
+export type Progress = (label: string, done: number) => Promise<void>;
 
 /** The parts of a built city the game talks to every frame. */
 export interface World {
@@ -33,6 +41,8 @@ export interface World {
   planner: Planner;
   /** Where the autopilot starts. */
   firstRoute: Route;
+  /** Where Drive mode starts: the city's start, in the right-hand lane (null: where `firstRoute` starts). */
+  start: { x: number; z: number; heading: number } | null;
   /** What Drive mode needs. */
   drive: DriveKit;
 }
@@ -41,9 +51,16 @@ export interface World {
  * Builds a city into the scene (docs/design.md §5): ground, water, streets, props and buildings,
  * plus the route planner and what Drive mode needs to know where the car may be. `ground` is the
  * stage's ground plane: its material gets holes where the channels run, and on a city with relief
- * it sinks under the sea floor, below the terrain mesh.
+ * it sinks under the sea floor, below the terrain mesh. `progress` hears of each step, for the
+ * loading screen.
  */
-export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mesh<THREE.BufferGeometry, THREE.Material>): World {
+export async function buildWorld(
+  city: CityData,
+  scene: THREE.Scene,
+  ground: THREE.Mesh<THREE.BufferGeometry, THREE.Material>,
+  progress: Progress = () => Promise.resolve(),
+): Promise<World> {
+  await progress('Shaping the land', 0.15);
   const area = maskArea(city.roads);
   const mask = new ChannelMask(city.rivers, area);
   // the ground: the terrain mesh on a city with relief (the flat plane then sinks under the sea floor)
@@ -53,9 +70,11 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mes
     ground.position.y = OUTSIDE;
     scene.add(createTerrain(terrain, city, mask));
   }
+  await progress('Filling the water', 0.3);
   const water = waterMaterial();
   scene.add(createParksAndWater(city, mask, water, terrain));
   scene.add(createChannels(city.rivers, water, terrain));
+  await progress('Laying the streets', 0.4);
   // what is on the roads stands on their surface (level across, on its own profile); a sidewalk lies
   // level with its road
   const surface = new Surface(terrain, city.roads, city.foot, city.roadY);
@@ -63,6 +82,7 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mes
   scene.add(createBridges(city, terrain));
   scene.add(createSeawalls(city.seawalls ?? [], terrain));
   scene.add(createRoads(city.roads, terrain, city.roadY));
+  await progress('Planting the trees', 0.55);
   // props keep off carriageways, channels and the water (a lamp beside a road on the shore would
   // otherwise stand in the sea)
   const roads = roadMask(city.roads, area);
@@ -72,6 +92,7 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mes
   const blocked = (x: number, z: number) => roads.at(x, z) || mask.holeAt(x, z) || !waterOnly.free(x, z, 0.01);
   const trees = createTrees(city, blocked, terrain);
   scene.add(trees.mesh);
+  await progress('Lighting the streets', 0.65);
   const lamps = new StreetLamps(city.roads, blocked, surface);
   scene.add(lamps.group);
   const crossings = createCrossings(city.cross, surface);
@@ -83,8 +104,12 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mes
   scene.add(neon.group);
   const boats = new Boats(city.boats ?? [], city.foot, terrain);
   scene.add(boats.group);
+  const welcome = city.welcome ? createWelcome(city.welcome, surface) : null;
+  if (welcome) scene.add(welcome.group);
+  await progress('Raising the buildings', 0.75);
   scene.add(createBuildings(city.blds, terrain));
 
+  await progress('Planning the routes', 0.85);
   const planner = new Planner(city);
   const firstRoute = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
 
@@ -110,6 +135,7 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mes
   obstacles.addPoints(trees.trunks, CAR.trunkRadius);
   obstacles.addPoints(signals.poles, CAR.poleRadius);
   obstacles.addPoints(crossings.posts, CAR.poleRadius);
+  if (welcome) obstacles.addPoints(welcome.posts, CAR.poleRadius);
   lamps.onPlace = (poles) => obstacles.setMoving(poles, CAR.poleRadius);
   const drive: DriveKit = {
     bounds: carBody(obstacles, CAR.length, CAR.width),
@@ -118,5 +144,12 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mes
     names: city.streetNames,
     surface,
   };
-  return { lamps, signals, neon, boats, planner, firstRoute, drive };
+  // the start is on the road's centerline: the car stands in the lane of its way
+  let start: World['start'] = null;
+  if (city.start) {
+    const [x, z, heading, road] = city.start;
+    const o = laneOffset(city.roads[road]);
+    start = { x: x - Math.sin(heading) * o, z: z + Math.cos(heading) * o, heading };
+  }
+  return { lamps, signals, neon, boats, planner, firstRoute, start, drive };
 }

@@ -66,7 +66,16 @@
     <p class="hint" aria-live="polite"></p>
   </div>
   <div id="rot">Turn your phone sideways to see the whole car.</div>
-  <div id="msg" role="status">Loading the city…</div>
+  <div id="loading" role="status">
+    <h1>Lowlight</h1>
+    <div class="bar" role="progressbar" aria-label="Loading the city" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fill"></div></div>
+    <p class="step">Reading the map…</p>
+  </div>
+  <div id="intro" role="status" hidden>
+    <p class="keys"><kbd>↑</kbd> accelerate · <kbd>↓</kbd> brake · <kbd>←</kbd> <kbd>→</kbd> steer <span class="or">(or <kbd>WASD</kbd>)</span></p>
+    <p class="keys"><kbd>M</kbd> autopilot · <kbd>N</kbd> map · <kbd>L</kbd> rain · <kbd>H</kbd> panel</p>
+    <p class="touch" hidden>Drive with the arrows at the bottom · tap the road for the panel</p>
+  </div>
   <div id="arrows" role="group" aria-label="Driving controls" hidden>
     <div class="pair left"><button type="button" data-dir="left" aria-label="Steer left">◀</button><button type="button" data-dir="right" aria-label="Steer right">▶</button></div>
     <div class="pair right"><button type="button" data-dir="up" aria-label="Accelerate">▲</button><button type="button" data-dir="down" aria-label="Brake or reverse">▼</button></div>
@@ -74,13 +83,6 @@
   <div id="minimap" hidden>
     <div class="map"><canvas role="img" aria-label="Map of the streets around the car, heading up, with the compass points on its rim; the planned route is in yellow"></canvas><div class="limit" role="img"></div></div>
     <div class="street empty" aria-live="polite"><span class="area"></span><span class="name"></span></div>
-  </div>
-  <div id="start" role="dialog" aria-modal="true" aria-labelledby="startTitle">
-    <h2 id="startTitle">How do you want to drive?</h2>
-    <div class="modes">
-      <button type="button" id="modeRelaxed"><b>Relaxed</b><span>The car drives itself. Just look at the city.</span></button>
-      <button type="button" id="modeDrive"><b>Drive</b><span>Take the wheel: arrows or WASD, on any street.</span></button>
-    </div>
   </div>
 </div>
 <script src="assets/js/main.js"></script>

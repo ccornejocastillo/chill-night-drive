@@ -75,6 +75,8 @@ export interface Skeleton {
   beaches: { name: string; pts: P[]; width: number }[];
   /** Piers: a line from the shore out over the water (a walkway on piles, boats moored along it). */
   piers: { name: string; pts: P[]; width: number }[];
+  /** Where the game starts: a line from where the car stands towards where it faces; the welcome sign stands `sign` meters ahead. */
+  start?: { pts: P[]; sign: number };
 }
 
 interface Feature {
@@ -120,6 +122,7 @@ export function parseSkeleton(json: { properties?: { name?: string }; features: 
       else if (kind === 'rail') sk.rails.push({ name, pts });
       else if (kind === 'beach') sk.beaches.push({ name, pts, width: Number(p.width ?? 30) });
       else if (kind === 'pier') sk.piers.push({ name, pts, width: Number(p.width ?? 3) });
+      else if (kind === 'start') sk.start = { pts, sign: Number(p.sign ?? 150) };
       else if (ROADS.has(kind))
         sk.roads.push({
           kind: kind as RoadKind,

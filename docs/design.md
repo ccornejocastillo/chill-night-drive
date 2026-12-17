@@ -27,7 +27,7 @@ This document describes what the game is, how it is built, and the order in whic
    - merge geometry per material, split into 300 m tiles for big meshes (`city/tiles.ts`): only tiles in view and within 450 m are drawn, as the fog hides the rest
    - use `InstancedMesh` for anything repeated
    - use sprites for anything organic
-   - at most 60 frames a second, and nothing drawn while nothing moves (pause, start panel)
+   - at most 60 frames a second, and nothing drawn while nothing moves (pause, loading)
    - adaptive quality (`scene/quality.ts`): no multisampling on old Intel GPUs (HD/UHD Graphics, where Chrome itself reports it as slow), and the cap drops to 30 fps for good when 60 cannot be held over 3 s of driving (a steady 30 looks better than an uneven 45). `?fps=30|60` and `?msaa=0|2|4` force them; `?stats` shows the frame rate, the cap, the multisampling and the GPU
    - the HTML overlay (cockpit, grain) changes by CSS transforms and opacity only, so the browser moves layers instead of redrawing them every frame
 
@@ -66,10 +66,10 @@ This document describes what the game is, how it is built, and the order in whic
 │  │  ├─ types.ts          # city.json types and shared types (see §4.3)
 │  │  ├─ scene/            # renderer, camera, sky, fog, lights, post-processing (bloom + grading)
 │  │  ├─ city/             # buildings, roads, sidewalks, parks, water/channels, bridges
-│  │  ├─ props/            # trees, lamps, traffic lights, crossings, signs, far city, mountains
+│  │  ├─ props/            # trees, lamps, traffic lights, crossings, signs, welcome sign, far city, mountains
 │  │  ├─ world/            # build.ts: a city into the scene, plus the planner and Drive's obstacles
 │  │  ├─ game/             # session.ts: mode, who drives, pause, clock, route chaining (no DOM, tested)
-│  │  ├─ ui/               # hud.ts: top panel, start dialog, shortcuts; minimap.ts: round map
+│  │  ├─ ui/               # hud.ts: top panel, shortcuts; loading.ts: loading screen; intro.ts: start card; minimap.ts: round map
 │  │  ├─ route/            # road graph, random routes, chaining, driving
 │  │  ├─ drive/            # Drive mode: car model, obstacles, controls, the player's pilot
 │  │  ├─ cockpit/          # cockpit SVG, steering wheel, needles, mirrors
@@ -191,6 +191,8 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 | `pois` | `[x, z, angle, color]` | Signs snapped to the nearest facade. |
 | `lamps` | flat | Street lamps mapped in OSM. |
 | `signs` | `[x, z, angle, y, width, height, word, color, kind, flicker]` | Generated cities only (optional). Lit signs with a word: kind `0` a blade sticking out of a facade, the word top to bottom; `1` a panel on a roof edge. `angle` is the panel's width direction (as for `pois`), `y` its center height, `color` an index into the shop-sign palette, `flicker` `1` if it fails now and then. |
+| `start` | `[x, z, heading, road]` | Generated cities only (optional). Where the game starts: a point on the centerline of `roads[road]` and the heading the car faces along it (atan2(dz, dx)). The car stands in its lane. Without it, the car starts where the autopilot's first route starts. |
+| `welcome` | `[x, z, angle]` | With `start` (optional). The welcome sign ahead of the start: its foot, beside the road's right edge, and the way its face looks (back towards the coming car). |
 | `places` | `[name, x, z, kind]` | Generated cities only (optional). Named places for the big map: `district`, `cove` (at its pier's end), `beach`, `landmark` (parks, lakes). |
 | `seawalls` | `[flat, …]` | Generated cities only (optional). Low walls along the seafront, between its sidewalk and the sea. |
 | `districts` | `[[name, flat], …]` | Generated cities only (optional). The built districts by name and outline, so the minimap can say where the car is. |
@@ -218,6 +220,7 @@ The hand-designed part of a fictional city: `data/<city>/skeleton.geojson`. A Ge
 - **Coordinates:** degrees around (0, 0), so editors can open it: `x = lon × 111320 m`, `z = −lat × 110574 m` (north is −z, as in the game).
 - **Polygons** (`kind`, `name`, optional `grid`; holes allowed): `sea` and `lake` (water), and districts the generator fills: `downtown` (towers), `neon` (downtown with neon signs, later), `residential`, `harbor`, `park` (trees, few buildings). Land outside every district is countryside. `grid` is the angle of the district's street grid, in degrees clockwise from east, so neighborhoods are laid out at different angles, as in Santiago and Viña del Mar.
 - **Shore:** `beach` lines (`name`, `width` of sand in meters) drawn along the coast, which the generator snaps to; `pier` lines (`name`, `width`) from the shore out over the water.
+- **Start:** one `start` line (`name`, `sign`): from where the car stands towards where it faces. The generator snaps it to the nearest road (`gen/start.ts`) and puts the welcome sign `sign` meters further along that road, 3 m off its right edge. Lowlight starts on Shrine Island, heading for the Long Bridge, with the bay and Downtown ahead.
 - **Lines:** roads (`kind` `ring`, `coastal`, `expressway`, `avenue` or `mountain`; `name`, `lanes`, `oneway`, `maxspeed` in km/h; optional `elevated` for a road on pillars; relief in §4.6), railways (`kind` `rail`, `name`; their ends are stations) and rivers (`kind` `river`, `name`, `width` in meters). Every end of a road must lie on another road: the network is closed. Roads cross rivers on bridges and railways at level crossings. `mountain` roads are narrow and winding.
 - **Preview:** `python3 tools/preview_skeleton.py data/<city>/skeleton.geojson preview.png` draws it, labels it, circles in red any road end that meets nothing and crosses out any district corner in the sea.
 - **Overlaps:** districts do not overlap and stay on land (their edges follow the coast); land outside every district is countryside (fields, scattered houses). The generator also cuts local streets at the coast, so a district drawn slightly into the sea gets no streets on the water.
@@ -428,7 +431,7 @@ It then carves the ground along every road (below), lakes and rivers.
   - the player stays visible, with no controls over the video; playback starts from a user action; minimum size 200×200 px.
 
 ### 5.7 Controls
-On entry the player chooses **Relaxed** (the autopilot) or **Drive** (manual, Phase D), and can switch at any time with the panel's *Take the wheel* / *Autopilot* button or `M`. Nothing moves and the shortcuts below are off until a mode is chosen.
+A loading screen (the city's name, a progress bar and the step being built) covers the game while the city loads, is built and its shaders compile, so nothing looks clickable while the page is too busy to answer. The game then opens in **Drive** (manual, Phase D), at the city's start (`start` in `city.json`): on Shrine Island, stopped, facing the Long Bridge and the city across the bay, with a lit "Welcome to Lowlight" sign by the road just ahead (`props/welcome.ts`, a panel drawn on a canvas, on two posts the car cannot drive through). A card at the top of the windshield (`ui/intro.ts`) says how to drive (the keys, or the on-screen arrows on a touch screen) and the few keys worth knowing; it fades away once the car has driven 250 m, the player switches to the autopilot, or after 25 s. The panel starts hidden (`H` or a tap brings it back); the player can switch to **Relaxed** (the autopilot) and back at any time with the panel's *Take the wheel* / *Autopilot* button or `M`. The shortcuts below are off until the city is loaded. (Until 2026-12-17 a dialog asked for the mode on entry; it came up before the city was ready, so its buttons did not answer for a while.)
 
 | Input | Action |
 |---|---|
@@ -516,7 +519,7 @@ Review memory lives in `.claude/review/PROJECT-REVIEW.md` (committed); the rest 
 
 ### Phase D · Take the wheel
 Goal: let the player drive the car, as an alternative to the autopilot. Phase 5 is frozen until this is done.
-1. Choose on entry: **Relaxed** (the autopilot, as today) or **Drive** (manual). At first it was fixed for the visit; since 2026-12 the mode switches live (step 6). "Who drives" becomes a pilot interface with two implementations that give the same outputs (position, heading, speed, steering), so the camera, wheel, needles and mirrors work with either. Relaxed must behave exactly as before; covered by tests.
+1. Choose on entry (replaced by opening in Drive behind a loading screen, 2026-12-17, §5.7): **Relaxed** (the autopilot, as today) or **Drive** (manual). At first it was fixed for the visit; since 2026-12 the mode switches live (step 6). "Who drives" becomes a pilot interface with two implementations that give the same outputs (position, heading, speed, steering), so the camera, wheel, needles and mirrors work with either. Relaxed must behave exactly as before; covered by tests.
 2. Keyboard driving: arrows or WASD (up accelerates, down brakes and then reverses, left/right steer). Simple car model: acceleration, braking, steering that depends on speed, inertia. Speed is free up to the car's top speed (about 120 km/h); the road's limit is a guide, not a cap: the sign on the car screen (now the minimap) shows it and the speedometer needle turns amber above it, with no penalty. Any street of the map, not only the main roads. At first there were no crashes: leaving the carriageway slid the car softly along the curb. "Can the car be here?" is a separate piece, so D.5 replaced it.
 3. The city without a planned route, in Drive mode: lamps on the streets near the car; the map shows where the car is, with no route; the street name comes from the road under the car; traffic lights keep their real cycle (no green-ahead, so the car can meet a red).
 4. On-screen arrows for touch screens (left/right on one side, up/down on the other, semi-transparent, only on touch devices) and gamepad support (Gamepad API).
