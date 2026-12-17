@@ -75,7 +75,12 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
   const sand = onBeach(beaches);
   // local streets stay on land and off the sand: the sea, the lakes and the beaches cut them, rivers
   // do not (they get bridges)
-  const net = buildStreets(sk, random, nextName, (p) => water.onLand(p) && !sk.lakes.some((r) => inPolygon(p, r)) && !sand(p));
+  // the natural ground (before the towns are settled on it): streets on a slope follow its contours
+  const ground = naturalTerrain(sk, water);
+  const net = buildStreets(sk, random, nextName, (p) => water.onLand(p) && !sk.lakes.some((r) => inPolygon(p, r)) && !sand(p), {
+    coast: (p, max) => water.nearestCoast(p, max),
+    height: ground ? (x, z) => ground.height(x, z) : null,
+  });
   const built = sk.districts.filter((d) => d.kind !== 'park');
   const inBuilt = (p: P) => built.some((d) => inPolygon(p, d.ring));
 
@@ -128,7 +133,6 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
   // the relief (docs/design.md §4.6): the built districts settled to a gentle slope, the rivers, then
   // every road on the ground within its grade limit, carved into the ground; bridges span between the
   // ground at their ends
-  const ground = naturalTerrain(sk, water);
   // bridges span between the ground at their ends (0: no profile of their own)
   const roadY: (number[] | 0)[] = roads.map(() => 0);
   if (ground) {

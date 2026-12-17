@@ -77,22 +77,36 @@ export class Surface implements Ground {
     }
   }
 
-  /** Height of what is under (x, z): the road or deck whose middle line is nearest, if one covers the point, else the ground. */
+  /** Height of what is under (x, z): the roads or decks that cover the point (`deck`), else the ground. */
   height(x: number, z: number): number {
+    return this.deck(x, z) ?? this.terrain.height(x, z);
+  }
+
+  /**
+   * Height of the roads and decks covering (x, z), or null if none does. Each road is level across,
+   * on its own profile; where two overlap (a junction) their heights are blended, each weighing more
+   * the nearer the point is to its middle line and nothing at its edge. Every road drawn with this
+   * meets the others without a step wherever they overlap, and the car drives on the same surface.
+   */
+  deck(x: number, z: number): number | null {
     const list = this.cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
-    if (list) {
-      let best = Infinity;
-      let y = 0;
-      for (const n of list) {
-        const at = nearest(n, x, z);
-        if (at.d <= n.deck.half && at.d < best) {
-          best = at.d;
-          y = at.y;
-        }
-      }
-      if (best < Infinity) return y;
+    if (!list) return null;
+    let sum = 0;
+    let weights = 0;
+    let only: number | null = null;
+    let covering = 0;
+    for (const n of list) {
+      const at = nearest(n, x, z);
+      if (at.d > n.deck.half) continue;
+      covering++;
+      only = at.y;
+      const w = (1 - at.d / n.deck.half) ** 2;
+      sum += w * at.y;
+      weights += w;
     }
-    return this.terrain.height(x, z);
+    if (!covering) return null;
+    // on its own road's edge (no weight) the point takes that road's height
+    return weights > 1e-9 ? sum / weights : only;
   }
 
   /**

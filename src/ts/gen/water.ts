@@ -31,6 +31,16 @@ export class Water {
     return best;
   }
 
+  /** The nearest coast within `max` meters: its distance and the angle of the shore there (radians), or null. */
+  nearestCoast(p: P, max: number): { d: number; angle: number } | null {
+    let best: { d: number; angle: number } | null = null;
+    for (const [a, b] of this.coast.near(p[0], p[1], max)) {
+      const { d } = closestOnSegment(p, a, b);
+      if (d < max && (!best || d < best.d)) best = { d, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+    }
+    return best;
+  }
+
   onLand(p: P): boolean {
     return !this.outer.length || !inPolygon(p, this.outer) || this.land.some((r) => inPolygon(p, r));
   }

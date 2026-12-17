@@ -48,4 +48,29 @@ describe('Network', () => {
     net.keepLargestComponent();
     expect(net.liveEdges.length).toBe(3);
   });
+
+  it('joins a street that ends nowhere to the street ahead of it', () => {
+    const net = new Network();
+    net.addLine([[0, 0], [200, 0], [200, 200], [0, 200], [0, 0]], local());
+    // a street from the bottom edge stopping 40 m short of the top one
+    net.addLine([[100, 0], [100, 160]], local());
+    net.splitCrossings();
+    net.closeDeadEnds(70, 0.9);
+    net.splitCrossings();
+    expect(net.deadEnds()).toEqual([]);
+    expect(net.junctions().some((j) => Math.abs(j.p[0] - 100) < 1 && Math.abs(j.p[1] - 200) < 1)).toBe(true);
+  });
+
+  it('merges junctions a few meters apart into one', () => {
+    const net = new Network();
+    net.addLine([[0, 0], [300, 0], [300, 200], [0, 200], [0, 0]], local());
+    // two cross streets 10 m apart, joined along the bottom edge
+    net.addLine([[150, 0], [150, 200]], local());
+    net.addLine([[160, 0], [160, 200]], local());
+    net.splitCrossings();
+    const before = net.junctions().length;
+    net.mergeJunctions(22);
+    expect(net.junctions().length).toBe(before - 2);
+  });
 });
+

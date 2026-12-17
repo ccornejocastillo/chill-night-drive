@@ -4,6 +4,7 @@ import type { Road } from '../types';
 import { append, drape, roadHeight } from './drape';
 import { offsetLine, ribbon, skirtQuads, toPoints } from './geometry';
 import { Terrain } from './terrain';
+import type { Surface } from './surface';
 import { tiledTriangles } from './tiles';
 import { clearAround, junctionClearances } from './junctions';
 
@@ -74,11 +75,11 @@ export function paint(color: number): THREE.MeshBasicMaterial {
 }
 
 /**
- * Asphalt for every road, plus lane markings on roads with two or more lanes and on main roads:
+ * Asphalt for every road (on `decks`, where given: roads blend into each other at junctions), plus lane markings on roads with two or more lanes and on main roads:
  * white dashes between lanes, a double yellow center line on two-way roads and edge lines on main roads.
  * Markings stop short of every junction, so they never run across the road that meets this one.
  */
-export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (number[] | 0)[] = []): THREE.Group {
+export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (number[] | 0)[] = [], decks?: Surface): THREE.Group {
   const group = new THREE.Group();
   const asphalt: number[] = [];
   const white: number[] = [];
@@ -90,7 +91,9 @@ export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (numbe
   roads.forEach((road, r) => {
     // each road is built flat, then laid on the ground (or its bridge deck)
     const [w, flat, , lanes, oneway, main] = road;
-    const height = roadHeight(road, terrain, roadY[r]);
+    // where roads overlap (junctions) they share one blended surface, so none steps up onto another
+    const own = roadHeight(road, terrain, roadY[r]);
+    const height = own && decks ? (x: number, z: number) => decks.deck(x, z) ?? own(x, z) : own;
     const surface: number[] = [];
     const whiteHere: number[] = [];
     const yellowHere: number[] = [];
