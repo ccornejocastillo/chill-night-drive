@@ -3,6 +3,7 @@ import type { CityData, Place, Road, River } from '../types';
 import { beachPolygon, boatsAlong, onBeach } from './coast';
 import { fill, SIDEWALK, type Street } from './fill';
 import { dist, inPolygon, lerp, type P } from './geom';
+import { carve, GRADE, naturalTerrain, profiles, riverProfile, settleTowns, simplifyProfile, steepest } from './relief';
 import { initialRoute } from './route';
 import type { Skeleton } from './skeleton';
 import { buildStreets } from './streets';
@@ -56,7 +57,11 @@ function splitWet(pts: P[], wet: (p: P) => boolean): { pts: P[]; wet: boolean }[
   return out.filter((s) => s.pts.length > 1);
 }
 
-export function generateCity(sk: Skeleton, seed = 1): CityData {
+/**
+ * Generates the city. `log` gets a report line per skeleton road on a city with relief (climb,
+ * steepest grade, deepest cut or fill); a skeleton road steeper than its limit is an error.
+ */
+export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void = () => {}): CityData {
   const random = seeded(seed);
   let named = 0;
   const nextName = () => {
@@ -77,7 +82,7 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
   const streetNames: string[] = [];
   const nameIdx = new Map<string, number>();
   const roads: Road[] = [];
-  const kinds: { sidewalks: 'all' | 'district' | 'none' }[] = [];
+  const kinds: { sidewalks: 'all' | 'district' | 'none'; way: number }[] = [];
   for (const line of net.polylines()) {
     const way = net.ways[line.way];
     if (!nameIdx.has(way.name)) nameIdx.set(way.name, streetNames.push(way.name) - 1);
@@ -85,7 +90,7 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     // slant is on the bridge across its whole width
     for (const part of splitWet(line.pts, (p) => water.wet(p, way.width / 2 + 1))) {
       roads.push([way.width, flat(part.pts), nameIdx.get(way.name)!, way.lanes, way.oneway ? 1 : 0, way.main ? 1 : 0, way.maxspeed, part.wet ? 1 : 0]);
-      kinds.push({ sidewalks: part.wet ? 'none' : way.sidewalks });
+      kinds.push({ sidewalks: part.wet ? 'none' : way.sidewalks, way: line.way });
     }
   }
   const pts = (f: number[]): P[] => {
@@ -118,6 +123,54 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
   const { signals, cross } = junctionControls(net, busy);
 
   const rivers: River[] = sk.rivers.map((r) => [r.width, flat(r.pts), 3]);
+
+  // the relief (docs/design.md §4.6): the built districts settled to a gentle slope, the rivers, then
+  // every road on the ground within its grade limit, carved into the ground; bridges span between the
+  // ground at their ends
+  const ground = naturalTerrain(sk, water);
+  // bridges span between the ground at their ends (0: no profile of their own)
+  const roadY: (number[] | 0)[] = roads.map(() => 0);
+  if (ground) {
+    // the districts on hills, rising gently from the flat ones (downtown, the neon district, the harbor)
+    const ringsOf = (kinds: string[]) => sk.districts.filter((d) => kinds.includes(d.kind)).map((d) => d.ring);
+    settleTowns(ground, ringsOf(['residential']), ringsOf(['downtown', 'neon', 'harbor']));
+    carve(ground, sk.rivers.map((r) => ({ ...riverProfile(ground, r.pts), half: r.width / 2 })));
+    const onGround = roads.map((r, i) => i).filter((i) => roads[i][7] === 0);
+    const solved = profiles(
+      ground,
+      onGround.map((i) => ({ pts: pts(roads[i][1]), grade: net.ways[kinds[i].way].grade ?? GRADE.local, half: roads[i][0] / 2 })),
+    );
+    // each road on the ground gets its profile: its points, plus any where the grade bends, and a
+    // height at each (roadY); the ground is carved to exactly those straight grades
+    const laid = solved.map((p) => simplifyProfile(p));
+    laid.forEach((l, k) => {
+      const i = onGround[k];
+      roads[i][1] = flat(l.pts);
+      roadY[i] = l.y.map((y) => Math.round(y * 100) / 100);
+    });
+    carve(ground, laid.map((l, k) => ({ pts: l.pts, y: l.y, half: roads[onGround[k]][0] / 2 })));
+    // the report, per skeleton road
+    const byName = new Map<string, { climb: number; grade: number; cut: number; limit: number }>();
+    let local = 0;
+    solved.forEach((p, k) => {
+      const way = net.ways[kinds[onGround[k]].way];
+      if (way.rank === 0) {
+        local = Math.max(local, steepest(p));
+        return;
+      }
+      const s = byName.get(way.name) ?? byName.set(way.name, { climb: 0, grade: 0, cut: 0, limit: way.grade ?? GRADE.local }).get(way.name)!;
+      for (let i = 1; i < p.y.length; i++) s.climb += Math.max(0, p.y[i] - p.y[i - 1]);
+      s.grade = Math.max(s.grade, steepest(p));
+      s.cut = Math.max(s.cut, ...p.y.map((y, i) => Math.abs(y - p.natural[i])));
+    });
+    const steep: string[] = [];
+    for (const [name, s] of byName) {
+      log(`  ${name.padEnd(20)} climb ${s.climb.toFixed(0).padStart(4)} m, steepest ${(s.grade * 100).toFixed(1).padStart(4)}% (limit ${(s.limit * 100).toFixed(0)}%), deepest cut/fill ${s.cut.toFixed(1)} m`);
+      if (s.grade > s.limit + 0.005) steep.push(name);
+    }
+    log(`  ${'local streets'.padEnd(20)} steepest ${(local * 100).toFixed(1)}% (limit ${(GRADE.local * 100).toFixed(0)}%)`);
+    if (steep.length) throw new Error(`relief: too steep for their limit: ${steep.join(', ')}`);
+  }
   // named places for the big map: each district at its middle, each pier at its end (the coves),
   // each beach at its middle, each lake
   const middle = (pts: P[]): P => pts.reduce((s, p): P => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length], [0, 0]);
@@ -130,6 +183,7 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     ...sk.beaches.map((b) => place(b.name, b.pts[Math.floor(b.pts.length / 2)], 'beach')),
     ...sk.lakes.map((r, i) => place(sk.lakeNames[i] ?? 'Lake', middle(r), 'landmark')),
   ];
+  const sea = water.seaPolygons();
   const route = initialRoute(roads, streetNames);
   return {
     ...route,
@@ -140,7 +194,7 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     walks,
     blds: filled.blds.map(([h, c, k]) => [h, flat(c), k]),
     parks: sk.districts.filter((d) => d.kind === 'park').map((d) => [0, flat(d.ring)]),
-    water: [...water.seaPolygons(), ...sk.lakes].map(flat),
+    water: [...sea, ...sk.lakes].map(flat),
     beach: beaches.map(flat),
     rivers,
     trees: filled.trees.flat(),
@@ -157,5 +211,6 @@ export function generateCity(sk: Skeleton, seed = 1): CityData {
     // the built districts and Hot Springs: parks are not places one drives through by name
     districts: sk.districts.filter((d) => d.kind !== 'park').map((d): [string, number[]] => [d.name, flat(d.ring)]),
     seawalls: front.walls,
+    ...(ground ? { terrain: ground.encode(), waterLevel: [...sea.map(() => 0), ...sk.lakeLevels], roadY } : {}),
   };
 }

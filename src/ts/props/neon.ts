@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { NEON, SHOPS, WET } from '../config';
+import type { Ground } from '../city/surface';
+import { Terrain } from '../city/terrain';
 import type { Garland, NeonSign } from '../types';
 import { radialTexture } from './textures';
 import { Streaks } from './wet';
@@ -178,7 +180,18 @@ export class NeonLights {
   readonly group = new THREE.Group();
   private readonly sets: SignSet[] = [];
 
-  constructor(signs: NeonSign[], garlands: Garland[]) {
+  constructor(signsOnGround: NeonSign[], garlandsOnGround: Garland[], terrain: Ground = Terrain.flat) {
+    // heights in city.json are above the ground (docs/design.md §4.6): lift them onto it
+    const signs = signsOnGround.map((s): NeonSign => {
+      const lifted: NeonSign = [...s];
+      lifted[3] += terrain.height(s[0], s[1]);
+      return lifted;
+    });
+    const garlands = garlandsOnGround.map((g): Garland => {
+      const lifted: Garland = [...g];
+      lifted[4] += terrain.height((g[0] + g[2]) / 2, (g[1] + g[3]) / 2);
+      return lifted;
+    });
     const blades = signs.filter((s) => s[8] === 0);
     const roofs = signs.filter((s) => s[8] === 1);
     for (const [list, vertical] of [
@@ -211,9 +224,10 @@ export class NeonLights {
       const color = new THREE.Color();
       blades.forEach(([x, z, , y, , , , c], i) => {
         color.setHex(SHOPS.colors[c] ?? 0xffffff).multiplyScalar(NEON.brightness);
-        pools.setMatrixAt(i, m.makeTranslation(x, SHOPS.glow.height, z));
+        const ground = terrain.height(x, z);
+        pools.setMatrixAt(i, m.makeTranslation(x, ground + SHOPS.glow.height, z));
         pools.setColorAt(i, color);
-        streaks.set(i, x, y, z, color);
+        streaks.set(i, x, y - ground, z, color, 99, ground);
       });
       streaks.commit(blades.length);
       this.group.add(pools, streaks.mesh);

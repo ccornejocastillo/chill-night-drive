@@ -197,6 +197,9 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 | `land` | `[flat, …]` | Generated cities only (optional). The outline of each piece of land, for maps. |
 | `boats` | `[x, z, angle, length]` | Generated cities only (optional). Boats on the water: center, heading of the bow and length in meters. |
 | `garlands` | `[x0, z0, x1, z1, y]` | Generated cities only (optional). Strings of bulbs hung across a street between two facades, at height `y`, sagging in the middle. |
+| `terrain` | `[x0, z0, cell, cols, rows, dh]` | Generated cities with relief only (optional, §4.6). Ground heights on a grid of `cell` meters from (`x0`, `z0`), `rows` along z, in decimeters, each row delta-encoded (its first value absolute, then differences). Read bilinearly (`city/terrain.ts`). Without it the city is flat, and every `y` in this table is a height above the ground. |
+| `waterLevel` | `[level, …]` | With `terrain` (optional). The water level of each `water` entry in meters: 0 for the sea, higher for a lake on the volcano. |
+| `roadY` | `[[y, …] \| 0, …]` | With `terrain` (optional). Per road, its height at each point of its `flat` in meters (to 0.01): a straight grade between points, level across the road. `0` for a bridge, which runs straight between the ground at its ends. |
 
 ### 4.4 Pipeline rules
 - **Building height:** use `height`. Otherwise use `building:levels × 3.2 + 1`. Otherwise use a per-kind default. A house taller than 12 m becomes apartments.
@@ -224,12 +227,12 @@ First sketch, the island of **Lowlight** (about 5.4 × 4.3 km, our own design, w
 Earlier ideas: a 2.3 × 1.9 km coastal city after Viña del Mar and Providencia (a river with an avenue on each bank, grids at different angles), then an island around a bay; the city keeps the grids at different angles.
 
 ### 4.6 Elevation (design, Phase C.5)
-Status: design, not built yet (2026-12-16). Today every city is flat: the ground, the roads and the car are at y = 0 and rivers are channels cut into it (§9). This section is the plan for hills, roads over roads, bridges that arch, and a tunnel. It changes the `city.json` format, so it comes before any code.
+Status: step 1 (the ground) built on 2026-12-16; steps 2–5 to come. Before it every city was flat: the ground, the roads and the car at y = 0, with rivers as channels cut into it. This section is the plan for hills, roads over roads, bridges that arch, and a tunnel; the notes under **Steps** say where step 1 differs from the plan.
 
 **Goals.** The volcano is a dark shape on the skyline from anywhere on the island, with the lamps of its roads climbing it. The mountain roads climb and wind, and the city stays nearly flat by the bay. The Bay Expressway runs on pillars over a street, the Long Bridge arches over the sea, and West Hill Road goes through a lit tunnel. Every slope is one a car can drive: the generator enforces a grade limit per kind of road. A city without elevation data (Santiago, any OSM city) still loads flat, unchanged.
 
 **Principles.**
-- **Height lives in two places only.** A terrain grid for the ground, and an explicit height profile for each road that does not lie on the ground (bridges, elevated roads, tunnels). Everything else (sidewalks, buildings, trees, lamps, signals, signs, crossings, markings) takes its height from the ground under it. The heights that `city.json` already stores (a sign's `y`, a garland's `y`) are measured from that ground.
+- **Height lives in two places only.** A terrain grid for the ground, and an explicit height profile for each road (in step 1 it turned out every road needs one: see the notes there). Everything else (sidewalks, buildings, trees, lamps, signals, signs, crossings, markings) takes its height from the ground under it. The heights that `city.json` already stores (a sign's `y`, a garland's `y`) are measured from that ground.
 - **The generator carves the ground for the roads.** It does not drape roads over raw terrain. It solves each road's profile within its grade limit and then cuts or fills the ground along the road, so the ground under a road is flat across its width. The client never has to reconcile a road with a hill.
 - **Junctions are always at grade.** Two roads meet only where both are on the ground (or both on the same deck). An elevated road or a tunnel crosses everything else without a junction. Its ends come down to the ground (or meet the ground at the portals), so every skeleton junction stays an ordinary one and the closed-network check (Phase C step 3) does not change.
 - **Flat is the default.** Every new field is optional. Without `terrain` the ground is y = 0, and without a profile a road is on the ground.
@@ -262,20 +265,20 @@ It then carves the ground along every road (below), lakes and rivers.
 5. **Street under a deck.** An elevated road gets a 2-lane street at grade under it (named in the skeleton with `under`, for example "Bayside Street"), so the streets that met it before still meet something. Today 24 streets end on the Bay Expressway. The seafront walk and wall go with the street below, and the pillars stand in its middle, like a median.
 6. **Report.** `npm run generate` prints, per skeleton road, the climb, the steepest grade and the deepest cut or fill. It fails if a road still breaks its grade limit after the clamp.
 
-**`city.json` additions** (all optional; added to the table in §4.3 when built):
+**`city.json` additions** (all optional; `terrain`, `waterLevel` and `roadY` are in the table in §4.3):
 
 | Field | Shape | Description |
 |---|---|---|
 | `terrain` | `[x0, z0, cell, cols, rows, dh]` | Ground height on a grid of `cell` meters (10 m for Lowlight) from (`x0`, `z0`), `rows` along z. `dh` holds decimeters, each row delta-encoded (first value absolute, then differences), so a smooth hill is mostly small numbers and compresses well in transit (Lowlight: about 300k samples). Read bilinearly. |
-| `roadY` | `[0 \| [y, …]]` per road | `0` for a road on the ground; otherwise the deck height at each vertex of its `flat`, meters to 0.1. |
+| `roadY` | `[[y, …] \| 0]` per road | Each road's height at each vertex of its `flat`, meters to 0.01 (built in step 1 for every road on the ground: see the notes there). Bridges, elevated roads and tunnels get theirs in steps 2–3; until then `0` marks a bridge. |
 | `footY` | the same, per `foot` | For footbridges and piers. |
 
-`Road`'s `bridge` field becomes `deck`, with values `0` ground, `1` bridge, `2` elevated, `3` tunnel (0 and 1 keep their meaning, so old data still reads). `water` entries get a `level` when they are lakes on the volcano. The railway's own fields (`rails`, `railY`, level crossings, stations) come with the Coast Line, in the same shape.
+`Road`'s `bridge` field becomes `deck`, with values `0` ground, `1` bridge, `2` elevated, `3` tunnel (0 and 1 keep their meaning, so old data still reads). `waterLevel` gives each `water` entry its level (a lake on the volcano is high above the sea). The railway's own fields (`rails`, `railY`, level crossings, stations) come with the Coast Line, in the same shape.
 
 **Client.**
 - **Height queries** (`city/terrain.ts`, `city/surface.ts`). `Terrain.height(x, z)` is a bilinear read of the grid, or 0 without one. `Surface` adds the decks: road segments with a profile, bucketed in a 20 m grid like the obstacles. `Surface.under(x, z, y)` returns the surface nearest below `y + 1 m`: on a deck over a street, the car on the deck gets the deck and the car below gets the street. In a tunnel the hill above is ignored. The car keeps its layer because its own height decides.
 - **Ground mesh.** The ground becomes a terrain mesh in 300 m tiles, culled like the buildings (`TILES`), plus one low-resolution mesh of the whole island (40 m cells, about 30k triangles) that is always drawn, so the volcano stands on the skyline from anywhere. The channel mask keeps cutting rivers, now along their sloping beds.
-- **Ribbons follow the ground.** `ribbon` and `wallQuads` take a height function instead of a constant, and lines are resampled to at most 5 m so they follow the slope. Roads sit 3 cm above the carved ground, as now.
+- **Geometry follows the ground.** Builders still make their triangle lists flat; `drape` (`city/drape.ts`) splits the triangles where the ground bends under them and lifts every vertex onto the ground, or onto a bridge's deck. Roads keep their height above the carved ground, as before.
 - **Buildings** stand on the lowest ground under their footprint, with the walls running from 0.5 m below it, so the uphill side is buried instead of floating. Their height is measured from the highest corner.
 - **Structures.**
   - The elevated deck is a slab with a dark underside, the bridges' railing with violet neon, and a pillar every 30 m (instanced).
@@ -291,7 +294,7 @@ It then carves the ground along every road (below), lakes and rivers.
 
 **Lowlight's relief** (prototyped on the skeleton, 2026-12-16).
 - **The volcano.** The caldera floor is about 108 m at the Crater Loop, falling gently to Crater Lake at 96 m. A low rim stands about 300 m outside the loop at 135 m, dipping to roughly 125 m where Volcano Pass, North Road and Hot Springs Road cross it. **Lowlight Peak** (240 m) rises on the west rim, and West Hill Road goes under it through the **West Hill Tunnel** (about 380 m). The flanks fall to the coastal belt.
-- **The rest of the island.** **Uptown** sits on a shoulder at 25–40 m, and **Hot Springs** on the south flank at 60–80 m. Downtown, the Neon District and the Harbor are nearly flat at 3–6 m. Lighthouse Point is a 35 m spine along its peninsula.
+- **The rest of the island.** **Uptown** sits on a shoulder at 25–40 m, and **Hot Springs** on the south flank at 60–80 m. Downtown, the Neon District and the Harbor are nearly flat at 3–6 m. Lighthouse Point is a low spine along its peninsula (28 m as built).
 - **The bay.** The Bay Expressway rises onto a 9 m deck along the shore, with Bayside Street under it, and comes down at both ends. The Long Bridge arches to 24 m over each stretch of open water.
 
 **Skeleton changes this needs.** The prototype found these, and they are fixed in the skeleton, not by deeper cuts:
@@ -299,7 +302,22 @@ It then carves the ground along every road (below), lakes and rivers.
 - Volcano Pass and Hot Springs Road still cut about 20 m deep near the rim, so the rim dips lower where they cross.
 
 **Steps** (each one a push that leaves the game working):
-1. **Ground.** The skeleton relief, the terrain and road profiles in the generator, `terrain` in `city.json`, the terrain mesh and far mesh, everything placed on the ground, and the car and camera following it. The roads are still all at grade (the expressway on the ground, as today).
+1. **Ground** (built 2026-12-16). The skeleton relief, the terrain and road profiles in the generator, `terrain` and `waterLevel` in `city.json`, the terrain mesh and far mesh, everything placed on the ground, and the car and camera following it. The roads are still all at grade (the expressway on the ground, as today). How it came out:
+   - **Bridges** run straight from the ground at one end to the ground at the other (arches come in step 2); piers are level with the shore they start from.
+   - **Parks and beaches** are colors of the terrain mesh, not layers on top of it (a layer as big as Volcano Park would need too many triangles to follow the slopes).
+   - **Heights are read as the mesh draws them**, two flat triangles per grid cell, not bilinearly, so whatever lies on the ground meets the mesh exactly at its corners. The terrain is also pushed back a little in depth, so roads, sidewalks and paint win where they are within centimeters of it.
+   - **Every road is drawn from its own profile** (`roadY`), not from the ground under it: level across, a straight grade between its points, which are its own plus any where the grade bends (by more than 2 cm). Draped on the ground, a road took the shape of whatever lay under its edges, and the ground there is shared with the roads next to it, so a road could tilt sideways or ripple. The car, the camera, the paint and everything standing on a road follow the same profile (`Surface`).
+   - **Draping** (sidewalks, curbs, paths, seawalls, channels) is adaptive: an edge is split only where the ground bends under it (more than 4 cm, down to 3 m; more than 10 cm, down to 0.75 m), or where it is over 24 m. Whether an edge is split depends on that edge alone, so two triangles sharing it always cut it the same way and no hairline cracks open between them. Lane markings sit 5 cm above the asphalt. A frame draws about 280–300k triangles, against 175k flat; loading takes about a second longer.
+   - **Districts on hills are settled into one town with the flat ones.** Their ground becomes a gentle surface: the hill blurred over about 45 m and made no steeper than 9% (the mean of the highest and lowest such envelopes, worked out over all the hill districts together and never through a flat one), rising from a flat district at no more than 9%, so Uptown starts level with Downtown and climbs evenly. Outside the districts it eases back into the hill over 200 m, so every street of a district, the ones at its edge too, lies on gentle ground. The streets keep an even grade and the blocks lie level with them. (A first try settled every district on its own, fading inside its edge: the hill next to Downtown leaked into it and raised it to 47 m, and the streets at a district's edge zigzagged between the gentle ground and the hill.)
+   - **One street surface.** Every road's profile follows the same surface (the ground blurred, the sea floor raised to the shore first), so two streets that cross meet at the same height. Measured along every road, the grade changes about 7 points per 100 m and 7% of the road has a bump (more than 3 points of grade within 20 m), most of it where a level junction meets the grade; with roads draped on each one's own smoothed ground it was 19 points and 21%.
+   - **Roads and the ground: the usual pattern of game engines and city tools.**
+     - *Junctions are level* (CityEngine's nodes are always flat and the segments between take the grade): a junction keeps its height as far as the widest road meeting there reaches, plus a meter, and the profiles round the bends off where the grade resumes.
+     - *The ground conforms to the roads* (Unreal's landscape splines, BeamNG, Arma's Terrain Processor): flat for 1.5 grid cells past each side of a road, each grid point following its nearest road, then a 1:2 embankment back to the hill.
+     - *Roads sit on a bed and their edges reach down* (Unreal's mesh offset, Cities: Skylines' build height): the carved ground lies 25 cm under the road, and never above a road within 4 m of its edges; the road's edges and the curbs are walls from their top straight down to the ground beside them (and 30 cm past it), however far it falls away, so no gap shows and a sidewalk on an embankment does not float. A sidewalk lies level with its road; at a corner it blends the heights of the roads near it, so it turns from one to the other without a step.
+     - Measured over every road: the ground shows through the asphalt at 0.07% of points (a handful by more than 20 cm), and the curbs and road edges reach down to the ground everywhere.
+     - Tried and dropped: taking the lowest road where flat strips overlap (roads up to 3 m above the ground near junctions, like bridges); not drawing the terrain under carriageways (a mask in its shader: it left holes wherever the sidewalk did not cover the edge, Cities: Skylines' "blue void").
+     - Not done, if it is ever needed: stitching the edges of roads and sidewalks into the terrain mesh as constrained edges (a constrained Delaunay triangulation per tile), the one way that leaves no gap or overlap by construction. It needs a triangulation library or one written for it.
+   - **Lowlight:** the West Hill Road crosses the rim through a dip for now. Lowlight Peak and the tunnel come together in step 3. Uptown climbs evenly from Downtown's edge up the volcano's flank, its streets from about 5 m to 60 m (higher than planned). Generation takes about 15 s, and `city.json` is 2.0 MB (about 560 KB compressed).
 2. **Over and under.** Arched bridges, the elevated Bay Expressway with Bayside Street and the pillars, `roadY` and `deck`, layered obstacles, and roads that cross without meeting.
 3. **Tunnel.** The West Hill Tunnel: the cutting, the portals, the tube and its lights.
 4. **Maps and far lights.** The hillshade, elevated roads and tunnels on both maps, and the far lights on the mountain roads.
@@ -521,7 +539,7 @@ The city is still a `city.json` (§4.3), so every game system works unchanged. S
 5. **Later:** the neon district (its own lights and signs), and elevation: a tunnel, roads over roads, hills. Elevation is a change to the `city.json` format (today the city is flat, §9), so it gets its own design first (§4.6).
    - **Neon district** (done, `props/neon.ts`; `signs` and `garlands` in `city.json`): blade signs out of most facades, a generic English word written top to bottom (BAR, HOTEL, KARAOKE…, no brands), readable from both sides along the street, with a pool of light on the sidewalk and a streak on the wet road; lit panels on the roofs of the taller buildings, facing the street; about one sign in eight fails now and then (off for a beat, a stutter), on the game clock; strings of bulbs across the narrow streets, hung between facades. Downtown gets a few blades and roof signs too. The words are drawn at load time into a canvas atlas (one cell per word), one instanced draw call per kind of sign.
    - **Beaches and coves** (done, `gen/coast.ts`, `props/boats.ts`): the skeleton's `beach` lines are snapped to the coast and become sand `width` meters inland (`beach` in `city.json`), where nothing is built and no local street runs; its `pier` lines become footbridges over the water (`foot` with `bridge`), with lanterns along both railings. Small fishing boats are moored along each pier and a few lie at anchor off its end (`boats`): dark hulls with lit cabin windows and a masthead light, rocking on the swell, every light streaking on the water. Lowlight has a beach and a pier at each of its three coves.
-   - **Elevation:** designed in §4.6 (2026-12-16), built in the steps listed there. The railway (ballast and catenary, level crossings with barriers, trains running) comes after it, so it is laid on the terrain.
+   - **Elevation:** designed in §4.6 (2026-12-16), built in the steps listed there (step 1, the ground, on 2026-12-16). The railway (ballast and catenary, level crossings with barriers, trains running) comes after it, so it is laid on the terrain.
 
 ### Phase 5 · Final look
 Frozen (2026-12-02) while Phase D was under way; the wet road was taken out of it on 2026-12-14, for the retro look.
@@ -560,7 +578,7 @@ Ideas that are not committed to any phase yet. Each one gets decided later, with
 **What keeps both working:** the game only reads `city.json` (§4.3). Changes to the format should not depend on OSM-only details.
 
 ## 9. Known issues
-- Flat terrain: no hills or slopes (designed in §4.6, not built yet).
+- Relief: the ground has slopes (§4.6 step 1), but there are no elevated roads, arched bridges or tunnels yet.
 - Road widths without `lanes` are approximate, so some sidewalks or trees can look slightly off.
 - Some chained routes are short in areas with few avenues.
 - YouTube is blocked in the Claude preview.

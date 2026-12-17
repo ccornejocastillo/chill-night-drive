@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { BOATS } from '../config';
+import { footHeight } from '../city/drape';
+import { Terrain } from '../city/terrain';
 import type { Boat, Foot } from '../types';
 import { radialTexture } from './textures';
 import { Streaks } from './wet';
@@ -90,7 +92,7 @@ export class Boats {
   readonly group = new THREE.Group();
   private readonly time = { value: 0 };
 
-  constructor(boats: Boat[], piers: Foot[]) {
+  constructor(boats: Boat[], piers: Foot[], terrain = Terrain.flat) {
     if (boats.length) {
       const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
       const time = this.time;
@@ -127,6 +129,8 @@ export class Boats {
     const lanterns: number[] = [];
     for (const [w, flat, bridge] of piers) {
       if (!bridge) continue;
+      // on a city with relief a pier is level with the shore it starts from
+      const deck = footHeight(flat, bridge, terrain)?.(flat[0], flat[1]) ?? 0;
       for (let i = 0; i + 3 < flat.length; i += 2) {
         const [ax, az, bx, bz] = [flat[i], flat[i + 1], flat[i + 2], flat[i + 3]];
         const len = Math.hypot(bx - ax, bz - az);
@@ -135,7 +139,7 @@ export class Boats {
         for (let t = BOATS.lantern.spacing / 2; t < len; t += BOATS.lantern.spacing)
           for (const side of [1, -1]) {
             const o = (side * w) / 2;
-            lanterns.push(ax + ((bx - ax) * t) / len + nx * o, BOATS.lantern.height, az + ((bz - az) * t) / len + nz * o);
+            lanterns.push(ax + ((bx - ax) * t) / len + nx * o, deck + BOATS.lantern.height, az + ((bz - az) * t) / len + nz * o);
           }
       }
     }
@@ -148,7 +152,7 @@ export class Boats {
   /** The lights' long reflections on the water, as on the wet road. */
   private streak(xyz: number[], color: number) {
     const n = xyz.length / 3;
-    const streaks = new Streaks(n, BOATS.streaks);
+    const streaks = new Streaks(n, BOATS.streaks, true);
     for (let i = 0; i < n; i++) streaks.set(i, xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2], color);
     streaks.commit(n);
     this.group.add(streaks.mesh);

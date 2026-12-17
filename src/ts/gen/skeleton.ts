@@ -28,12 +28,45 @@ export interface SkeletonRoad {
   elevated: boolean;
 }
 
+/** A crest (a closed one is a crater rim): an altitude per point, falling off to both sides over `width` meters. */
+export interface Ridge {
+  name: string;
+  pts: P[];
+  alt: number[];
+  width: number;
+}
+
+/** A cone: `height` at the point, falling to the plain at `radius` meters. */
+export interface Peak {
+  name: string;
+  p: P;
+  height: number;
+  radius: number;
+}
+
+/** Ground held at `height` inside the outline (a crater floor), blending into its surroundings. */
+export interface Plateau {
+  name: string;
+  ring: P[];
+  height: number;
+}
+
+/** The relief (docs/design.md §4.6). Empty: a flat city. */
+export interface Relief {
+  ridges: Ridge[];
+  peaks: Peak[];
+  plateaus: Plateau[];
+}
+
 export interface Skeleton {
   name: string;
   /** Water: the sea's rings (outer first, then the land it surrounds) and lakes. */
   sea: P[][];
   lakes: P[][];
   lakeNames: string[];
+  /** Each lake's water level in meters (0 without relief). */
+  lakeLevels: number[];
+  relief: Relief;
   rivers: { name: string; pts: P[]; width: number }[];
   districts: District[];
   roads: SkeletonRoad[];
@@ -49,7 +82,7 @@ interface Feature {
   geometry: { type: string; coordinates: unknown };
 }
 
-const toMeters = (c: [number, number][]): P[] => c.map(([lon, lat]): P => [lon * MX, -lat * MZ]);
+const toMeters = (c: number[][]): P[] => c.map(([lon, lat]): P => [lon * MX, -lat * MZ]);
 /** GeoJSON rings repeat the first point at the end; drop it. */
 const open = (r: P[]): P[] => (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? r.slice(0, -1) : r);
 
@@ -58,24 +91,32 @@ const ROADS = new Set(['ring', 'coastal', 'expressway', 'avenue', 'mountain']);
 
 /** Reads a skeleton GeoJSON (already parsed) into meters. Unknown kinds are an error. */
 export function parseSkeleton(json: { properties?: { name?: string }; features: Feature[] }): Skeleton {
-  const sk: Skeleton = { name: json.properties?.name ?? 'city', sea: [], lakes: [], lakeNames: [], rivers: [], districts: [], roads: [], rails: [], beaches: [], piers: [] };
+  const sk: Skeleton = { name: json.properties?.name ?? 'city', sea: [], lakes: [], lakeNames: [], lakeLevels: [], relief: { ridges: [], peaks: [], plateaus: [] }, rivers: [], districts: [], roads: [], rails: [], beaches: [], piers: [] };
   for (const f of json.features) {
     const p = f.properties;
     const kind = String(p.kind);
     const name = String(p.name ?? '');
     if (f.geometry.type === 'Polygon') {
-      const rings = (f.geometry.coordinates as [number, number][][]).map((r) => open(toMeters(r)));
+      const rings = (f.geometry.coordinates as number[][][]).map((r) => open(toMeters(r)));
       if (kind === 'sea') sk.sea = rings;
       else if (kind === 'lake') {
         sk.lakes.push(rings[0]);
         sk.lakeNames.push(name);
-      }
+        sk.lakeLevels.push(Number(p.level ?? 0));
+      } else if (kind === 'plateau') sk.relief.plateaus.push({ name, ring: rings[0], height: Number(p.height ?? 0) });
       else if (DISTRICTS.has(kind))
         sk.districts.push({ kind: kind as DistrictKind, name, ring: rings[0], grid: typeof p.grid === 'number' ? p.grid : undefined });
       else throw new Error(`skeleton: unknown polygon kind "${kind}" (${name})`);
+    } else if (f.geometry.type === 'Point') {
+      // an altitude is the third coordinate, as GeoJSON allows
+      const c = f.geometry.coordinates as number[];
+      if (kind === 'peak') sk.relief.peaks.push({ name, p: toMeters([c])[0], height: Number(c[2] ?? 0), radius: Number(p.radius ?? 500) });
+      else throw new Error(`skeleton: unknown point kind "${kind}" (${name})`);
     } else if (f.geometry.type === 'LineString') {
-      const pts = toMeters(f.geometry.coordinates as [number, number][]);
-      if (kind === 'river') sk.rivers.push({ name, pts, width: Number(p.width ?? 20) });
+      const coords = f.geometry.coordinates as number[][];
+      const pts = toMeters(coords);
+      if (kind === 'ridge') sk.relief.ridges.push({ name, pts, alt: coords.map((c) => Number(c[2] ?? 0)), width: Number(p.width ?? 300) });
+      else if (kind === 'river') sk.rivers.push({ name, pts, width: Number(p.width ?? 20) });
       else if (kind === 'rail') sk.rails.push({ name, pts });
       else if (kind === 'beach') sk.beaches.push({ name, pts, width: Number(p.width ?? 30) });
       else if (kind === 'pier') sk.piers.push({ name, pts, width: Number(p.width ?? 3) });

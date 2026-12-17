@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Flat } from '../types';
+import { cuts, type Height } from './drape';
 
 /** Flat [x0, z0, x1, z1, …] → points on the ground plane (Vector2.x = x, Vector2.y = z). */
 export function toPoints(flat: Flat): THREE.Vector2[] {
@@ -77,6 +78,38 @@ export function wallQuads(pts: THREE.Vector2[], o: number, y0: number, y1: numbe
     const a = line[i];
     const b = line[i + 1];
     out.push(a.x, y0, a.y, b.x, y0, b.y, a.x, y1, a.y, a.x, y1, a.y, b.x, y0, b.y, b.x, y1, b.y);
+  }
+  return out;
+}
+
+/**
+ * A skirt (a curb, a road's edge) on a city with relief: a vertical band along the polyline shifted
+ * sideways by `o`, its top `top` m above `level` (the road or sidewalk it edges) and its bottom down
+ * to the ground beside it (`ground`, or `level` if that is lower) and `below` m past it, so no gap
+ * shows however far the ground falls away. Cut wherever either height bends, as `drape` would; the
+ * same triangles as `wallQuads`.
+ */
+export function skirtQuads(
+  pts: THREE.Vector2[],
+  o: number,
+  top: number,
+  level: Height,
+  ground: Height,
+  below: number,
+  out: number[] = [],
+): number[] {
+  const line = offsetLine(pts, o);
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [a, b] = [line[i], line[i + 1]];
+    let t0 = 0;
+    for (const t1 of cuts(a.x, a.y, b.x, b.y, [level, ground])) {
+      const [ax, az, bx, bz] = [a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0, a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1];
+      const [la, lb] = [level(ax, az), level(bx, bz)];
+      const [ya0, yb0] = [Math.min(la, ground(ax, az)) - below, Math.min(lb, ground(bx, bz)) - below];
+      const [ya1, yb1] = [la + top, lb + top];
+      out.push(ax, ya0, az, bx, yb0, bz, ax, ya1, az, ax, ya1, az, bx, yb0, bz, bx, yb1, bz);
+      t0 = t1;
+    }
   }
   return out;
 }

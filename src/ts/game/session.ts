@@ -6,6 +6,7 @@ import type { RoadFinder } from '../drive/roads';
 import type { Driver } from '../route/driver';
 import type { Route } from '../route/route';
 import type { Road } from '../types';
+import type { Surface } from '../city/surface';
 
 /** What Drive mode needs: where the car may be, the roads (limits) and street names. */
 export interface DriveKit {
@@ -13,6 +14,8 @@ export interface DriveKit {
   finder: RoadFinder;
   roads: Road[];
   names: string[];
+  /** What the car drives on: the ground and the bridges' decks. */
+  surface: Surface;
 }
 
 /** The routes the autopilot drives: the next one from where it is, or one from wherever the car is. */
@@ -174,7 +177,7 @@ export class Session {
     const kit = this.deps.drive;
     if (!kit) return;
     this.playerInput ??= this.deps.input();
-    this.manual = new ManualPilot({ x, z, heading }, this.playerInput, kit.bounds, kit.roads, kit.finder);
+    this.manual = new ManualPilot({ x, z, heading }, this.playerInput, kit.bounds, kit.roads, kit.finder, kit.surface);
     this.manual.car.speed = speed;
   }
 

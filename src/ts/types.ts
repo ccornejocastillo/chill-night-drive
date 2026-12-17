@@ -50,6 +50,12 @@ export type Place = [name: string, x: number, z: number, kind: 'district' | 'cov
 /** A boat on the water: center, heading of the bow (radians, as a road's direction) and length in meters. */
 export type Boat = [x: number, z: number, angle: number, length: number];
 
+/**
+ * Ground heights (docs/design.md §4.6): a grid of `cell` meters from (`x0`, `z0`), `rows` along z, in
+ * decimeters, each row delta-encoded (its first value absolute, then differences). Read with `Terrain`.
+ */
+export type TerrainData = [x0: number, z0: number, cell: number, cols: number, rows: number, dh: number[]];
+
 export interface CityData {
   route: Flat;
   /** Street-name changes along `route`: [sample index, name]. */
@@ -82,4 +88,13 @@ export interface CityData {
   land?: Flat[];
   /** Low walls between the seafront's sidewalk and the sea (polylines). */
   seawalls?: Flat[];
+  /** The ground's heights (generated cities with relief). Without it the city is flat. */
+  terrain?: TerrainData;
+  /** The water level of each `water` entry, meters (0 for the sea; a lake on the volcano is higher). */
+  waterLevel?: number[];
+  /**
+   * With `terrain`: each road's height at each of its points (a straight grade between them, level
+   * across the road), or 0 for a bridge (a straight grade between the ground at its ends).
+   */
+  roadY?: (number[] | 0)[];
 }

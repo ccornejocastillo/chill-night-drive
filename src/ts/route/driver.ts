@@ -1,6 +1,9 @@
 import * as THREE from 'three';
-import { CAMERA, DRIVE } from '../config';
+import { Surface } from '../city/surface';
+import { Terrain } from '../city/terrain';
+import { DRIVE } from '../config';
 import type { Pilot } from '../drive/pilot';
+import { Ride } from '../drive/ride';
 import type { Road } from '../types';
 import type { Route } from './route';
 
@@ -44,10 +47,15 @@ export class Driver implements Pilot {
   private roll = 0;
   private readonly look = new THREE.Vector3();
 
+  private readonly ride: Ride;
+
   constructor(
     public route: Route,
     private readonly roads: Road[],
-  ) {}
+    surface = new Surface(Terrain.flat),
+  ) {
+    this.ride = new Ride(surface);
+  }
 
   private limitAt(s: number): number {
     return this.roads[this.route.roadAt(s)]?.[6] || DRIVE.defaultLimit;
@@ -86,8 +94,11 @@ export class Driver implements Pilot {
     const q = r.at(this.s + 16);
     const hp = r.heading(this.s);
     const hq = r.heading(this.s + 16);
-    camera.position.set(p.x - Math.sin(hp) * this.lane, CAMERA.eyeHeight, p.y + Math.cos(hp) * this.lane);
-    this.look.set(q.x - Math.sin(hq) * this.lane, CAMERA.lookHeight, q.y + Math.cos(hq) * this.lane);
+    const [sx, sz] = [p.x - Math.sin(hp) * this.lane, p.y + Math.cos(hp) * this.lane];
+    const [lx, lz] = [q.x - Math.sin(hq) * this.lane, q.y + Math.cos(hq) * this.lane];
+    const { eye, look } = this.ride.place(sx, sz, lx, lz, dt);
+    camera.position.set(sx, eye, sz);
+    this.look.set(lx, look, lz);
     camera.lookAt(this.look);
     const dh = this.steer;
     const target = Math.max(-DRIVE.maxRoll, Math.min(DRIVE.maxRoll, Math.atan((this.v * this.v * dh) / 12 / 9.8) * 0.12));

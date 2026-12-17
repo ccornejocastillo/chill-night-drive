@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { SHOPS, WET } from '../config';
+import type { Ground } from '../city/surface';
+import { Terrain } from '../city/terrain';
 import type { Poi } from '../types';
 import { seeded } from './random';
 import { radialTexture } from './textures';
@@ -10,7 +12,7 @@ import { Streaks } from './wet';
  * §5.2: a glowing box, vertical or horizontal along the shop front, with a soft pool of the same
  * color on the sidewalk below and a reflection on the wet road.
  */
-export function createShopSigns(pois: Poi[]): THREE.Group {
+export function createShopSigns(pois: Poi[], terrain: Ground = Terrain.flat): THREE.Group {
   const n = Math.max(1, pois.length);
   const signs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
   const glowGeometry = new THREE.PlaneGeometry(SHOPS.glow.size, SHOPS.glow.size).rotateX(-Math.PI / 2);
@@ -39,13 +41,14 @@ export function createShopSigns(pois: Poi[]): THREE.Group {
     const vertical = random() < SHOPS.vertical;
     s.set(vertical ? 0.45 : 2.5 + random() * 3, vertical ? 2 + random() * 3 : 0.55, 0.2);
     const y = 3.6 + random() * 2.5;
-    m.compose(p.set(x, y, z), q.setFromAxisAngle(up, -a), s);
+    const ground = terrain.height(x, z);
+    m.compose(p.set(x, ground + y, z), q.setFromAxisAngle(up, -a), s);
     signs.setMatrixAt(i, m);
     color.setHex(SHOPS.colors[kind] ?? 0xffffff).multiplyScalar(SHOPS.brightness);
     signs.setColorAt(i, color);
-    glows.setMatrixAt(i, m.makeTranslation(x, SHOPS.glow.height, z));
+    glows.setMatrixAt(i, m.makeTranslation(x, ground + SHOPS.glow.height, z));
     glows.setColorAt(i, color);
-    streaks.set(i, x, y, z, color);
+    streaks.set(i, x, y, z, color, 99, ground);
   });
   signs.count = glows.count = pois.length;
   const group = new THREE.Group();

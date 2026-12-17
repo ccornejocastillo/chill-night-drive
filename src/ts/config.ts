@@ -16,7 +16,8 @@ export const FRAME = { width: 1376, height: 768 };
 export const CAMERA = {
   fov: 70,
   near: 0.3,
-  far: 1400,
+  // far enough for the volcano on the skyline (docs/design.md §4.6); the sky dome writes no depth
+  far: 4500,
   /** Driver's eye height above the road, in meters. */
   eyeHeight: 1.15,
   /**
@@ -41,6 +42,12 @@ export const FOG = { color: 0x182238, density: 0.0065 };
  * from the camera is not drawn (the fog leaves under 0.1% of anything past ~400 m).
  */
 export const TILES = { size: 300, far: 450 };
+
+/**
+ * The terrain mesh (docs/design.md §4.6): the coarse whole-island mesh takes every `farStep`-th
+ * grid point, sits `farDrop` m lower and is drawn only past `farFrom` m (nearer, the tiles cover it).
+ */
+export const TERRAIN = { farStep: 4, farDrop: 1.5, farFrom: 440 };
 
 /**
  * Adaptive quality (scene/quality.ts): multisampling for the scene (none on GPUs where it is slow),
@@ -128,6 +135,8 @@ export const LOOKS = {
 export type LookName = keyof typeof LOOKS;
 
 export const BUILDINGS = {
+  /** On a slope, walls start this far below the lowest ground under the footprint (docs/design.md §4.6). */
+  sink: 0.5,
   /** Per kind: 0 house, 1 apartments, 2 office/commercial, 3 civic, 4 shophouse. Emissive drives how bright windows glow. */
   kinds: [
     { color: 0x120d12, emissive: 2.2, roughness: 0.9 },
@@ -148,6 +157,12 @@ export const BUILDINGS = {
 export const ROADS = {
   /** Road surface height above the ground, in meters. */
   height: 0.07,
+  /**
+   * On a city with relief a road's edges and its curbs reach down to the ground beside them, and this
+   * many meters past it, so no gap shows between a road and the ground (an embankment, the bed the road
+   * sits on).
+   */
+  skirt: 0.3,
   asphalt: 0x0a0f18,
   /** Lane markings stop this far (meters) past the edge of a road that meets theirs. */
   junctionMargin: 1.5,
@@ -441,6 +456,13 @@ export const DISTANCE = {
 };
 
 export const DRIVE = {
+  /** On slopes (docs/design.md §4.6): how fast the seat and the look-ahead follow the road (per second), a height jump taken at once (m), and the share of gravity along the slope Drive mode feels. */
+  rideSeat: 14,
+  rideLook: 5,
+  rideJump: 4,
+  gravity: 0.5,
+  /** Ground steeper than this (rise over run) stops the car off the road. */
+  steep: 0.35,
   /** km/h when a road has no maxspeed. */
   defaultLimit: 50,
   /** m/s² */

@@ -19,6 +19,8 @@ export interface Way {
   rank: number;
   /** Where to generate sidewalks: everywhere, only inside built districts, or nowhere. */
   sidewalks: 'all' | 'district' | 'none';
+  /** Steepest grade allowed (rise over run, docs/design.md §4.6); local streets when absent. */
+  grade?: number;
 }
 
 interface Edge {

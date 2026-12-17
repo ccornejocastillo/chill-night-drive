@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { BRIDGES, SEAWALL, STREETSCAPE } from '../config';
+import { BRIDGES, ROADS, SEAWALL, STREETSCAPE } from '../config';
 import type { CityData } from '../types';
 import type { ChannelMask } from './channels';
-import { flatPolygons, meshFromTriangles, ribbon, toPoints, wallQuads } from './geometry';
+import { append, drape, footHeight, groundOf, type Height, roadHeight } from './drape';
+import { flatPolygons, meshFromTriangles, ribbon, skirtQuads, toPoints, wallQuads } from './geometry';
+import { Terrain } from './terrain';
 import { tiledTriangles } from './tiles';
 
 /** Shared material for open water (ponds, the estuary) and the water in the channels. */
@@ -18,10 +20,23 @@ export function waterMaterial(): THREE.MeshStandardMaterial {
   });
 }
 
-/** Parks (by kind), beaches and open water: flat polygons just above the ground. */
-export function createParksAndWater(city: CityData, mask: ChannelMask, water: THREE.Material): THREE.Group {
+/**
+ * Parks (by kind), beaches and open water: flat polygons just above the ground. On a city with
+ * relief, parks and beaches are colors of the terrain mesh instead (terrainMesh.ts), and each water
+ * body lies at its own level (a crater lake sits high on the volcano).
+ */
+export function createParksAndWater(city: CityData, mask: ChannelMask, water: THREE.Material, terrain = Terrain.flat): THREE.Group {
   const group = new THREE.Group();
   const { parks, beach } = STREETSCAPE;
+  if (!terrain.isFlat) {
+    const levels = new Map<number, number[]>();
+    city.water.forEach((flat, i) => {
+      const level = city.waterLevel?.[i] ?? 0;
+      levels.set(level, flatPolygons([flat], STREETSCAPE.water.height + level, levels.get(level) ?? []));
+    });
+    for (const list of levels.values()) group.add(meshFromTriangles(list, water));
+    return group;
+  }
   parks.colors.forEach((color, kind) => {
     const list = city.parks.filter(([k]) => k === kind).map(([, flat]) => flat);
     if (!list.length) return;
@@ -45,22 +60,31 @@ export function createParksAndWater(city: CityData, mask: ChannelMask, water: TH
  * Sidewalks: a slab with a light curb, both the ones generated along each street (`walks`) and the
  * ones OSM maps separately (footway=sidewalk). Other footpaths lie flush with the ground.
  */
-export function createSidewalks(city: CityData, mask: ChannelMask): THREE.Group {
+export function createSidewalks(city: CityData, mask: ChannelMask, terrain = Terrain.flat, street: Height | null = null): THREE.Group {
   const { sidewalk, footpath } = STREETSCAPE;
+  const ground = groundOf(terrain);
+  // on a city with relief a sidewalk lies level with its road (`street`), and its curbs reach down
+  // past the bed the road sits on, so no gap shows under them
+  const level = street ?? ground;
   const top: number[] = [];
   const curb: number[] = [];
   const add = (w: number, pts: THREE.Vector2[]) => {
     ribbon(pts, w, sidewalk.height, top);
-    wallQuads(pts, w / 2, 0, sidewalk.height, curb);
-    wallQuads(pts, -w / 2, 0, sidewalk.height, curb);
+    for (const o of [w / 2, -w / 2]) {
+      if (level && ground) skirtQuads(pts, o, sidewalk.height, level, ground, ROADS.skirt, curb);
+      else wallQuads(pts, o, 0, sidewalk.height, curb);
+    }
   };
   for (const [w, flat] of city.walks) add(w, toPoints(flat));
   const paths: number[] = [];
   const bridgePaths: number[] = [];
   for (const [w, flat, bridge, isSidewalk] of city.foot) {
     if (isSidewalk && !bridge) add(Math.max(w, sidewalk.minWidth), toPoints(flat));
-    else ribbon(toPoints(flat), w, footpath.height, bridge ? bridgePaths : paths);
+    else if (bridge) append(bridgePaths, drape(ribbon(toPoints(flat), w, footpath.height), footHeight(flat, bridge, terrain)));
+    else ribbon(toPoints(flat), w, footpath.height, paths);
   }
+  drapeAll(level, top);
+  drapeAll(ground, paths);
 
   const group = new THREE.Group();
   const side = THREE.DoubleSide;
@@ -91,7 +115,7 @@ export function createSidewalks(city: CityData, mask: ChannelMask): THREE.Group 
  * The seafront's low walls (generated cities): concrete, `SEAWALL.height` high, with a faint light
  * line along the top, between the seafront's sidewalk and the sea.
  */
-export function createSeawalls(walls: number[][]): THREE.Group {
+export function createSeawalls(walls: number[][], terrain = Terrain.flat): THREE.Group {
   const sides: number[] = [];
   const top: number[] = [];
   const line: number[] = [];
@@ -103,6 +127,7 @@ export function createSeawalls(walls: number[][]): THREE.Group {
     ribbon(pts, t, h, top);
     ribbon(pts, 0.08, h + 0.01, line);
   }
+  drapeAll(groundOf(terrain), sides, top, line);
   const group = new THREE.Group();
   const side = THREE.DoubleSide;
   const concrete = new THREE.MeshStandardMaterial({ color: SEAWALL.color, roughness: 0.9, emissive: SEAWALL.glow, emissiveIntensity: 0.8, side });
@@ -127,23 +152,30 @@ export function seawallFootprints(walls: number[][]): number[][] {
 }
 
 /** Bridges (OSM bridge=yes): a railing with a neon line on top and the deck seen from the bank. */
-export function createBridges(city: CityData): THREE.Group {
+export function createBridges(city: CityData, terrain = Terrain.flat): THREE.Group {
   const rail: number[] = [];
   const deck: number[] = [];
   const neonRoad: number[] = [];
   const neonFoot: number[] = [];
   const { railHeight: h, deckDepth: d } = BRIDGES;
-  const add = (w: number, pts: THREE.Vector2[], neon: number[]) => {
+  // each bridge is built flat, then laid along its deck (a straight grade between its ends)
+  const add = (w: number, pts: THREE.Vector2[], neon: number[], height: ReturnType<typeof roadHeight>) => {
+    const r: number[] = [];
+    const k: number[] = [];
+    const n: number[] = [];
     for (const side of [1, -1]) {
       const o = (side * w) / 2;
-      wallQuads(pts, o, 0.07, h, rail);
-      wallQuads(pts, o, -d, 0.07, deck);
-      wallQuads(pts, o, h, h + 0.08, neon);
+      wallQuads(pts, o, 0.07, h, r);
+      wallQuads(pts, o, -d, 0.07, k);
+      wallQuads(pts, o, h, h + 0.08, n);
     }
-    ribbon(pts, w, -d, deck);
+    ribbon(pts, w, -d, k);
+    append(rail, drape(r, height));
+    append(deck, drape(k, height));
+    append(neon, drape(n, height));
   };
-  for (const [w, flat, , , , , , bridge] of city.roads) if (bridge) add(w, toPoints(flat), neonRoad);
-  for (const [w, flat, bridge] of city.foot) if (bridge) add(w, toPoints(flat), neonFoot);
+  for (const [i, road] of city.roads.entries()) if (road[7]) add(road[0], toPoints(road[1]), neonRoad, roadHeight(road, terrain, city.roadY?.[i]));
+  for (const [w, flat, bridge] of city.foot) if (bridge) add(w, toPoints(flat), neonFoot, footHeight(flat, bridge, terrain));
 
   const side = THREE.DoubleSide;
   const group = new THREE.Group();
@@ -157,4 +189,14 @@ export function createBridges(city: CityData): THREE.Group {
   group.add(meshFromTriangles(neonRoad, new THREE.MeshBasicMaterial({ color: BRIDGES.neonRoad, side })));
   group.add(meshFromTriangles(neonFoot, new THREE.MeshBasicMaterial({ color: BRIDGES.neonFoot, side })));
   return group;
+}
+
+/** Lays several flat triangle lists on the ground, in place (nothing to do in a flat city). */
+function drapeAll(ground: ReturnType<typeof groundOf>, ...lists: number[][]) {
+  if (!ground) return;
+  for (const list of lists) {
+    const laid = drape(list, ground);
+    list.length = 0;
+    append(list, laid);
+  }
 }

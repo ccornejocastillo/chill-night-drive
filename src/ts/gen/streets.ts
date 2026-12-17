@@ -1,5 +1,6 @@
 import { bounds, dist, lerp, lineInPolygon, type P } from './geom';
 import { Network, type Way } from './network';
+import { GRADE } from './relief';
 import type { DistrictKind, Skeleton, SkeletonRoad } from './skeleton';
 
 // The street network of a generated city: the skeleton's roads plus a street grid in each built
@@ -22,6 +23,7 @@ const THIN = 0.12;
 export const laneWidth = (lanes: number) => Math.round((lanes * 3.3 + 0.8) * 10) / 10;
 
 const RANK: Record<SkeletonRoad['kind'], number> = { expressway: 3, ring: 3, coastal: 3, avenue: 2, mountain: 2 };
+const LIMIT: Record<SkeletonRoad['kind'], number> = { expressway: GRADE.expressway, ring: GRADE.main, coastal: GRADE.main, avenue: GRADE.main, mountain: GRADE.mountain };
 
 export function skeletonWay(r: SkeletonRoad): Way {
   return {
@@ -33,6 +35,7 @@ export function skeletonWay(r: SkeletonRoad): Way {
     main: true,
     rank: RANK[r.kind],
     sidewalks: r.kind === 'avenue' ? 'district' : 'none',
+    grade: LIMIT[r.kind],
   };
 }
 
