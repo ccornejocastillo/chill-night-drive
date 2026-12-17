@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SHOPS, WET } from '../config';
+import type { Ground } from '../city/surface';
 import { Terrain } from '../city/terrain';
 import type { Poi } from '../types';
 import { seeded } from './random';
@@ -11,7 +12,7 @@ import { Streaks } from './wet';
  * §5.2: a glowing box, vertical or horizontal along the shop front, with a soft pool of the same
  * color on the sidewalk below and a reflection on the wet road.
  */
-export function createShopSigns(pois: Poi[], terrain = Terrain.flat): THREE.Group {
+export function createShopSigns(pois: Poi[], terrain: Ground = Terrain.flat): THREE.Group {
   const n = Math.max(1, pois.length);
   const signs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
   const glowGeometry = new THREE.PlaneGeometry(SHOPS.glow.size, SHOPS.glow.size).rotateX(-Math.PI / 2);

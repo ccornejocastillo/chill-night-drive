@@ -92,4 +92,9 @@ export interface CityData {
   terrain?: TerrainData;
   /** The water level of each `water` entry, meters (0 for the sea; a lake on the volcano is higher). */
   waterLevel?: number[];
+  /**
+   * With `terrain`: each road's height at each of its points (a straight grade between them, level
+   * across the road), or 0 for a bridge (a straight grade between the ground at its ends).
+   */
+  roadY?: (number[] | 0)[];
 }

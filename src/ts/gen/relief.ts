@@ -219,12 +219,15 @@ export interface Carve {
 
 /**
  * Carves the ground along lines: flat at the line's height across its width plus 1.5 grid cells,
- * then a 1:2 embankment or cutting back to the ground as it was. Each grid point follows the
- * nearest line (the roads all follow one street surface, so where two meet they agree).
+ * then a 1:2 embankment or cutting back to the ground as it was. Where the flat strips of two lines
+ * overlap the ground takes the lower one, so it never rises above either road (each road is drawn
+ * from its own profile, not from the ground); elsewhere each grid point follows the nearest line.
  */
 export function carve(t: Terrain, lines: Carve[]) {
   const best = new Float32Array(t.h.length).fill(Infinity);
   const target = new Float32Array(t.h.length);
+  // where the flat strips of two roads overlap, the lower one: the ground never rises above a road
+  const flatLow = new Float32Array(t.h.length).fill(Infinity);
   const shoulder = t.cell * RELIEF.shoulder;
   for (const line of lines) {
     const pad = line.half + shoulder + RELIEF.reach;
@@ -235,6 +238,7 @@ export function carve(t: Terrain, lines: Carve[]) {
         const c = closestOnSegment(p, a, b);
         const score = c.d - line.half;
         const y = line.y[s] + (line.y[s + 1] - line.y[s]) * c.t;
+        if (score <= shoulder) flatLow[i] = Math.min(flatLow[i], y);
         if (score < best[i]) {
           best[i] = score;
           target[i] = y;
@@ -245,8 +249,8 @@ export function carve(t: Terrain, lines: Carve[]) {
   const flat = new Uint8Array(t.h.length);
   for (let i = 0; i < t.h.length; i++) {
     if (best[i] === Infinity) continue;
-    if (best[i] <= shoulder) {
-      t.h[i] = target[i];
+    if (flatLow[i] !== Infinity) {
+      t.h[i] = flatLow[i];
       flat[i] = 1;
       continue;
     }
@@ -284,11 +288,42 @@ export interface ProfileRoad {
   grade: number;
 }
 
-/** The solved profile of a road: dense points, heights, and the natural ground under each. */
+/** The solved profile of a road: dense points, heights, the natural ground under each, and where the road's own points are among them. */
 export interface Profile {
   pts: P[];
   y: number[];
   natural: number[];
+  own: number[];
+}
+
+/**
+ * A profile with only the points it needs: the road's own points, plus wherever the height bends
+ * away from a straight grade by more than `tolerance` meters. Between them the road is a straight
+ * grade, which is exactly how the game draws it (`roadY`).
+ */
+export function simplifyProfile(p: Profile, tolerance = 0.02): { pts: P[]; y: number[] } {
+  const at = [0];
+  for (let i = 1; i < p.pts.length; i++) at.push(at[i - 1] + dist(p.pts[i - 1], p.pts[i]));
+  const keep = new Set(p.own);
+  const split = (a: number, b: number) => {
+    let worst = -1;
+    let most = tolerance;
+    for (let i = a + 1; i < b; i++) {
+      const line = p.y[a] + ((p.y[b] - p.y[a]) * (at[i] - at[a])) / (at[b] - at[a] || 1);
+      const off = Math.abs(p.y[i] - line);
+      if (off > most) {
+        most = off;
+        worst = i;
+      }
+    }
+    if (worst < 0) return;
+    keep.add(worst);
+    split(a, worst);
+    split(worst, b);
+  };
+  for (let k = 1; k < p.own.length; k++) split(p.own[k - 1], p.own[k]);
+  const idx = [...keep].sort((a, b) => a - b);
+  return { pts: idx.map((i) => p.pts[i]), y: idx.map((i) => p.y[i]) };
 }
 
 const key = ([x, z]: P) => `${Math.round(x * 10)},${Math.round(z * 10)}`;
@@ -460,7 +495,7 @@ export function profiles(ground: Terrain, roads: ProfileRoad[], towns: P[][] = [
       for (let i = pts.length - 2; i >= 0; i--) clamp(i, i + 1);
       if (!changed) break;
     }
-    return { pts, y, natural };
+    return { pts, y, natural, own: dense[ri].own };
   });
 }
 

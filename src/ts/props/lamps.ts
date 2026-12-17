@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LAMPS, WET } from '../config';
 import type { Route } from '../route/route';
+import type { Ground } from '../city/surface';
 import { Terrain } from '../city/terrain';
 import type { Flat, Road } from '../types';
 import { radialTexture } from './textures';
@@ -116,7 +117,7 @@ export class StreetLamps {
   constructor(
     private readonly roads: Road[],
     private readonly blocked: (x: number, z: number) => boolean,
-    private readonly terrain = Terrain.flat,
+    private readonly terrain: Ground = Terrain.flat,
   ) {
     const n = LAMPS.max;
     const base = new THREE.PlaneGeometry(1, 1);

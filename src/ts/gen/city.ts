@@ -3,7 +3,7 @@ import type { CityData, Place, Road, River } from '../types';
 import { beachPolygon, boatsAlong, onBeach } from './coast';
 import { fill, SIDEWALK, type Street } from './fill';
 import { dist, inPolygon, lerp, type P } from './geom';
-import { carve, GRADE, naturalTerrain, profiles, riverProfile, settleTowns, steepest } from './relief';
+import { carve, GRADE, naturalTerrain, profiles, riverProfile, settleTowns, simplifyProfile, steepest } from './relief';
 import { initialRoute } from './route';
 import type { Skeleton } from './skeleton';
 import { buildStreets } from './streets';
@@ -128,6 +128,8 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
   // every road on the ground within its grade limit, carved into the ground; bridges span between the
   // ground at their ends
   const ground = naturalTerrain(sk, water);
+  // bridges span between the ground at their ends (0: no profile of their own)
+  const roadY: (number[] | 0)[] = roads.map(() => 0);
   if (ground) {
     settleTowns(ground, sk.districts.filter((d) => d.kind !== 'park').map((d) => d.ring));
     carve(ground, sk.rivers.map((r) => ({ ...riverProfile(ground, r.pts), half: r.width / 2 })));
@@ -136,7 +138,15 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
       ground,
       onGround.map((i) => ({ pts: pts(roads[i][1]), grade: net.ways[kinds[i].way].grade ?? GRADE.local })),
     );
-    carve(ground, solved.map((p, k) => ({ pts: p.pts, y: p.y, half: roads[onGround[k]][0] / 2 })));
+    // each road on the ground gets its profile: its points, plus any where the grade bends, and a
+    // height at each (roadY); the ground is carved to exactly those straight grades
+    const laid = solved.map((p) => simplifyProfile(p));
+    laid.forEach((l, k) => {
+      const i = onGround[k];
+      roads[i][1] = flat(l.pts);
+      roadY[i] = l.y.map((y) => Math.round(y * 100) / 100);
+    });
+    carve(ground, laid.map((l, k) => ({ pts: l.pts, y: l.y, half: roads[onGround[k]][0] / 2 })));
     // the report, per skeleton road
     const byName = new Map<string, { climb: number; grade: number; cut: number; limit: number }>();
     let local = 0;
@@ -199,6 +209,6 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     // the built districts and Hot Springs: parks are not places one drives through by name
     districts: sk.districts.filter((d) => d.kind !== 'park').map((d): [string, number[]] => [d.name, flat(d.ring)]),
     seawalls: front.walls,
-    ...(ground ? { terrain: ground.encode(), waterLevel: [...sea.map(() => 0), ...sk.lakeLevels] } : {}),
+    ...(ground ? { terrain: ground.encode(), waterLevel: [...sea.map(() => 0), ...sk.lakeLevels], roadY } : {}),
   };
 }

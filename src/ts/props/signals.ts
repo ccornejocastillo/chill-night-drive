@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SIGNALS, WET } from '../config';
+import type { Ground } from '../city/surface';
 import { Terrain } from '../city/terrain';
 import type { Route } from '../route/route';
 import type { Flat, Signal } from '../types';
@@ -127,7 +128,7 @@ export class TrafficSignals {
   /** Reflections on the wet road, one per vehicle head, in the color of its lit lens. */
   private readonly streaks: Streaks;
 
-  constructor(signals: Signal[], terrain = Terrain.flat) {
+  constructor(signals: Signal[], terrain: Ground = Terrain.flat) {
     const g = (x: number, z: number) => terrain.height(x, z);
     const random = seeded(4321);
     // OSM often maps the same signal twice; drop near-duplicates facing the same way

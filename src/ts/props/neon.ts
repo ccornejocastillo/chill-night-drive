@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { NEON, SHOPS, WET } from '../config';
+import type { Ground } from '../city/surface';
 import { Terrain } from '../city/terrain';
 import type { Garland, NeonSign } from '../types';
 import { radialTexture } from './textures';
@@ -179,7 +180,7 @@ export class NeonLights {
   readonly group = new THREE.Group();
   private readonly sets: SignSet[] = [];
 
-  constructor(signsOnGround: NeonSign[], garlandsOnGround: Garland[], terrain = Terrain.flat) {
+  constructor(signsOnGround: NeonSign[], garlandsOnGround: Garland[], terrain: Ground = Terrain.flat) {
     // heights in city.json are above the ground (docs/design.md §4.6): lift them onto it
     const signs = signsOnGround.map((s): NeonSign => {
       const lifted: NeonSign = [...s];

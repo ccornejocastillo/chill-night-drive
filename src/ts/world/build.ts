@@ -59,7 +59,9 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mes
   scene.add(createSidewalks(city, mask, terrain));
   scene.add(createBridges(city, terrain));
   scene.add(createSeawalls(city.seawalls ?? [], terrain));
-  scene.add(createRoads(city.roads, terrain));
+  scene.add(createRoads(city.roads, terrain, city.roadY));
+  // what stands on the roads stands on their surface (level across, on its own profile)
+  const surface = new Surface(terrain, city.roads, city.foot, city.roadY);
   // props keep off carriageways, channels and the water (a lamp beside a road on the shore would
   // otherwise stand in the sea)
   const roads = roadMask(city.roads, area);
@@ -69,14 +71,14 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mes
   const blocked = (x: number, z: number) => roads.at(x, z) || mask.holeAt(x, z) || !waterOnly.free(x, z, 0.01);
   const trees = createTrees(city, blocked, terrain);
   scene.add(trees.mesh);
-  const lamps = new StreetLamps(city.roads, blocked, terrain);
+  const lamps = new StreetLamps(city.roads, blocked, surface);
   scene.add(lamps.group);
-  const crossings = createCrossings(city.cross, terrain);
+  const crossings = createCrossings(city.cross, surface);
   scene.add(crossings.group);
-  const signals = new TrafficSignals(city.signals, terrain);
+  const signals = new TrafficSignals(city.signals, surface);
   scene.add(signals.group);
-  scene.add(createShopSigns(city.pois, terrain));
-  const neon = new NeonLights(city.signs ?? [], city.garlands ?? [], terrain);
+  scene.add(createShopSigns(city.pois, surface));
+  const neon = new NeonLights(city.signs ?? [], city.garlands ?? [], surface);
   scene.add(neon.group);
   const boats = new Boats(city.boats ?? [], city.foot, terrain);
   scene.add(boats.group);
@@ -113,7 +115,7 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mes
     finder: new RoadFinder(city.roads),
     roads: city.roads,
     names: city.streetNames,
-    surface: new Surface(terrain, city.roads, city.foot),
+    surface,
   };
   return { lamps, signals, neon, boats, planner, firstRoute, drive };
 }

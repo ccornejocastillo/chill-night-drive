@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CROSSINGS } from '../config';
 import { paint as roadPaint } from '../city/roads';
+import type { Ground } from '../city/surface';
 import { Terrain } from '../city/terrain';
 import type { Crossing, Flat } from '../types';
 
@@ -54,7 +55,7 @@ function zebraSignTexture(): THREE.CanvasTexture {
  * - marked without signals: the two lines only
  * Also returns the zebra sign posts, for collisions.
  */
-export function createCrossings(crossings: Crossing[], terrain = Terrain.flat): { group: THREE.Group; posts: Flat } {
+export function createCrossings(crossings: Crossing[], terrain: Ground = Terrain.flat): { group: THREE.Group; posts: Flat } {
   const stripes: [number, number, number][] = [];
   const bars: [number, number, number, number, number][] = [];
   const signs: [number, number, number][] = [];

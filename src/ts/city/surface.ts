@@ -1,62 +1,98 @@
 import type { Foot, Road } from '../types';
-import { bridgeHeight, footbridgeHeight, type Height } from './drape';
+import { bridgeHeight, footbridgeHeight, type Height, lineHeight } from './drape';
 import type { Terrain } from './terrain';
 
-// What the car drives on (docs/design.md §4.6): the ground, or a bridge's deck where a bridge
-// passes. Elevated roads and tunnels (later steps) add their decks here, and the car's own height
-// then picks between surfaces stacked at one point.
+// What is under a point (docs/design.md §4.6): a road (level across, on its own profile), a bridge's
+// deck, or else the ground. The car drives on it and the props stand on it. Elevated roads and
+// tunnels (later steps) add their decks here, and the car's own height then picks between surfaces
+// stacked at one point.
+
+/** Something with a height and a slope at every point: the ground (`Terrain`) or the `Surface`. */
+export interface Ground {
+  height(x: number, z: number): number;
+  normal(x: number, z: number): [number, number, number];
+}
 
 interface Deck {
   flat: number[];
   half: number;
   height: Height;
-  x0: number;
-  z0: number;
-  x1: number;
-  z1: number;
 }
 
-export class Surface {
-  private readonly decks: Deck[] = [];
+/** Grid cell size for finding the roads near a point, meters. */
+const CELL = 40;
+
+export class Surface implements Ground {
+  private readonly cells = new Map<string, Deck[]>();
 
   constructor(
     private readonly terrain: Terrain,
     roads: Road[] = [],
     foot: Foot[] = [],
+    roadY: (number[] | 0)[] = [],
   ) {
     if (terrain.isFlat) return;
-    const add = (flat: number[], w: number, height: Height) => {
-      let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
-      for (let i = 0; i + 1 < flat.length; i += 2) [x0, z0, x1, z1] = [Math.min(x0, flat[i]), Math.min(z0, flat[i + 1]), Math.max(x1, flat[i]), Math.max(z1, flat[i + 1])];
-      const half = w / 2 + 1;
-      this.decks.push({ flat, half, height, x0: x0 - half, z0: z0 - half, x1: x1 + half, z1: z1 + half });
-    };
-    for (const r of roads) if (r[7]) add(r[1], r[0], bridgeHeight(r[1], terrain));
-    for (const [w, flat, bridge] of foot) if (bridge) add(flat, w, footbridgeHeight(flat, terrain));
+    roads.forEach((r, i) => {
+      const ys = roadY[i];
+      if (ys) this.add(r[1], r[0], lineHeight(r[1], ys));
+      else if (r[7]) this.add(r[1], r[0], bridgeHeight(r[1], terrain));
+    });
+    for (const [w, flat, bridge] of foot) if (bridge) this.add(flat, w, footbridgeHeight(flat, terrain));
   }
 
-  /** Height of what is under (x, z): a bridge's deck if one passes there, else the ground. */
+  private add(flat: number[], w: number, height: Height) {
+    const deck: Deck = { flat, half: w / 2 + 0.5, height };
+    const seen = new Set<string>();
+    for (let i = 0; i + 3 < flat.length; i += 2) {
+      const [x0, x1] = [Math.min(flat[i], flat[i + 2]) - deck.half, Math.max(flat[i], flat[i + 2]) + deck.half];
+      const [z0, z1] = [Math.min(flat[i + 1], flat[i + 3]) - deck.half, Math.max(flat[i + 1], flat[i + 3]) + deck.half];
+      for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++)
+        for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) {
+          const k = `${cx},${cz}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          const list = this.cells.get(k);
+          if (list) list.push(deck);
+          else this.cells.set(k, [deck]);
+        }
+    }
+  }
+
+  /** Height of what is under (x, z): the road or deck whose middle line is nearest, if one covers the point, else the ground. */
   height(x: number, z: number): number {
-    for (const d of this.decks) {
-      if (x < d.x0 || x > d.x1 || z < d.z0 || z > d.z1) continue;
-      if (near(d.flat, x, z, d.half)) return d.height(x, z);
+    const list = this.cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
+    if (list) {
+      let best: Deck | null = null;
+      let near = Infinity;
+      for (const d of list) {
+        const dd = distance(d.flat, x, z);
+        if (dd <= d.half && dd < near) {
+          near = dd;
+          best = d;
+        }
+      }
+      if (best) return best.height(x, z);
     }
     return this.terrain.height(x, z);
   }
 
-  /** The ground's slope at (x, z), rise over run (bridges are never too steep). */
-  slope(x: number, z: number): number {
-    return this.terrain.slope(x, z);
+  /** Unit normal of what is under (x, z), from heights 1 m around it. */
+  normal(x: number, z: number): [number, number, number] {
+    const dx = (this.height(x + 0.5, z) - this.height(x - 0.5, z)) / 1;
+    const dz = (this.height(x, z + 0.5) - this.height(x, z - 0.5)) / 1;
+    const l = Math.hypot(dx, 1, dz);
+    return [-dx / l, 1 / l, -dz / l];
   }
 }
 
-/** Whether (x, z) is within `r` of the polyline. */
-function near(f: number[], x: number, z: number, r: number): boolean {
+/** Distance from (x, z) to a polyline. */
+function distance(f: number[], x: number, z: number): number {
+  let best = Infinity;
   for (let i = 0; i + 3 < f.length; i += 2) {
     const [ax, az, dx, dz] = [f[i], f[i + 1], f[i + 2] - f[i], f[i + 3] - f[i + 1]];
     const l2 = dx * dx + dz * dz || 1;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
-    if ((ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2 <= r * r) return true;
+    best = Math.min(best, (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2);
   }
-  return false;
+  return Math.sqrt(best);
 }

@@ -86,19 +86,14 @@ export function drape(positions: number[], height: Height | null): number[] {
 const groundAt = (terrain: Terrain, x: number, z: number, min: number) => Math.max(min, terrain.height(x, z));
 
 /**
- * A bridge's deck: a straight grade from the ground at one end to the ground at the other, by
- * distance along the bridge (points off the line take the height of its nearest point).
+ * A road's own surface: a height at each of its points (`ys`), a straight grade between them and
+ * level across the road. A point off the line takes the height of the nearest point on it.
  */
-export function bridgeHeight(flat: Flat, terrain: Terrain): Height {
+export function lineHeight(flat: Flat, ys: number[]): Height {
   const n = flat.length / 2;
-  const at = [0];
-  for (let i = 1; i < n; i++) at.push(at[i - 1] + Math.hypot(flat[2 * i] - flat[2 * i - 2], flat[2 * i + 1] - flat[2 * i - 1]));
-  const total = at[n - 1] || 1;
-  const y0 = groundAt(terrain, flat[0], flat[1], 1);
-  const y1 = groundAt(terrain, flat[2 * n - 2], flat[2 * n - 1], 1);
   return (x, z) => {
     let best = Infinity;
-    let s = 0;
+    let y = ys[0];
     for (let i = 0; i + 1 < n; i++) {
       const ax = flat[2 * i];
       const az = flat[2 * i + 1];
@@ -109,11 +104,22 @@ export function bridgeHeight(flat: Flat, terrain: Terrain): Height {
       const d = (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2;
       if (d < best) {
         best = d;
-        s = at[i] + (at[i + 1] - at[i]) * t;
+        y = ys[i] + (ys[i + 1] - ys[i]) * t;
       }
     }
-    return y0 + ((y1 - y0) * s) / total;
+    return y;
   };
+}
+
+/** A bridge's deck: a straight grade from the ground at one end to the ground at the other. */
+export function bridgeHeight(flat: Flat, terrain: Terrain): Height {
+  const n = flat.length / 2;
+  const at = [0];
+  for (let i = 1; i < n; i++) at.push(at[i - 1] + Math.hypot(flat[2 * i] - flat[2 * i - 2], flat[2 * i + 1] - flat[2 * i - 1]));
+  const total = at[n - 1] || 1;
+  const y0 = groundAt(terrain, flat[0], flat[1], 1);
+  const y1 = groundAt(terrain, flat[2 * n - 2], flat[2 * n - 1], 1);
+  return lineHeight(flat, at.map((s) => y0 + ((y1 - y0) * s) / total));
 }
 
 /** A footbridge or pier: level, at the height of its higher end. */
@@ -129,9 +135,13 @@ export function append(out: number[], list: number[]): number[] {
   return out;
 }
 
-/** The height under a road: the ground, or for a bridge its deck. Null in a flat city. */
-export function roadHeight(road: Road, terrain: Terrain): Height | null {
+/**
+ * The height under a road: its own profile (`ys`, from `roadY`), a bridge's deck, or the ground for
+ * a road without a profile. Null in a flat city.
+ */
+export function roadHeight(road: Road, terrain: Terrain, ys?: number[] | 0): Height | null {
   if (terrain.isFlat) return null;
+  if (ys) return lineHeight(road[1], ys);
   return road[7] ? bridgeHeight(road[1], terrain) : (x, z) => terrain.height(x, z);
 }
 

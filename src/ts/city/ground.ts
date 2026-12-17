@@ -168,7 +168,7 @@ export function createBridges(city: CityData, terrain = Terrain.flat): THREE.Gro
     append(deck, drape(k, height));
     append(neon, drape(n, height));
   };
-  for (const road of city.roads) if (road[7]) add(road[0], toPoints(road[1]), neonRoad, roadHeight(road, terrain));
+  for (const [i, road] of city.roads.entries()) if (road[7]) add(road[0], toPoints(road[1]), neonRoad, roadHeight(road, terrain, city.roadY?.[i]));
   for (const [w, flat, bridge] of city.foot) if (bridge) add(w, toPoints(flat), neonFoot, footHeight(flat, bridge, terrain));
 
   const side = THREE.DoubleSide;
