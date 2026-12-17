@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Terrain } from '../city/terrain';
 import lowlight from '../../../data/lowlight/city.json';
 import type { CityData } from '../types';
-import { carve, profiles, riverProfile, steepest } from './relief';
+import { carve, profiles, riverProfile, settleTowns, steepest } from './relief';
 import type { P } from './geom';
 
 /** A 400 × 400 m grid, 10 m cells, rising 0.3 m per meter eastwards (30%: too steep for any road). */
@@ -41,6 +41,15 @@ describe('carve', () => {
     carve(t, [{ pts: [[200, 150], [200, 250]], y: [y, y], half: 4 }]);
     for (const x of [196, 200, 204]) expect(t.height(x, 200)).toBeCloseTo(y);
     expect(t.height(200, 50)).toBeCloseTo(before);
+  });
+});
+
+describe('settleTowns', () => {
+  it('makes a town on a steep hill gentle, and leaves the hill outside it', () => {
+    const t = hill();
+    settleTowns(t, [[[150, 150], [250, 150], [250, 250], [150, 250]]]);
+    expect(t.slope(200, 200)).toBeLessThan(0.1);
+    expect(t.slope(20, 30)).toBeCloseTo(0.3);
   });
 });
 

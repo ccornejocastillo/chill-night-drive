@@ -3,7 +3,7 @@ import type { CityData, Place, Road, River } from '../types';
 import { beachPolygon, boatsAlong, onBeach } from './coast';
 import { fill, SIDEWALK, type Street } from './fill';
 import { dist, inPolygon, lerp, type P } from './geom';
-import { carve, GRADE, naturalTerrain, profiles, riverProfile, steepest } from './relief';
+import { carve, GRADE, naturalTerrain, profiles, riverProfile, settleTowns, steepest } from './relief';
 import { initialRoute } from './route';
 import type { Skeleton } from './skeleton';
 import { buildStreets } from './streets';
@@ -124,10 +124,12 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
 
   const rivers: River[] = sk.rivers.map((r) => [r.width, flat(r.pts), 3]);
 
-  // the relief (docs/design.md §4.6): rivers first, then every road on the ground within its grade
-  // limit, carved into the ground; bridges span between the ground at their ends
+  // the relief (docs/design.md §4.6): the built districts settled to a gentle slope, the rivers, then
+  // every road on the ground within its grade limit, carved into the ground; bridges span between the
+  // ground at their ends
   const ground = naturalTerrain(sk, water);
   if (ground) {
+    settleTowns(ground, sk.districts.filter((d) => d.kind !== 'park').map((d) => d.ring));
     carve(ground, sk.rivers.map((r) => ({ ...riverProfile(ground, r.pts), half: r.width / 2 })));
     const onGround = roads.map((r, i) => i).filter((i) => roads[i][7] === 0);
     const solved = profiles(
