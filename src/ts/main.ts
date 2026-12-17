@@ -220,9 +220,14 @@ function follow(s: Session, w: World, now: number, dt: number) {
 let last = performance.now();
 let shownMode: Mode | null = null;
 
-/** Drawn frames in the last second, for `?stats`. */
+/** Drawn frames in the last second, for `?stats`, and the time spent in script and the draw calls and triangles over them. */
 let statFrames = 0;
 let statSince = performance.now();
+let statWork = 0;
+let statCalls = 0;
+let statTris = 0;
+// the counts cover every pass of a frame (the post-processing renders several), so they are reset per frame
+if (stats) stage.renderer.info.autoReset = false;
 
 function tick(now: number) {
   // frames closer together than the cap allows are skipped (60, or 30 on a slow machine)
@@ -230,6 +235,7 @@ function tick(now: number) {
     requestAnimationFrame(tick);
     return;
   }
+  const started = performance.now();
   const running = session?.running ?? false;
   if (running) cap.record(now - last);
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -237,9 +243,16 @@ function tick(now: number) {
   if (stats) {
     statFrames++;
     if (now - statSince >= 1000) {
-      stats.textContent = `${Math.round((statFrames * 1000) / (now - statSince))} fps · cap ${cap.fps} · MSAA ${samples || 'off'}\n${gpu}`;
+      const n = Math.max(1, statFrames);
+      const buffer = stage.renderer.getDrawingBufferSize(new THREE.Vector2());
+      stats.textContent =
+        `${Math.round((statFrames * 1000) / (now - statSince))} fps · cap ${cap.fps} · MSAA ${samples || 'off'} · ${buffer.x}×${buffer.y}\n` +
+        `script ${(statWork / n).toFixed(1)} ms · ${Math.round(statCalls / n)} draws · ${Math.round(statTris / n / 1000)}k triangles\n${gpu}`;
       statFrames = 0;
       statSince = now;
+      statWork = 0;
+      statCalls = 0;
+      statTris = 0;
     }
   }
   if (running) weather.update(dt);
@@ -265,7 +278,13 @@ function tick(now: number) {
     distance.update(stage.camera, now / 1000);
     post.render(now / 1000);
     film.update(now);
+    if (stats) {
+      statCalls += stage.renderer.info.render.calls;
+      statTris += stage.renderer.info.render.triangles;
+      stage.renderer.info.reset();
+    }
   }
+  if (stats) statWork += performance.now() - started;
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
