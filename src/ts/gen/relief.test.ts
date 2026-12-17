@@ -33,6 +33,23 @@ describe('profiles', () => {
   });
 });
 
+describe('level junctions', () => {
+  it('keeps a crossing level as far as the widest road there reaches', () => {
+    const t = hill();
+    const j: P = [200, 200];
+    // a road climbing east through a crossing, and the road it crosses (north-south)
+    const [east] = profiles(t, [
+      { pts: [[100, 200], j, [300, 200]], grade: 0.12, half: 3 },
+      { pts: [[200, 100], j, [200, 300]], grade: 0.12, half: 4 },
+    ]);
+    const at = (x: number) => east.y[east.pts.findIndex((p) => Math.abs(p[0] - x) < 0.01)];
+    expect(at(205)).toBeCloseTo(at(200));
+    expect(at(195)).toBeCloseTo(at(200));
+    // and it climbs again past the junction
+    expect(at(260) - at(200)).toBeGreaterThan(1);
+  });
+});
+
 describe('carve', () => {
   it('makes the ground flat across a road, just under it, and leaves it alone far away', () => {
     const t = hill();

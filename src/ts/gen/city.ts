@@ -138,7 +138,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     const onGround = roads.map((r, i) => i).filter((i) => roads[i][7] === 0);
     const solved = profiles(
       ground,
-      onGround.map((i) => ({ pts: pts(roads[i][1]), grade: net.ways[kinds[i].way].grade ?? GRADE.local })),
+      onGround.map((i) => ({ pts: pts(roads[i][1]), grade: net.ways[kinds[i].way].grade ?? GRADE.local, half: roads[i][0] / 2 })),
     );
     // each road on the ground gets its profile: its points, plus any where the grade bends, and a
     // height at each (roadY); the ground is carved to exactly those straight grades

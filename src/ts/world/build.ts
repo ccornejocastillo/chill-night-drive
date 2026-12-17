@@ -2,10 +2,10 @@ import type * as THREE from 'three';
 import { createBuildings } from '../city/buildings';
 import { ChannelMask, createChannels } from '../city/channels';
 import { createBridges, createParksAndWater, createSeawalls, createSidewalks, seawallFootprints, waterMaterial } from '../city/ground';
-import { maskArea, roadMask, underRoadMask } from '../city/mask';
+import { maskArea, roadMask } from '../city/mask';
 import { createRoads } from '../city/roads';
 import { OUTSIDE, Terrain } from '../city/terrain';
-import { Surface } from '../city/surface';
+import { SIDEWALK_REACH, Surface } from '../city/surface';
 import { createTerrain } from '../city/terrainMesh';
 import { CAR, DRIVE } from '../config';
 import type { DriveKit } from '../game/session';
@@ -51,17 +51,18 @@ export function buildWorld(city: CityData, scene: THREE.Scene, ground: THREE.Mes
   mask.cut(ground.material);
   if (!terrain.isFlat) {
     ground.position.y = OUTSIDE;
-    scene.add(createTerrain(terrain, city, mask, underRoadMask(city.roads, area), area));
+    scene.add(createTerrain(terrain, city, mask));
   }
   const water = waterMaterial();
   scene.add(createParksAndWater(city, mask, water, terrain));
   scene.add(createChannels(city.rivers, water, terrain));
-  scene.add(createSidewalks(city, mask, terrain));
+  // what is on the roads stands on their surface (level across, on its own profile); a sidewalk lies
+  // level with its road
+  const surface = new Surface(terrain, city.roads, city.foot, city.roadY);
+  scene.add(createSidewalks(city, mask, terrain, terrain.isFlat ? null : (x, z) => surface.street(x, z, SIDEWALK_REACH)));
   scene.add(createBridges(city, terrain));
   scene.add(createSeawalls(city.seawalls ?? [], terrain));
   scene.add(createRoads(city.roads, terrain, city.roadY));
-  // what stands on the roads stands on their surface (level across, on its own profile)
-  const surface = new Surface(terrain, city.roads, city.foot, city.roadY);
   // props keep off carriageways, channels and the water (a lamp beside a road on the shore would
   // otherwise stand in the sea)
   const roads = roadMask(city.roads, area);

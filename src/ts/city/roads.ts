@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ROADS, WET } from '../config';
 import type { Road } from '../types';
 import { append, drape, roadHeight } from './drape';
-import { offsetLine, ribbon, toPoints } from './geometry';
+import { offsetLine, ribbon, toPoints, wallQuads } from './geometry';
 import { Terrain } from './terrain';
 import { tiledTriangles } from './tiles';
 import { clearAround, junctionClearances } from './junctions';
@@ -83,6 +83,8 @@ export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (numbe
   const asphalt: number[] = [];
   const white: number[] = [];
   const yellow: number[] = [];
+  // on a city with relief each road's edges reach down past the bed it sits on (`ROADS.skirt`)
+  const edges: number[] = [];
 
   const clearances = junctionClearances(roads, ROADS.junctionMargin);
   roads.forEach((road, r) => {
@@ -102,6 +104,7 @@ export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (numbe
   wet.onBeforeCompile = (shader) => addSheen(shader, 'outgoingLight');
   // in tiles, so only the ones near the camera are drawn
   group.add(tiledTriangles(asphalt, wet));
+  if (edges.length) group.add(tiledTriangles(edges, new THREE.MeshStandardMaterial({ color: ROADS.asphalt, roughness: 0.9, side: THREE.DoubleSide })));
   group.add(tiledTriangles(white, paint(ROADS.white)));
   group.add(tiledTriangles(yellow, paint(ROADS.yellow)));
   return group;

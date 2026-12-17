@@ -22,6 +22,9 @@ interface Deck {
 /** Grid cell size for finding the roads near a point, meters. */
 const CELL = 40;
 
+/** How far past a road's edge its sidewalks reach, meters (`Surface.street`). */
+export const SIDEWALK_REACH = 6;
+
 export class Surface implements Ground {
   private readonly cells = new Map<string, Deck[]>();
 
@@ -43,9 +46,11 @@ export class Surface implements Ground {
   private add(flat: number[], w: number, height: Height) {
     const deck: Deck = { flat, half: w / 2 + 0.5, height };
     const seen = new Set<string>();
+    // registered as far as a sidewalk beside it reaches (`street`)
+    const pad = deck.half + SIDEWALK_REACH;
     for (let i = 0; i + 3 < flat.length; i += 2) {
-      const [x0, x1] = [Math.min(flat[i], flat[i + 2]) - deck.half, Math.max(flat[i], flat[i + 2]) + deck.half];
-      const [z0, z1] = [Math.min(flat[i + 1], flat[i + 3]) - deck.half, Math.max(flat[i + 1], flat[i + 3]) + deck.half];
+      const [x0, x1] = [Math.min(flat[i], flat[i + 2]) - pad, Math.max(flat[i], flat[i + 2]) + pad];
+      const [z0, z1] = [Math.min(flat[i + 1], flat[i + 3]) - pad, Math.max(flat[i + 1], flat[i + 3]) + pad];
       for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++)
         for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) {
           const k = `${cx},${cz}`;
@@ -67,6 +72,27 @@ export class Surface implements Ground {
       for (const d of list) {
         const dd = distance(d.flat, x, z);
         if (dd <= d.half && dd < near) {
+          near = dd;
+          best = d;
+        }
+      }
+      if (best) return best.height(x, z);
+    }
+    return this.terrain.height(x, z);
+  }
+
+  /**
+   * The street level at (x, z): the height of the nearest road whose middle line is within its half
+   * width plus `reach` m (so a sidewalk lies level with its road), else the ground.
+   */
+  street(x: number, z: number, reach: number): number {
+    const list = this.cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
+    if (list) {
+      let best: Deck | null = null;
+      let near = Infinity;
+      for (const d of list) {
+        const dd = distance(d.flat, x, z) - d.half;
+        if (dd <= reach && dd < near) {
           near = dd;
           best = d;
         }

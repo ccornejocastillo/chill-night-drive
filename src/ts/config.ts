@@ -157,6 +157,12 @@ export const BUILDINGS = {
 export const ROADS = {
   /** Road surface height above the ground, in meters. */
   height: 0.07,
+  /**
+   * On a city with relief, how far a road's edges and its curbs reach down, meters: past the bed the
+   * road sits on (`RELIEF.sink`, 0.25 m) and then some, so no gap shows between a road and the ground
+   * beside it.
+   */
+  skirt: 1,
   asphalt: 0x0a0f18,
   /** Lane markings stop this far (meters) past the edge of a road that meets theirs. */
   junctionMargin: 1.5,
@@ -223,8 +229,6 @@ export const STREETSCAPE = {
 
 /** Top-down masks of the city (channels, carriageways): `size`² pixels over ±`extent` meters, 2 m per pixel. */
 export const MASK = {
-  /** The terrain is not drawn under carriageways, this many meters in from their edges (city/mask.ts). */
-  underRoad: 0.35,
   /** The masks reach at least ±this many meters, and as far as the city's roads plus `margin`. */
   extent: 2048,
   margin: 100,

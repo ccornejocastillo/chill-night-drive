@@ -40,6 +40,10 @@ export const RELIEF = {
   step: 5,
   window: 60,
   blur: 4,
+  /** A junction is level as far as the widest road meeting there reaches, plus this margin, meters (CityEngine's flat nodes). */
+  levelMargin: 1,
+  /** Passes of averaging that round off the bends of a profile (each spreads a bend over about 5 m more). */
+  rounding: 8,
   /**
    * Districts on hills are settled (`settleTowns`): their ground is never steeper than `town` (rise
    * over run), however steep the hill, easing back to it over `townFade` m outside them.
@@ -51,8 +55,14 @@ export const RELIEF = {
    * touches, so the mesh is flat under it), then a 1:`embankment` slope, at most `reach` m wide.
    */
   shoulder: 1.5,
-  /** How far below its road the carved ground lies (so it does not show through where two roads meet). */
-  sink: 0.08,
+  /**
+   * How far below its road (and the road's sidewalks) the carved ground lies: the road and its
+   * sidewalks sit on a bed, and their edges reach down past it (`ROADS.skirt`), so where two roads
+   * meet at slightly different heights the ground does not show through, nor leave a gap.
+   */
+  sink: 0.25,
+  /** The ground is never above a road within this many meters past its edges (where the mesh could pull it up through the asphalt). */
+  footprint: 4,
   embankment: 2,
   reach: 60,
   /** Passes of averaging over the embankments, to soften the creases between them. */
@@ -222,12 +232,15 @@ export interface Carve {
 /**
  * Carves the ground along lines: flat at the line's height across its width plus 1.5 grid cells,
  * then a 1:2 embankment or cutting back to the ground as it was. Each grid point follows the
- * nearest line, `RELIEF.sink` below it: roads are drawn from their own profiles, and the ground stays
- * just under them (where two roads meet they follow one street surface, so they nearly agree).
+ * nearest line, `RELIEF.sink` below it, and never lies above a road within `RELIEF.footprint` m of
+ * its edges: roads are drawn from their own profiles and the ground stays just under them (where two
+ * roads meet, the junction is level, so they agree).
  */
 export function carve(t: Terrain, lines: Carve[]) {
   const best = new Float32Array(t.h.length).fill(Infinity);
   const target = new Float32Array(t.h.length);
+  // under a road's own footprint (and `RELIEF.footprint` m past it) the ground is never above that road
+  const under = new Float32Array(t.h.length).fill(Infinity);
   const shoulder = t.cell * RELIEF.shoulder;
   for (const line of lines) {
     const pad = line.half + shoulder + RELIEF.reach;
@@ -238,6 +251,7 @@ export function carve(t: Terrain, lines: Carve[]) {
         const c = closestOnSegment(p, a, b);
         const score = c.d - line.half;
         const y = line.y[s] + (line.y[s + 1] - line.y[s]) * c.t;
+        if (score <= RELIEF.footprint) under[i] = Math.min(under[i], y);
         if (score < best[i]) {
           best[i] = score;
           target[i] = y;
@@ -249,7 +263,7 @@ export function carve(t: Terrain, lines: Carve[]) {
   for (let i = 0; i < t.h.length; i++) {
     if (best[i] === Infinity) continue;
     if (best[i] <= shoulder) {
-      t.h[i] = target[i] - RELIEF.sink;
+      t.h[i] = Math.min(target[i], under[i]) - RELIEF.sink;
       flat[i] = 1;
       continue;
     }
@@ -285,6 +299,8 @@ export function riverProfile(t: Terrain, pts: P[]): Carve & { half: number } {
 export interface ProfileRoad {
   pts: P[];
   grade: number;
+  /** Half the road's width, meters: a junction is level as far as the widest road meeting there reaches (plus `RELIEF.levelMargin`). */
+  half?: number;
 }
 
 /** The solved profile of a road: dense points, heights, the natural ground under each, and where the road's own points are among them. */
@@ -471,8 +487,9 @@ export function settleTowns(t: Terrain, hills: P[][], flats: P[][]) {
 
 /**
  * Height profiles for roads on the ground, along the street surface (`streetSurface`): every end and
- * every point two roads share (a junction) is pinned to it; pins too steep for the roads between
- * them are eased toward each other. Between pins, each road follows the surface smoothed over
+ * every point two roads share (a junction) is pinned to it, and a junction is level as far as the
+ * widest road there reaches (as CityEngine's nodes are: the segments between take the grade); pins
+ * too steep for the roads between them are eased toward each other. The bends are rounded off. Between pins, each road follows the surface smoothed over
  * ~60 m, clamped to its grade limit. `natural` in the result is the ground as it was.
  */
 export function profiles(ground: Terrain, roads: ProfileRoad[]): Profile[] {
@@ -480,13 +497,24 @@ export function profiles(ground: Terrain, roads: ProfileRoad[]): Profile[] {
   const dense = roads.map((r) => densify(r.pts, RELIEF.step));
   // pins: ends, and points shared by two roads
   const uses = new Map<string, number>();
-  for (const r of roads) for (const p of r.pts) uses.set(key(p), (uses.get(key(p)) ?? 0) + 1);
+  // how many ways leave each point (an end counts once, a point a road passes through twice), and the
+  // widest road there: a junction (three ways or more) is level as far as that road reaches
+  const ways = new Map<string, number>();
+  const reach = new Map<string, number>();
+  for (const r of roads)
+    r.pts.forEach((p, k) => {
+      const kp = key(p);
+      uses.set(kp, (uses.get(kp) ?? 0) + 1);
+      ways.set(kp, (ways.get(kp) ?? 0) + (k === 0 || k === r.pts.length - 1 ? 1 : 2));
+      reach.set(kp, Math.max(reach.get(kp) ?? 0, (r.half ?? 0) + RELIEF.levelMargin));
+    });
+  const levelOf = (kp: string) => ((ways.get(kp) ?? 0) >= 3 ? (reach.get(kp) ?? 0) : 0);
   const pinY = new Map<string, number>();
   const pinsOf = roads.map((r, ri) =>
     r.pts.flatMap((p, k) => {
       if (k !== 0 && k !== r.pts.length - 1 && (uses.get(key(p)) ?? 0) < 2) return [];
       if (!pinY.has(key(p))) pinY.set(key(p), t.height(p[0], p[1]));
-      return [{ at: dense[ri].own[k], key: key(p) }];
+      return [{ at: dense[ri].own[k], key: key(p), level: levelOf(key(p)) }];
     }),
   );
   // ease pins that are too steep for the road between them (a few sweeps over every pair)
@@ -497,7 +525,8 @@ export function profiles(ground: Terrain, roads: ProfileRoad[]): Profile[] {
       for (let k = 1; k < pins.length; k++) {
         const a = pins[k - 1];
         const b = pins[k];
-        const run = pathLength(dense[ri].pts, a.at, b.at);
+        // the run between them, less the level stretch of each junction
+        const run = Math.max(1, pathLength(dense[ri].pts, a.at, b.at) - a.level - b.level);
         const ya = pinY.get(a.key)!;
         const yb = pinY.get(b.key)!;
         const excess = Math.abs(yb - ya) - r.grade * run * 0.95;
@@ -522,24 +551,45 @@ export function profiles(ground: Terrain, roads: ProfileRoad[]): Profile[] {
       for (let k = Math.max(0, i - half); k <= Math.min(pts.length - 1, i + half); k++, n++) s += surface[k];
       return s / n;
     });
-    const fixed = new Map(pinsOf[ri].map((p) => [p.at, pinY.get(p.key)!]));
+    // pinned: each junction's height, level as far as the widest road there reaches
+    const fixed = new Map<number, number>();
+    for (const pin of pinsOf[ri]) {
+      const v = pinY.get(pin.key)!;
+      fixed.set(pin.at, v);
+      for (const dir of [-1, 1])
+        for (let i = pin.at + dir, run = 0; i >= 0 && i < pts.length; i += dir) {
+          run += dist(pts[i], pts[i - dir]);
+          if (run > pin.level) break;
+          if (!fixed.has(i)) fixed.set(i, v);
+        }
+    }
     for (const [at, v] of fixed) y[at] = v;
     // clamp the grade, forward and backward, until it holds
-    for (let pass = 0; pass < 50; pass++) {
-      let changed = false;
-      const clamp = (i: number, j: number) => {
-        if (fixed.has(i)) return;
-        const g = r.grade * dist(pts[i], pts[j]);
-        const v = Math.max(y[j] - g, Math.min(y[j] + g, y[i]));
-        if (Math.abs(v - y[i]) > 1e-4) {
-          y[i] = v;
-          changed = true;
-        }
-      };
-      for (let i = 1; i < pts.length; i++) clamp(i, i - 1);
-      for (let i = pts.length - 2; i >= 0; i--) clamp(i, i + 1);
-      if (!changed) break;
+    const clampAll = () => {
+      for (let pass = 0; pass < 50; pass++) {
+        let changed = false;
+        const clamp = (i: number, j: number) => {
+          if (fixed.has(i)) return;
+          const g = r.grade * dist(pts[i], pts[j]);
+          const v = Math.max(y[j] - g, Math.min(y[j] + g, y[i]));
+          if (Math.abs(v - y[i]) > 1e-4) {
+            y[i] = v;
+            changed = true;
+          }
+        };
+        for (let i = 1; i < pts.length; i++) clamp(i, i - 1);
+        for (let i = pts.length - 2; i >= 0; i--) clamp(i, i + 1);
+        if (!changed) break;
+      }
+    };
+    clampAll();
+    // round off the bends (where a level junction meets the grade, where the clamp held): a few
+    // passes of averaging over the free points, then the grade clamped again
+    for (let pass = 0; pass < RELIEF.rounding; pass++) {
+      const prev = y.slice();
+      for (let i = 1; i + 1 < pts.length; i++) if (!fixed.has(i)) y[i] = (prev[i - 1] + 2 * prev[i] + prev[i + 1]) / 4;
     }
+    clampAll();
     return { pts, y, natural, own: dense[ri].own };
   });
 }

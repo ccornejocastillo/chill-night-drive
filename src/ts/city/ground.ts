@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { BRIDGES, SEAWALL, STREETSCAPE } from '../config';
+import { BRIDGES, ROADS, SEAWALL, STREETSCAPE } from '../config';
 import type { CityData } from '../types';
 import type { ChannelMask } from './channels';
-import { append, drape, footHeight, groundOf, roadHeight } from './drape';
+import { append, drape, footHeight, groundOf, type Height, roadHeight } from './drape';
 import { flatPolygons, meshFromTriangles, ribbon, toPoints, wallQuads } from './geometry';
 import { Terrain } from './terrain';
 import { tiledTriangles } from './tiles';
@@ -60,15 +60,19 @@ export function createParksAndWater(city: CityData, mask: ChannelMask, water: TH
  * Sidewalks: a slab with a light curb, both the ones generated along each street (`walks`) and the
  * ones OSM maps separately (footway=sidewalk). Other footpaths lie flush with the ground.
  */
-export function createSidewalks(city: CityData, mask: ChannelMask, terrain = Terrain.flat): THREE.Group {
+export function createSidewalks(city: CityData, mask: ChannelMask, terrain = Terrain.flat, street: Height | null = null): THREE.Group {
   const { sidewalk, footpath } = STREETSCAPE;
   const ground = groundOf(terrain);
+  // on a city with relief a sidewalk lies level with its road (`street`), and its curbs reach down
+  // past the bed the road sits on, so no gap shows under them
+  const level = street ?? ground;
+  const skirt = terrain.isFlat ? 0 : -ROADS.skirt;
   const top: number[] = [];
   const curb: number[] = [];
   const add = (w: number, pts: THREE.Vector2[]) => {
     ribbon(pts, w, sidewalk.height, top);
-    wallQuads(pts, w / 2, 0, sidewalk.height, curb);
-    wallQuads(pts, -w / 2, 0, sidewalk.height, curb);
+    wallQuads(pts, w / 2, skirt, sidewalk.height, curb);
+    wallQuads(pts, -w / 2, skirt, sidewalk.height, curb);
   };
   for (const [w, flat] of city.walks) add(w, toPoints(flat));
   const paths: number[] = [];
@@ -78,7 +82,8 @@ export function createSidewalks(city: CityData, mask: ChannelMask, terrain = Ter
     else if (bridge) append(bridgePaths, drape(ribbon(toPoints(flat), w, footpath.height), footHeight(flat, bridge, terrain)));
     else ribbon(toPoints(flat), w, footpath.height, paths);
   }
-  drapeAll(ground, top, curb, paths);
+  drapeAll(level, top, curb);
+  drapeAll(ground, paths);
 
   const group = new THREE.Group();
   const side = THREE.DoubleSide;
