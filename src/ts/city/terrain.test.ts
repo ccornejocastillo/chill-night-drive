@@ -12,7 +12,7 @@ describe('Terrain', () => {
     expect(t.normal(5, 5)).toEqual([0, 1, 0]);
   });
 
-  it('reads heights bilinearly between grid points', () => {
+  it('reads heights between grid points as the mesh draws them (two triangles per cell)', () => {
     const t = ramp();
     expect(t.height(0, 0)).toBeCloseTo(0);
     expect(t.height(20, 20)).toBeCloseTo(12);
@@ -41,5 +41,14 @@ describe('Terrain', () => {
     expect(nx).toBeLessThan(0);
     expect(nz).toBeLessThan(0);
     expect(ny).toBeGreaterThan(0.8);
+  });
+});
+
+describe('Terrain triangles', () => {
+  it('splits each cell along the diagonal from top-right to bottom-left', () => {
+    // one cell, three corners at 0 and the bottom-right one at 4: only that triangle rises
+    const t = new Terrain(0, 0, 10, 2, 2, Float32Array.from([0, 0, 0, 4]));
+    expect(t.height(2, 2)).toBeCloseTo(0);
+    expect(t.height(8, 8)).toBeCloseTo(4 * 0.6);
   });
 });

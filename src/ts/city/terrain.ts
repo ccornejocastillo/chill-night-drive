@@ -1,6 +1,6 @@
 import type { TerrainData } from '../types';
 
-// The ground's height (docs/design.md §4.6): a grid of heights read bilinearly, or flat (y = 0) for a
+// The ground's height (docs/design.md §4.6): a grid of heights read as the mesh draws it, or flat (y = 0) for a
 // city without one. Shared by the generator (which writes the grid) and the game (which reads it).
 
 /** Ground height outside the grid: under the sea, deep enough that nothing shows. */
@@ -54,7 +54,11 @@ export class Terrain {
     return this.cols === 0;
   }
 
-  /** Height of the ground at (x, z), bilinear between the four grid points around it. */
+  /**
+   * Height of the ground at (x, z), exactly as the terrain mesh draws it: each grid cell is two flat
+   * triangles split along the diagonal from its top-right to its bottom-left corner (terrainMesh.ts).
+   * Reading it any other way (bilinearly) would put roads a few centimeters above or below the mesh.
+   */
   height(x: number, z: number): number {
     if (this.isFlat) return 0;
     const fx = (x - this.x0) / this.cell;
@@ -66,9 +70,11 @@ export class Terrain {
     const tz = fz - r;
     const i = r * this.cols + c;
     const h = this.h;
-    const top = h[i] + (h[i + 1] - h[i]) * tx;
-    const bottom = h[i + this.cols] + (h[i + this.cols + 1] - h[i + this.cols]) * tx;
-    return top + (bottom - top) * tz;
+    const h00 = h[i];
+    const h10 = h[i + 1];
+    const h01 = h[i + this.cols];
+    const h11 = h[i + this.cols + 1];
+    return tx + tz <= 1 ? h00 + (h10 - h00) * tx + (h01 - h00) * tz : h11 + (h01 - h11) * (1 - tx) + (h10 - h11) * (1 - tz);
   }
 
   /** The ground's unit normal at (x, z), [x, y, z], from heights 2 m apart (straight up when flat). */

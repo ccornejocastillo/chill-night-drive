@@ -28,7 +28,15 @@ const inside = (x: number, z: number, f: Flat) => {
 
 /** A material with per-vertex color and glow (the `glow` attribute adds to the emissive light). */
 function terrainMaterial(key: string, extra = ''): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, vertexColors: true });
+  // pushed back a little in depth: whatever lies on the ground (roads, sidewalks, paint) wins
+  const m = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 1,
+    vertexColors: true,
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 2,
+  });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.nearCut = { value: TERRAIN.farFrom };
     shader.vertexShader = shader.vertexShader
