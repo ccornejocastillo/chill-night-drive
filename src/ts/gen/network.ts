@@ -10,7 +10,7 @@ export interface Way {
   width: number;
   oneway: boolean;
   maxspeed: number;
-  /** A main road: part of the autopilot's graph (`main` in city.json). */
+  /** A main road (`main` in city.json): drawn brighter on the maps. */
   main: boolean;
   /**
    * Higher ranks win where two streets overlap: a local street running along an avenue is dropped.

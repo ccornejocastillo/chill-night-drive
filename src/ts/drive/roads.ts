@@ -14,7 +14,7 @@ function segmentDistance2(px: number, pz: number, ax: number, az: number, bx: nu
 }
 
 /**
- * The roads for Drive mode, where there is no planned route: whether a point is on a carriageway,
+ * The roads for driving: whether a point is on a carriageway,
  * and which road is under it (for its speed limit and street name). Segments are bucketed in a
  * 20 m grid; roads wider than 2 × 20 m minus the margin would need a bigger search.
  */

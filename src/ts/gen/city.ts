@@ -5,7 +5,6 @@ import { archProfile, DECK, deckProfile, selfOverlaps, towersOn } from './decks'
 import { fill, SIDEWALK, type Street } from './fill';
 import { closestOnSegment, dist, inPolygon, lerp, type P } from './geom';
 import { carve, GRADE, naturalTerrain, profiles, riverProfile, settleTowns, simplifyProfile, steepest } from './relief';
-import { initialRoute } from './route';
 import { deckWithRamps, heightOn, type Interchange, interchanges, RAMP, rampPieces, rampProfile, rampsAt, rampWay } from './ramps';
 import { isSky, type Skeleton, type SkeletonRoad } from './skeleton';
 import { buildStreets, laneWidth, skeletonWay, underWay } from './streets';
@@ -410,9 +409,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
   const entry = found ? { ...found, start: [found.start[0], found.start[1], found.start[2], startable[found.start[3]]] as typeof found.start } : null;
   if (sk.start && !entry) throw new Error('skeleton: the start is on no road');
   const sea = water.seaPolygons();
-  const route = initialRoute(roads, streetNames);
   return {
-    ...route,
     roads,
     streetNames,
     // piers are walkways over the water, drawn as footbridges (deck, railings, a cyan line)

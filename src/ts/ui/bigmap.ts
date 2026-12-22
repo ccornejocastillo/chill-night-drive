@@ -12,15 +12,15 @@ export interface Stop {
 }
 
 /**
- * The point on a street nearest to (x, z), within `reach` meters, with the street's heading; only
- * main roads when `mainOnly` (the autopilot drives those). Null if there is none that close.
+ * The point on a street nearest to (x, z), within `reach` meters, with the street's heading.
+ * Null if there is none that close.
  */
-export function nearestStreet(city: Pick<CityData, 'roads'>, x: number, z: number, mainOnly: boolean, reach: number): Stop | null {
+export function nearestStreet(city: Pick<CityData, 'roads'>, x: number, z: number, reach: number): Stop | null {
   let best: Stop | null = null;
   let bestD = reach;
-  for (const [, f, , , , main, , deck] of city.roads) {
+  for (const [, f, , , , , , deck] of city.roads) {
     // never onto an elevated road: the car would land under it, on the street below
-    if ((mainOnly && !main) || deck === ELEVATED) continue;
+    if (deck === ELEVATED) continue;
     for (let i = 0; i + 3 < f.length; i += 2) {
       const [ax, az, bx, bz] = [f[i], f[i + 1], f[i + 2], f[i + 3]];
       const dx = bx - ax;
@@ -50,7 +50,6 @@ export class BigMap {
   private ox = 0;
   private oz = 0;
   private car = { x: 0, z: 0, heading: 0 };
-  private mainOnly = false;
   private hover: Place | null = null;
   /** Called with where to travel; the map closes. */
   onTravel: (stop: Stop) => void = () => {};
@@ -96,10 +95,9 @@ export class BigMap {
     return !this.el.hidden;
   }
 
-  /** Opens the map with the car at (x, z, heading); `mainOnly` when the autopilot drives (Relaxed). */
-  open(car: { x: number; z: number; heading: number }, mainOnly: boolean) {
+  /** Opens the map with the car at (x, z, heading). */
+  open(car: { x: number; z: number; heading: number }) {
     this.car = car;
-    this.mainOnly = mainOnly;
     this.hover = null;
     this.el.hidden = false;
     this.layout();
@@ -261,9 +259,9 @@ export class BigMap {
     const x = place ? place[1] : (px - this.ox) / this.scale;
     const z = place ? place[2] : (pz - this.oz) / this.scale;
     // a place may lie off the streets (a pier's end, a park): look farther for its street
-    const stop = nearestStreet(this.city, x, z, this.mainOnly, place ? BIGMAP.placeReach : BIGMAP.clickReach);
+    const stop = nearestStreet(this.city, x, z, place ? BIGMAP.placeReach : BIGMAP.clickReach);
     if (!stop) {
-      this.say(this.mainOnly ? 'No main road there · in Drive mode any street will do' : 'No street there');
+      this.say('No street there');
       return;
     }
     this.close();

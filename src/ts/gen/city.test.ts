@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { RoadGraph } from '../route/graph';
 import { checkNetwork } from './check';
 import { generateCity } from './city';
 import { BLADE_WORDS, ROOF_WORDS } from './fill';
@@ -48,12 +47,10 @@ describe('generateCity', () => {
     expect(r.unreachable).toEqual([]);
   });
 
-  it('fills the districts and lets the autopilot drive the main roads', () => {
+  it('fills the districts and marks the main roads', () => {
     expect(city.blds.length).toBeGreaterThan(100);
     expect(city.signals.length).toBeGreaterThan(0);
-    expect(city.route.length).toBeGreaterThan(400);
-    expect(city.routeRoad.length).toBe(city.route.length / 2);
-    expect(new RoadGraph(city).mainNodes.size).toBeGreaterThan(10);
+    expect(city.roads.some((r) => r[5] === 1)).toBe(true);
   });
 
   it('puts word signs downtown, with generic words, above the sidewalk', () => {

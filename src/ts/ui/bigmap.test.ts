@@ -9,12 +9,12 @@ describe('nearestStreet', () => {
   const city = { roads: [road([0, 0, 200, 0], 0), road([0, 100, 200, 100], 1)] };
 
   it('finds the nearest point on any street, with its heading', () => {
-    const s = nearestStreet(city, 50, 20, false, 100)!;
+    const s = nearestStreet(city, 50, 20, 100)!;
     expect([s.x, s.z, s.heading]).toEqual([50, 0, 0]);
   });
 
-  it('keeps to main roads for the autopilot, and gives up past its reach', () => {
-    expect(nearestStreet(city, 50, 20, true, 100)!.z).toBe(100);
-    expect(nearestStreet(city, 50, 20, true, 50)).toBeNull();
+  it('gives up past its reach', () => {
+    expect(nearestStreet(city, 50, 120, 100)!.z).toBe(100);
+    expect(nearestStreet(city, 50, 50, 20)).toBeNull();
   });
 });

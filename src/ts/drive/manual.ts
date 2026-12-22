@@ -5,15 +5,14 @@ import { Terrain } from '../city/terrain';
 import { ELEVATED, type Road } from '../types';
 import { Car, type CarBounds, type CarInput } from './car';
 import { DECKS } from './obstacles';
-import type { Pilot } from './pilot';
 import { Ride } from './ride';
 import type { RoadFinder } from './roads';
 
 /**
- * The player drives (Drive mode, Phase D.2): the car follows the input, goes anywhere but through
+ * The player drives (Phase D.2): the car follows the input, goes anywhere but through
  * obstacles (Phase D.5) and reads the speed limit and street name from the nearest road.
  */
-export class ManualPilot implements Pilot {
+export class ManualPilot {
   readonly car: Car;
   /** Index of the road under the car, or -1 between roads. */
   road = -1;

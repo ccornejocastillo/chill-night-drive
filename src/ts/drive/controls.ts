@@ -47,7 +47,7 @@ const KEYS: Record<string, Dir> = {
   KeyD: 'right',
 };
 
-/** Arrows or WASD (Drive mode). Keys held while typing a link are ignored. */
+/** Arrows or WASD. Keys held while typing a link are ignored. */
 export function bindKeyboard(pad: Pad, target: Window = window) {
   target.addEventListener('keydown', (e) => {
     const dir = KEYS[e.code];

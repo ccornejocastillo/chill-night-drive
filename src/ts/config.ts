@@ -346,10 +346,10 @@ export const TREES = {
 };
 
 export const LAMPS = {
-  /** One lamp every `spacing` meters along the route, alternating sides, at most `max`. */
+  /** One lamp every `spacing` meters along each street, alternating sides, at most `max`. */
   spacing: 26,
   max: 500,
-  /** Drive mode: lamps on every street within `radius` meters, re-placed after `refresh` meters. */
+  /** Lamps on every street within `radius` meters, re-placed after `refresh` meters. */
   radius: 240,
   refresh: 40,
   /**
@@ -387,14 +387,6 @@ export const SIGNALS = {
   groupRadius: 45,
   /** A mast arm over the lanes on roads at least this wide (meters). */
   armMinWidth: 10,
-  /**
-   * The car never runs a red: a signal ahead on the route within `lookAhead` m that shows red or
-   * amber skips to `skipTo` s before its green; within `extendWithin` m a green about to end is
-   * stretched.
-   */
-  lookAhead: 90,
-  skipTo: 3,
-  extendWithin: 60,
   /** How often lights are refreshed, ms. */
   updateMs: 250,
   /** Atlas `signals.webp`: [u0, u1, v1] of each face. */
@@ -527,7 +519,7 @@ export const DISTANCE = {
 };
 
 export const DRIVE = {
-  /** On slopes (docs/design.md §4.6): how fast the seat and the look-ahead follow the road (per second), a height jump taken at once (m), and the share of gravity along the slope Drive mode feels. */
+  /** On slopes (docs/design.md §4.6): how fast the seat and the look-ahead follow the road (per second), a height jump taken at once (m), and the share of gravity along the slope the car feels. */
   rideSeat: 14,
   rideLook: 5,
   /** The point looked at is never higher or lower than this grade from the seat (past a deck's edge it would be the ground, or a deck below). */
@@ -538,22 +530,11 @@ export const DRIVE = {
   steep: 0.35,
   /** km/h when a road has no maxspeed. */
   defaultLimit: 50,
-  /** m/s² */
-  accel: 1.6,
-  brake: 3.2,
-  /** Never slower than this in curves, m/s. */
-  minSpeed: 4,
-  /** How much a bend lowers the target speed (m/s per radian). */
-  curveBrake: 38,
   /** Max body roll in curves, radians. */
   maxRoll: 0.05,
-  /** Build the next route when this many meters are left, so the switch is seamless. */
-  chainBeforeEnd: 400,
-  /** Fallback if no next route is found: fade to black this many meters before the end and start over. */
-  fadeBeforeEnd: 25,
 };
 
-/** Manual driving (Drive mode, Phase D). Speeds in m/s, accelerations in m/s². */
+/** Driving (Phase D). Speeds in m/s, accelerations in m/s². */
 export const CAR = {
   /** Top speed forward (about 120 km/h) and in reverse. */
   topSpeed: 120 / 3.6,
@@ -615,7 +596,7 @@ export const COCKPIT = {
   maxSteer: 1.1,
   /** How fast the wheel and needles follow their targets (per second). */
   steerSmoothing: 3,
-  /** Speedometer needle color, and the color above the speed limit (Drive mode). */
+  /** Speedometer needle color, and the color above the speed limit. */
   needle: '#ff6a3d',
   needleOverLimit: '#ffc83a',
   /**
@@ -642,7 +623,6 @@ export const MINIMAP = {
     water: '#0d4f94',
     road: '#2c6f94',
     mainRoad: '#58a8cc',
-    route: '#ffd23a',
     car: '#ffffff',
   },
 };

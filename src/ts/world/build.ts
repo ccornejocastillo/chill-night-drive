@@ -20,9 +20,7 @@ import { createShopSigns } from '../props/shops';
 import { TrafficSignals } from '../props/signals';
 import { createTrees } from '../props/trees';
 import { createWelcome } from '../props/welcome';
-import { Planner } from '../route/planner';
-import { laneOffset } from '../route/driver';
-import { Route } from '../route/route';
+import { laneOffset } from '../drive/lanes';
 import { type CityData, ELEVATED, type Road } from '../types';
 
 /**
@@ -39,18 +37,32 @@ export interface World {
   neon: NeonLights;
   /** Boats in the coves and lanterns on the piers. */
   boats: Boats;
-  planner: Planner;
-  /** Where the autopilot starts. */
-  firstRoute: Route;
-  /** Where Drive mode starts: the city's start, in the right-hand lane (null: where `firstRoute` starts). */
-  start: { x: number; z: number; heading: number } | null;
-  /** What Drive mode needs. */
+  /** Where the car starts: the city's start, in the right-hand lane. */
+  start: { x: number; z: number; heading: number };
+  /** What driving needs. */
   drive: DriveKit;
 }
 
 /**
+ * Where the car starts: the city's start, or (a city without one) the first road's first point,
+ * facing along it. The start is on the road's centerline, so the car moves to the lane of its way.
+ */
+export function startOf(city: Pick<CityData, 'start' | 'roads'>): World['start'] {
+  let [x, z, heading, road] = city.start ?? [0, 0, 0, 0];
+  if (!city.start) {
+    const f = city.roads[0]?.[1] ?? [];
+    if (f.length >= 4) {
+      [x, z] = [f[0], f[1]];
+      heading = Math.atan2(f[3] - f[1], f[2] - f[0]);
+    }
+  }
+  const o = laneOffset(city.roads[road]);
+  return { x: x - Math.sin(heading) * o, z: z + Math.cos(heading) * o, heading };
+}
+
+/**
  * Builds a city into the scene (docs/design.md §5): ground, water, streets, props and buildings,
- * plus the route planner and what Drive mode needs to know where the car may be. `ground` is the
+ * plus what driving needs to know where the car may be. `ground` is the
  * stage's ground plane: its material gets holes where the channels run, and on a city with relief
  * it sinks under the sea floor, below the terrain mesh. `progress` hears of each step, for the
  * loading screen.
@@ -132,11 +144,7 @@ export async function buildWorld(
   await progress('Raising the buildings', 0.75);
   scene.add(createBuildings(city.blds, terrain));
 
-  await progress('Planning the routes', 0.85);
-  const planner = new Planner(city);
-  const firstRoute = planner.first() ?? new Route(city.route, city.names, city.routeRoad);
-
-  // Drive mode: the car goes anywhere but through buildings, water, trunks, poles, steep ground, channels (bridges
+  // the car goes anywhere but through buildings, water, trunks, poles, steep ground, channels (bridges
   // span the channels; any road or bridge spans the water, as a shore road may run a little over
   // the sea's edge) and the end of the map
   const bridges = new RoadFinder([
@@ -178,12 +186,5 @@ export async function buildWorld(
     names: city.streetNames,
     surface,
   };
-  // the start is on the road's centerline: the car stands in the lane of its way
-  let start: World['start'] = null;
-  if (city.start) {
-    const [x, z, heading, road] = city.start;
-    const o = laneOffset(city.roads[road]);
-    start = { x: x - Math.sin(heading) * o, z: z + Math.cos(heading) * o, heading };
-  }
-  return { lamps, signals, neon, boats, planner, firstRoute, start, drive };
+  return { lamps, signals, neon, boats, start: startOf(city), drive };
 }

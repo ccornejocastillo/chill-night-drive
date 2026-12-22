@@ -17,7 +17,7 @@ export type CarBounds = (x: number, z: number, heading: number) => boolean;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /**
- * A simple car for Drive mode (docs/design.md §7, Phase D.2): a bicycle model with throttle,
+ * A simple car (docs/design.md §7, Phase D.2): a bicycle model with throttle,
  * brakes, reverse, coasting, steering that tightens less at speed, and limited grip (understeer).
  * It slides along what it grazes and bumps softly into what it hits head-on (Phase D.5).
  * Coordinates as everywhere: x east, z south; heading is atan2(dz, dx), so turning right raises it.

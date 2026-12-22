@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { LAMPS, WET } from '../config';
-import type { Route } from '../route/route';
 import type { Ground } from '../city/surface';
 import { Terrain } from '../city/terrain';
 import { ELEVATED, type Flat, type Road } from '../types';
@@ -93,8 +92,8 @@ function lampType(road: Road | undefined, i: number): number {
 /**
  * Street lamps (docs/design.md §5.3): painted sprites from `lamps.webp`, mirrored by side so the
  * arm points at the road, with an amber light pool under each bulb. They stand at the edge of the
- * real road (half its width plus the sidewalk), never on a carriageway or over a channel. Relaxed
- * mode lights the current route; Drive mode lights every street near the car.
+ * real road (half its width plus the sidewalk), never on a carriageway or over a channel. They light
+ * every street near the car.
  */
 export class StreetLamps {
   readonly group = new THREE.Group();
@@ -103,14 +102,13 @@ export class StreetLamps {
   private readonly size: THREE.InstancedBufferAttribute;
   private readonly uv: THREE.InstancedBufferAttribute;
   private readonly pools: THREE.InstancedMesh;
-  private route: Route | null = null;
   /** Their reflections on the wet road, one per bulb. */
   readonly streaks = new Streaks(LAMPS.max * 2, WET.lamps);
   /** Where the bulbs are: x, height, z per bulb (the cabin's light follows them). */
   readonly bulbs: number[] = [];
   /** Called with where the poles stand each time the lamps are placed, for collisions. */
   onPlace?: (poles: Flat) => void;
-  /** Where the lamps were last placed around the car (Drive mode). */
+  /** Where the lamps were last placed around the car. */
   private center: [number, number] | null = null;
   private allSites: Site[] | null = null;
 
@@ -154,7 +152,7 @@ export class StreetLamps {
     });
     material.uniforms.map.value = map;
     const lamps = new THREE.Mesh(this.geometry, material);
-    // instances follow the route; the base quad's bounds would cull them wrongly
+    // instances follow the car; the base quad's bounds would cull them wrongly
     lamps.frustumCulled = false;
 
     const poolGeometry = new THREE.PlaneGeometry(1, 1);
@@ -174,30 +172,13 @@ export class StreetLamps {
     this.group.add(lamps, this.pools, this.streaks.mesh);
   }
 
-  /** Places the lamps along `route` (does nothing if it is the route they already follow). */
-  follow(route: Route) {
-    if (route === this.route) return;
-    this.route = route;
-    this.center = null;
-    const n = Math.min(LAMPS.max, Math.floor(route.length / LAMPS.spacing));
-    const sites: Site[] = [];
-    for (let i = 0; i < n; i++) {
-      const s = i * LAMPS.spacing + 10;
-      const p = route.at(s);
-      sites.push({ x: p.x, z: p.y, h: route.heading(s), side: i % 2 ? 1 : -1, road: route.roadAt(s), seed: i });
-    }
-    this.place(sites);
-  }
-
   /**
-   * Places the lamps on every street within `LAMPS.radius` of (x, z), for Drive mode, where there
-   * is no route. Each lamp has a fixed spot on its street, so moving on only adds lamps ahead and
+   * Places the lamps on every street within `LAMPS.radius` of (x, z). Each lamp has a fixed spot on its street, so moving on only adds lamps ahead and
    * drops the ones far behind, out in the fog. Re-placed after the car moves `LAMPS.refresh` meters.
    */
   around(x: number, z: number) {
     if (this.center && Math.hypot(x - this.center[0], z - this.center[1]) < LAMPS.refresh) return;
     this.center = [x, z];
-    this.route = null;
     this.allSites ??= streetSites(this.roads, LAMPS.spacing);
     const r2 = LAMPS.radius * LAMPS.radius;
     const near = this.allSites
