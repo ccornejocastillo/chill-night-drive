@@ -1,13 +1,13 @@
 import { seeded } from '../props/random';
 import type { CityData, Place, Road, River, Tower } from '../types';
 import { beachPolygon, boatsAlong, onBeach } from './coast';
-import { archProfile, DECK, deckProfile, towersOn } from './decks';
+import { archProfile, DECK, deckProfile, selfOverlaps, towersOn } from './decks';
 import { fill, SIDEWALK, type Street } from './fill';
-import { dist, inPolygon, lerp, type P } from './geom';
+import { closestOnSegment, dist, inPolygon, lerp, type P } from './geom';
 import { carve, GRADE, naturalTerrain, profiles, riverProfile, settleTowns, simplifyProfile, steepest } from './relief';
 import { initialRoute } from './route';
 import { deckWithRamps, heightOn, type Interchange, interchanges, RAMP, rampPieces, rampProfile, rampsAt, rampWay } from './ramps';
-import type { Skeleton, SkeletonRoad } from './skeleton';
+import { isSky, type Skeleton, type SkeletonRoad } from './skeleton';
 import { buildStreets, laneWidth, skeletonWay, underWay } from './streets';
 import { junctionControls } from './traffic';
 import { startOn } from './start';
@@ -60,6 +60,21 @@ function splitWet(pts: P[], wet: (p: P) => boolean): { pts: P[]; wet: boolean }[
   return out.filter((s) => s.pts.length > 1);
 }
 
+/** A skyway is this high over a street it crosses at least, meters (headroom and the deck). */
+const SKY_CLEAR = 5.5;
+
+/** The first `length` meters of a polyline. */
+function cutLine(pts: P[], length: number): P[] {
+  const out: P[] = [pts[0]];
+  let left = length;
+  for (let i = 1; i < pts.length && left > 0; i++) {
+    const d = dist(pts[i - 1], pts[i]);
+    out.push(d <= left ? pts[i] : lerp(pts[i - 1], pts[i], left / d));
+    left -= d;
+  }
+  return out;
+}
+
 /**
  * Generates the city. `log` gets a report line per skeleton road on a city with relief (climb,
  * steepest grade, deepest cut or fill); a skeleton road steeper than its limit is an error.
@@ -87,6 +102,19 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
   const plans = new Map<SkeletonRoad, Interchange[]>();
   for (const r of sk.roads.filter((r) => r.elevated && r.ramps))
     plans.set(r, interchanges(r.pts, r.deck ?? DECK.height, underWay(r).name, net, r.ramps!, RAMP.avenue));
+  // a skyway's ends at grade: the local streets it would cross where it is still too low to pass
+  // under are cut back (main roads are kept and reported)
+  for (const r of sk.roads.filter(isSky)) {
+    const half = laneWidth(r.lanes) / 2;
+    const low = DECK.fork + SKY_CLEAR / DECK.grade;
+    for (const line of [r.pts, [...r.pts].reverse()]) {
+      const end = line[0];
+      const grade = water.onLand(end) && sk.roads.some((o) => !isSky(o) && o.pts.some((q, k) => k > 0 && closestOnSegment(end, o.pts[k - 1], q).d < 20));
+      if (!grade) continue;
+      const kept = net.cutNear(cutLine(line, low), half + 1.5);
+      if (kept.length) log(`  ${r.name.padEnd(20)} low over ${kept.join(', ')} near ${end.map((v) => v.toFixed(0)).join(', ')}`);
+    }
+  }
   const built = sk.districts.filter((d) => d.kind !== 'park');
   const inBuilt = (p: P) => built.some((d) => inPolygon(p, d.ring));
 
@@ -107,7 +135,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
       kinds.push({ sidewalks: part.wet ? 'none' : way.sidewalks, way: line.way });
     }
   }
-  const under = new Map(sk.roads.filter((r) => r.elevated).map((r) => [underWay(r).name, r]));
+  const under = new Map(sk.roads.filter((r) => r.elevated && r.under).map((r) => [underWay(r).name, r]));
   // elevated roads: the deck is a road of its own, over the street that took its place in the network,
   // joined to the other roads only at its two ends (docs/design.md §4.6)
   const decks: { i: number; deck: number; r: SkeletonRoad }[] = [];
@@ -119,18 +147,28 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     kinds.push({ sidewalks: 'none', way: w });
     decks.push({ i: roads.length - 1, deck: r.deck ?? DECK.height, r });
   }
-  // each deck's ends on the junctions there (the clean-up can have moved a junction a few meters)
+  // each deck's ends on the junctions there (the clean-up can have moved a junction a few meters):
+  // the ends of the roads, and the points two roads share; an end on another deck stays (a skyway's fork)
+  const seen = new Map<string, number>();
+  const at = ([x, z]: P) => `${r1(x)},${r1(z)}`;
   const ends: P[] = [];
-  roads.forEach((r, i) => {
+  roads.forEach((r) => {
     if (r[7] === 2) return;
-    ends.push([r[1][0], r[1][1]], [r[1][r[1].length - 2], r[1][r[1].length - 1]]);
+    for (let k = 0; k + 1 < r[1].length; k += 2) {
+      const p: P = [r[1][k], r[1][k + 1]];
+      const n = (seen.get(at(p)) ?? 0) + 1;
+      seen.set(at(p), n);
+      if (n === 2 || k === 0 || k === r[1].length - 2) ends.push(p);
+    }
   });
-  for (const { i } of decks) {
+  const onDeck = (p: P, self: SkeletonRoad) => decks.some(({ r }) => r !== self && r.pts.some((q) => dist(q, p) < 0.5));
+  for (const { i, r } of decks) {
     const f = roads[i][1];
     for (const k of [0, f.length - 2]) {
       const p: P = [f[k], f[k + 1]];
+      if (onDeck(p, r)) continue;
       const near = ends.reduce((b, q) => (dist(q, p) < dist(b, p) ? q : b), ends[0]);
-      if (dist(near, p) > 15) throw new Error(`skeleton: the deck of ${streetNames[roads[i][2]]} ends on no junction`);
+      if (dist(near, p) > 20) throw new Error(`skeleton: the deck of ${streetNames[roads[i][2]]} ends on no junction`);
       [f[k], f[k + 1]] = near;
     }
   }
@@ -234,11 +272,18 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
       roads[i][1] = flat(l.pts);
       roadY[i] = l.y.map((y) => Math.round(y * 100) / 100);
     };
-    // decks: up ramps from their ends to their height over the ground (the sea counts as 0)
+    // decks: up ramps from their ends to their height over the ground (the sea counts as 0); an end
+    // on no road on the ground (a skyway's fork, the high end of a bridge) is as high as the highest
+    // deck meeting there
+    const high = new Map<string, number>();
+    for (const { i, deck } of decks)
+      for (const p of [pts(roads[i][1])[0], pts(roads[i][1])[roads[i][1].length / 2 - 1]])
+        if (!atNode.has(key(p))) high.set(key(p), Math.max(high.get(key(p)) ?? -Infinity, Math.max(ground.height(p[0], p[1]), 0) + deck));
+    for (const [k, y] of high) atNode.set(k, y);
     for (const { i, deck } of decks) {
       const line = pts(roads[i][1]);
       const [yA, yB] = ends(line);
-      const prof = deckProfile(line, ([x, z]) => Math.max(ground.height(x, z), 0), yA, yB, deck);
+      const prof = deckProfile(line, ([x, z]) => Math.max(ground.height(x, z), 0), yA, yB, deck, { a: high.has(key(line[0])), b: high.has(key(line[line.length - 1])) });
       // where the deck is still at grade (its ends), the ground is carved for it like for any road
       const low: { pts: P[]; y: number[]; half: number }[] = [];
       let run: { pts: P[]; y: number[]; half: number } | null = null;
@@ -255,6 +300,26 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
       if (run && (run as { pts: P[] }).pts.length > 1) low.push(run);
       carve(ground, low);
       laidOut(i, simplifyProfile(prof));
+      // a deck that passes over itself (a spiral) is cut into pieces that do not, so each point of a
+      // piece has one height (the pieces share their ends)
+      const laid = pts(roads[i][1]);
+      const ys = roadY[i] as number[];
+      const cuts = selfOverlaps(laid, roads[i][0] + 1);
+      if (cuts.length) {
+        const bounds = [0, ...cuts, laid.length - 1];
+        for (let c = bounds.length - 2; c >= 0; c--) {
+          const [a, b] = [bounds[c], bounds[c + 1]];
+          if (c === 0) {
+            roads[i][1] = flat(laid.slice(a, b + 1));
+            roadY[i] = ys.slice(a, b + 1);
+          } else {
+            roads.push([...roads[i]] as Road);
+            roads[roads.length - 1][1] = flat(laid.slice(a, b + 1));
+            roadY.push(ys.slice(a, b + 1));
+            kinds.push(kinds[i]);
+          }
+        }
+      }
       const top = Math.max(...prof.y.map((y, k) => y - prof.natural[k]));
       log(`  ${streetNames[roads[i][2]].padEnd(20)} elevated: ${top.toFixed(1)} m over the ground at most, ramps ${(DECK.grade * 100).toFixed(0)}%`);
     }

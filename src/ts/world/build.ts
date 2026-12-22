@@ -114,7 +114,7 @@ export async function buildWorld(
   const lamps = new StreetLamps(city.roads, blocked, surface, surface.decks, (x, z) => surface.overhead(x, z, 3) !== null, onOtherDeck);
   // a lamp's reflection lies on the viewer's own road only when both are on the same layer
   lamps.streaks.viewLayer = (x, y, z) => {
-    const deck = surface.deck(x, z, 1);
+    const deck = surface.deckNear(x, z, y - CAMERA.eyeHeight);
     return deck !== null && y - CAMERA.eyeHeight >= deck - DECKS.on ? 1 : 0;
   };
   scene.add(lamps.group);
@@ -163,8 +163,8 @@ export async function buildWorld(
   if (welcome) obstacles.addPoints(welcome.posts, CAR.poleRadius);
   lamps.onPlace = (poles) => obstacles.setMoving(poles, CAR.poleRadius);
   // the elevated decks: a car up on one keeps to it, one under it passes only where it is high enough
-  obstacles.overhead = (x, z) => {
-    const deck = surface.deck(x, z, 1);
+  obstacles.overhead = (x, z, y) => {
+    const deck = surface.deckNear(x, z, y);
     return deck === null ? null : { deck, below: surface.height(x, z) };
   };
   const level = { y: NaN };

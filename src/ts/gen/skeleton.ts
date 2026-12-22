@@ -18,6 +18,9 @@ export interface District {
   grid?: number;
 }
 
+/** An elevated road with no street under it (a skyway): it leaves the street network altogether and meets it only at its ends. */
+export const isSky = (r: SkeletonRoad) => r.elevated && !r.under;
+
 export interface SkeletonRoad {
   kind: RoadKind;
   name: string;

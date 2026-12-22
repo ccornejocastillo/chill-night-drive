@@ -366,6 +366,32 @@ export class Network {
     this.edges = this.liveEdges;
   }
 
+  /**
+   * Removes the local streets that come within `reach` m of `line` (where a skyway is too low over
+   * them to pass under), then the dead ends that leaves; the streets meeting at the line's first
+   * point (the junction the skyway comes down to) stay. Returns the other ways that come that near,
+   * which it leaves alone.
+   */
+  cutNear(line: P[], reach: number): string[] {
+    const kept = new Set<string>();
+    for (const e of this.edges) {
+      const a = this.nodes[e.a];
+      const b = this.nodes[e.b];
+      if (dist(a, line[0]) < reach + 2 || dist(b, line[0]) < reach + 2) continue;
+      let d = Infinity;
+      for (let i = 1; i < line.length; i++) {
+        d = Math.min(d, segmentDistance(a, b, line[i - 1], line[i]));
+        if (d < reach) break;
+      }
+      if (d >= reach) continue;
+      if (this.ways[e.way].rank === 0) e.alive = false;
+      else kept.add(this.ways[e.way].name);
+    }
+    this.edges = this.liveEdges;
+    this.pruneDeadEnds();
+    return [...kept];
+  }
+
   /** Gives the edges `list` (indices into the edges, as `polylines` lists them) a different way. */
   setWay(list: number[], way: Way): void {
     let w = this.ways.indexOf(way);
@@ -426,4 +452,10 @@ export class Network {
     });
     return out;
   }
+}
+
+/** The shortest distance between segments ab and cd (zero where they cross). */
+function segmentDistance(a: P, b: P, c: P, d: P): number {
+  if (segmentCross(a, b, c, d)) return 0;
+  return Math.min(closestOnSegment(a, c, d).d, closestOnSegment(b, c, d).d, closestOnSegment(c, a, b).d, closestOnSegment(d, a, b).d);
 }

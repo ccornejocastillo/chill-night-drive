@@ -95,7 +95,7 @@ export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (numbe
     const own = roadHeight(road, terrain, roadY[r]);
     // (an elevated deck blends only with the decks it meets, up on its own layer)
     const layer = road[7] === ELEVATED ? 1 : 0;
-    const height = own && decks ? (x: number, z: number) => decks.deck(x, z, layer) ?? own(x, z) : own;
+    const height = own && decks ? (x: number, z: number) => decks.deck(x, z, layer, layer ? own(x, z) : undefined) ?? own(x, z) : own;
     const surface: number[] = [];
     const whiteHere: number[] = [];
     const yellowHere: number[] = [];

@@ -31,6 +31,9 @@ interface Near {
 /** A car (or anything going up a ramp) steps onto a surface up to this far above it, meters. */
 const STEP = 1;
 
+/** Elevated decks over one point this far apart or more are separate levels (a spiral over itself), meters. */
+const STACK = 3;
+
 /** Grid cell size for finding the roads near a point, meters. */
 const CELL = 40;
 
@@ -96,9 +99,23 @@ export class Surface implements Ground {
    */
   under(x: number, z: number, y: number): number {
     const low = this.height(x, z);
-    const high = this.deck(x, z, 1);
-    if (high === null || Number.isNaN(y)) return low;
-    return high <= y + STEP ? high : low;
+    if (Number.isNaN(y)) return low;
+    // elevated decks can be stacked (a spiral passing over itself): the highest the car can step onto
+    let best: number | null = null;
+    for (const h of this.levels(x, z)) if (h <= y + STEP && h > low && (best === null || h > best)) best = h;
+    return best === null ? low : this.deck(x, z, 1, best)!;
+  }
+
+  /**
+   * The elevated deck at (x, z) that something at height `y` is on or under: the highest no more than
+   * `STEP` m above `y`, else the lowest (NaN: the lowest); null if no deck covers the point.
+   */
+  deckNear(x: number, z: number, y: number): number | null {
+    const levels = this.levels(x, z);
+    if (!levels.length) return null;
+    let best = levels[0];
+    if (!Number.isNaN(y)) for (const h of levels) if (h <= y + STEP) best = h;
+    return this.deck(x, z, 1, best);
   }
 
   /** Whether an elevated deck covers (x, z) at least `clear` m over the first layer (a car under it, or a lamp, would hit it). */
@@ -109,15 +126,31 @@ export class Surface implements Ground {
     return gap > clear ? gap : null;
   }
 
+  /** The heights of the separate elevated decks over (x, z), lowest first (one per stack, `STACK` m apart or more). */
+  private levels(x: number, z: number): number[] {
+    const list = this.cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
+    if (!list) return [];
+    const ys: number[] = [];
+    for (const n of list) {
+      if (n.deck.layer !== 1) continue;
+      const at = nearest(n, x, z);
+      if (at.d <= n.deck.half) ys.push(at.y);
+    }
+    ys.sort((a, b) => a - b);
+    return ys.filter((y, i) => i === 0 || y - ys[i - 1] >= STACK);
+  }
+
   /**
    * Height of the roads and decks covering (x, z), or null if none does. Each road is level across,
    * on its own profile; where two overlap (a junction) their heights are blended, each weighing more
    * the nearer the point is to its middle line and nothing at its edge. Every road drawn with this
    * meets the others without a step wherever they overlap, and the car drives on the same surface.
    */
-  deck(x: number, z: number, layer = 0): number | null {
+  deck(x: number, z: number, layer = 0, near?: number): number | null {
     const list = this.cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
     if (!list) return null;
+    // where elevated decks are stacked, only those at one level blend (the lowest, unless `near` says)
+    if (layer === 1 && near === undefined) near = this.levels(x, z)[0];
     let sum = 0;
     let weights = 0;
     let only: number | null = null;
@@ -126,6 +159,7 @@ export class Surface implements Ground {
       if (n.deck.layer !== layer) continue;
       const at = nearest(n, x, z);
       if (at.d > n.deck.half) continue;
+      if (near !== undefined && Math.abs(at.y - near) >= STACK) continue;
       covering++;
       only = at.y;
       const w = (1 - at.d / n.deck.half) ** 2;

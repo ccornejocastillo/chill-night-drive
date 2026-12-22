@@ -104,26 +104,35 @@ function round(y: number[], at: number[], grade: number, passes: number, keep: (
 /**
  * An elevated road's profile: at grade for `DECK.fork` meters at each end (at the heights `yA` and
  * `yB` of the junctions there), then up ramps at `DECK.grade` to `deck` meters over the ground
- * (`ground`, already smooth under a town by the bay), and down again. Never below the ground.
+ * (`ground`, already smooth under a town by the bay), and down again. Never below the ground. An end
+ * that is `high` (on another deck, or a bridge's high end) has no ramp: the deck meets it at its
+ * height, easing to and from its own `deck` height at `DECK.grade`.
  */
-export function deckProfile(pts: P[], ground: (p: P) => number, yA: number, yB: number, deck = DECK.height): Profile {
+export function deckProfile(pts: P[], ground: (p: P) => number, yA: number, yB: number, deck = DECK.height, high: { a?: boolean; b?: boolean } = {}): Profile {
   const { pts: d, own } = densePoints(pts, DECK.step);
   const at = along(d);
   const total = at[at.length - 1];
   const natural = d.map(ground);
+  const ease = (y: number, end: number, run: number) => end + Math.max(-DECK.grade * run, Math.min(DECK.grade * run, y - end));
   const y = d.map((p, i) => {
     const s = at[i];
-    const up = yA + DECK.grade * Math.max(0, s - DECK.fork);
-    const down = yB + DECK.grade * Math.max(0, total - s - DECK.fork);
-    return Math.min(natural[i] + deck, up, down);
+    let top = natural[i] + deck;
+    if (high.a) top = ease(top, yA, s);
+    if (high.b) top = ease(top, yB, total - s);
+    const up = high.a ? Infinity : yA + DECK.grade * Math.max(0, s - DECK.fork);
+    const down = high.b ? Infinity : yB + DECK.grade * Math.max(0, total - s - DECK.fork);
+    return Math.min(top, up, down);
   });
   y[0] = yA;
   y[y.length - 1] = yB;
   round(y, at, DECK.grade, DECK.rounding, (i) => i === 0 || i === y.length - 1);
+  // the ends meet their junctions exactly (the grade clamp can pull a high end down by centimeters)
+  y[0] = yA;
+  y[y.length - 1] = yB;
   // the at-grade forks follow their ends exactly
   for (let i = 0; i < y.length; i++) {
-    if (at[i] <= DECK.fork * 0.5) y[i] = yA;
-    if (total - at[i] <= DECK.fork * 0.5) y[i] = yB;
+    if (!high.a && at[i] <= DECK.fork * 0.5) y[i] = yA;
+    if (!high.b && total - at[i] <= DECK.fork * 0.5) y[i] = yB;
   }
   return { pts: d, y, natural, own };
 }
@@ -159,4 +168,23 @@ export function towersOn(pts: P[], y: number[], count: number, height: number): 
     const deckY = y[i - 1] + (y[i] - y[i - 1]) * t;
     return { p, angle: Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]), top: deckY + height };
   });
+}
+
+/**
+ * Where to cut a road that passes over itself (a spiral) into pieces that do not: the indices of the
+ * points where a new piece starts, each piece ending where it would come back within `2 × width` m
+ * of itself (farther than `3 × width` along it), so no two parts of a piece cover one point.
+ */
+export function selfOverlaps(pts: P[], width: number): number[] {
+  const at = along(pts);
+  const cuts: number[] = [];
+  let start = 0;
+  for (let k = 1; k < pts.length; k++)
+    for (let j = start; j < k; j++)
+      if (at[k] - at[j] > 3 * width && dist(pts[j], pts[k]) < 2 * width) {
+        start = k - 1;
+        cuts.push(start);
+        break;
+      }
+  return cuts;
 }

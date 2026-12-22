@@ -3,7 +3,7 @@ import { CrossField } from './field';
 import { closestOnSegment, dist, inPolygon, length, lerp, type P } from './geom';
 import { Network, type Way } from './network';
 import { GRADE } from './relief';
-import type { District, DistrictKind, Skeleton, SkeletonRoad } from './skeleton';
+import { type District, type DistrictKind, isSky, type Skeleton, type SkeletonRoad } from './skeleton';
 import { traceStreets } from './trace';
 
 // The street network of a generated city: the skeleton's roads plus streets traced along a cross
@@ -194,7 +194,9 @@ export function buildStreets(sk: Skeleton, random: () => number, names: () => st
   };
   // an elevated road leaves the network: the street under it takes its place, and the deck is added
   // to the city as a road of its own, joined only at its ends (city.ts)
+  // a skyway (an elevated road with no street under it) is no part of the street network at all
   for (const r of sk.roads) {
+    if (isSky(r)) continue;
     if (r.elevated) net.addLine(underPath(r, dry), underWay(r));
     else net.addLine(r.pts, skeletonWay(r));
   }
@@ -237,7 +239,7 @@ export function buildStreets(sk: Skeleton, random: () => number, names: () => st
     }
   }
 
-  const field = new CrossField({ districts: sk.districts, roads: sk.roads.map((r) => r.pts), coast: shape.coast, height: shape.height });
+  const field = new CrossField({ districts: sk.districts, roads: sk.roads.filter((r) => !isSky(r)).map((r) => r.pts), coast: shape.coast, height: shape.height });
   const inside = (p: P) => dry(p) && built.some((d) => inPolygon(p, d.ring));
   const spacing = (scale: number) => (p: P, angle: number) => {
     const d = districtAt(built, p);
@@ -247,7 +249,7 @@ export function buildStreets(sk: Skeleton, random: () => number, names: () => st
     return (Math.abs(Math.cos(angle - u)) > Math.SQRT1_2 ? g.across : g.along) * scale;
   };
   const kindAt = (pts: P[]) => districtAt(built, pts[Math.floor(pts.length / 2)]).kind as Exclude<DistrictKind, 'park'>;
-  const main = sk.roads.map((r) => (r.elevated ? underPath(r, dry) : r.pts));
+  const main = sk.roads.filter((r) => !isSky(r)).map((r) => (r.elevated ? underPath(r, dry) : r.pts));
   // collectors: few, long, from the main roads
   const collectors = traceStreets({ field, inside, spacing: spacing(COLLECTOR.spacing), roads: [...main, ...edges], min: COLLECTOR.min });
   for (const pts of collectors) addDry(pts, local(kindAt(pts), names().replace(/ (Street|Lane|Way)/, ' Avenue'), true));

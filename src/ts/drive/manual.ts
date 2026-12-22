@@ -38,7 +38,7 @@ export class ManualPilot implements Pilot {
 
   /** Whether the car is up on an elevated deck (true), under one (false), or neither (null: where a deck meets the ground). */
   private get onDeck(): boolean | null {
-    const deck = this.surface.deck(this.car.x, this.car.z, 1);
+    const deck = this.surface.deckNear(this.car.x, this.car.z, this.level.y);
     if (deck === null || deck - this.surface.height(this.car.x, this.car.z) <= DECKS.off) return null;
     return this.level.y >= deck - DECKS.on;
   }

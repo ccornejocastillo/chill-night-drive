@@ -57,16 +57,18 @@ class Walk {
  */
 class Lanes {
   private readonly grid = new Map<string, number[]>();
-  /** Per segment: ax, az, bx, bz, half the width, half the median, the road. */
+  /** Per segment: ax, az, bx, bz, half the width, half the median, the road, and its heights at a and b (−∞ on the ground). */
   private readonly segs: number[] = [];
 
-  constructor(roads: Road[]) {
+  constructor(roads: Road[], roadY: (number[] | 0)[] = []) {
     roads.forEach(([w, f, , , , , , deck], road) => {
-      if (deck === ELEVATED) return;
+      // an elevated road is in the way only of a pillar over it (a spiral's turn above, a deck crossing over)
+      const ys = deck === ELEVATED ? roadY[road] : 0;
+      if (deck === ELEVATED && !ys) return;
       const median = roadMedian(roads[road]);
       for (let i = 0; i + 3 < f.length; i += 2) {
         const n = this.segs.length / SEG;
-        this.segs.push(f[i], f[i + 1], f[i + 2], f[i + 3], w / 2, median / 2, road);
+        this.segs.push(f[i], f[i + 1], f[i + 2], f[i + 3], w / 2, median / 2, road, ys ? ys[i / 2] : -Infinity, ys ? ys[i / 2 + 1] : -Infinity);
         const pad = w / 2 + LANES_CELL;
         for (let cx = Math.floor((Math.min(f[i], f[i + 2]) - pad) / LANES_CELL); cx <= Math.floor((Math.max(f[i], f[i + 2]) + pad) / LANES_CELL); cx++)
           for (let cz = Math.floor((Math.min(f[i + 1], f[i + 3]) - pad) / LANES_CELL); cz <= Math.floor((Math.max(f[i + 1], f[i + 3]) + pad) / LANES_CELL); cz++) {
@@ -77,33 +79,36 @@ class Lanes {
     });
   }
 
-  /** Whether a pillar `r` m in half-width at (x, z) keeps `margin` m off every lane (half that in a median). */
-  clear(x: number, z: number, r: number, margin: number): boolean {
-    for (const [d, half, median] of this.near(x, z)) if (d < half + r + margin && d > median - r - margin / 2) return false;
+  /**
+   * Whether a pillar `r` m in half-width at (x, z), holding up a deck at height `top`, keeps `margin` m
+   * off every lane under that deck (half that in a median).
+   */
+  clear(x: number, z: number, r: number, margin: number, top = Infinity): boolean {
+    for (const [d, half, median, , y] of this.near(x, z)) if (y < top - 1 && d < half + r + margin && d > median - r - margin / 2) return false;
     return true;
   }
 
   /** Whether a road other than `road` reaches within `margin` m of (x, z) (a junction, where a median opens). */
   crossing(x: number, z: number, road: number, margin: number): boolean {
-    for (const [d, half, , other] of this.near(x, z)) if (other !== road && d < half + margin) return true;
+    for (const [d, half, , other, y] of this.near(x, z)) if (other !== road && y === -Infinity && d < half + margin) return true;
     return false;
   }
 
-  /** The segments around (x, z): the distance to each, half its width, half its median and its road. */
-  private *near(x: number, z: number): Generator<[number, number, number, number]> {
+  /** The segments around (x, z): the distance to each, half its width, half its median, its road and its height there (−∞ on the ground). */
+  private *near(x: number, z: number): Generator<[number, number, number, number, number]> {
     const { segs } = this;
     for (const n of this.grid.get(`${Math.floor(x / LANES_CELL)},${Math.floor(z / LANES_CELL)}`) ?? []) {
-      const [ax, az, bx, bz, half, median, road] = segs.slice(n * SEG, n * SEG + SEG);
+      const [ax, az, bx, bz, half, median, road, ya, yb] = segs.slice(n * SEG, n * SEG + SEG);
       const dx = bx - ax;
       const dz = bz - az;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-      yield [Math.hypot(ax + dx * t - x, az + dz * t - z), half, median, road];
+      yield [Math.hypot(ax + dx * t - x, az + dz * t - z), half, median, road, ya === -Infinity ? ya : ya + (yb - ya) * t];
     }
   }
 }
 const LANES_CELL = 20;
 /** Numbers per segment in `Lanes`. */
-const SEG = 7;
+const SEG = 9;
 
 /** Boxes as instances of one unit cube (its base at 0), each placed, turned about the vertical and scaled. */
 class Boxes {
@@ -212,7 +217,7 @@ export function createStructures(city: CityData, terrain: Terrain): { group: THR
     list.push(new Walk(city.roads[road][1]).nearest(x, z));
   }
 
-  const lanes = new Lanes(city.roads);
+  const lanes = new Lanes(city.roads, city.roadY ?? []);
   city.roads.forEach((road, i) => {
     const ys = city.roadY?.[i];
     if (!road[7] || !ys) return;
@@ -235,7 +240,7 @@ export function createStructures(city: CityData, terrain: Terrain): { group: THR
           const o = (k % 2 ? 1 : -1) * Math.ceil(k / 2);
           const px = x - dz * o;
           const pz = z + dx * o;
-          if (lanes.clear(px, pz, pillar.size / 2, pillar.margin)) {
+          if (lanes.clear(px, pz, pillar.size / 2, pillar.margin, height(x, z))) {
             spot = { x: px, z: pz, o, s: at };
             break;
           }

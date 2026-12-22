@@ -74,3 +74,21 @@ describe('Network', () => {
   });
 });
 
+
+describe('Network.cutNear', () => {
+  it('cuts the local streets a line comes near, and keeps the main roads', () => {
+    const net = new Network();
+    net.addLine([[0, 0], [400, 0]], avenue);
+    // a block of local streets north of the avenue, meeting it at 100, 200 and 300
+    net.addLine([[100, 0], [100, -100], [200, -100], [300, -100], [300, 0]], local());
+    net.addLine([[200, 0], [200, -100]], local());
+    net.splitCrossings();
+    // a skyway coming down to (100, 0) from the north-east, low over the block's back street
+    const kept = net.cutNear([[100, 0], [180, -120]], 5);
+    expect(kept).toEqual([]);
+    const lines = net.polylines().map((l) => l.pts);
+    expect(lines.some((pts) => pts.some(([x, z]) => x === 100 && z === -100))).toBe(false);
+    expect(lines.some((pts) => pts.some(([x, z]) => x === 300 && z === -100))).toBe(true);
+    expect(net.deadEnds().length).toBe(2); // the avenue's ends
+  });
+});

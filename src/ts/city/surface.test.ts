@@ -61,3 +61,32 @@ describe('Surface with an elevated deck', () => {
     expect(s.overhead(0, 50)).toBeNull();
   });
 });
+
+describe('Surface with stacked decks (a spiral over itself)', () => {
+  // two elevated decks over the same line, one at 10 m and one at 22 m
+  const low: Road = [8, [-100, 0, 100, 0], 0, 2, 0, 0, 30, 2];
+  const high: Road = [8, [-100, 0, 100, 0], 0, 2, 0, 0, 30, 2];
+  const s = new Surface(ground, [low, high], [], [
+    [10, 10],
+    [22, 22],
+  ]);
+
+  it('keeps each level apart, the car on the one it is on', () => {
+    expect(s.under(0, 1, 10)).toBeCloseTo(10, 5);
+    expect(s.under(0, 1, 22)).toBeCloseTo(22, 5);
+    expect(s.under(0, 1, 15)).toBeCloseTo(10, 5);
+    expect(s.under(0, 1, NaN)).toBeCloseTo(5, 5);
+  });
+
+  it('finds the deck something is on or under', () => {
+    expect(s.deckNear(0, 1, 22)).toBeCloseTo(22, 5);
+    expect(s.deckNear(0, 1, 5)).toBeCloseTo(10, 5);
+    expect(s.deckNear(0, 1, NaN)).toBeCloseTo(10, 5);
+    expect(s.deckNear(0, 50, 5)).toBeNull();
+  });
+
+  it('blends a road only with the decks at its own level', () => {
+    expect(s.deck(0, 1, 1, 22)).toBeCloseTo(22, 5);
+    expect(s.deck(0, 1, 1)).toBeCloseTo(10, 5);
+  });
+});

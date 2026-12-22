@@ -97,10 +97,11 @@ export function cityExtent(roads: Road[], margin = 0): Extent {
  * tested on its own.
  */
 /**
- * Where an elevated deck covers a point: the deck's height and the first layer's under it (the
- * street, the ground), or null (`Surface.overhead`).
+ * Where an elevated deck covers a point: the height of the one something at height `y` is on or
+ * under (decks can be stacked) and the first layer's under it (the street, the ground), or null
+ * (`Surface.deckNear`).
  */
-export type Overhead = (x: number, z: number) => { deck: number; below: number } | null;
+export type Overhead = (x: number, z: number, y: number) => { deck: number; below: number } | null;
 
 /** How decks act on a car (docs/design.md §4.6): what counts as being on one, and how low one may be to pass under. */
 export const DECKS = { on: 0.6, off: 1.5, headroom: 4.5 };
@@ -164,7 +165,7 @@ export class Obstacles {
    * nothing below it counts; under one, a deck lower than `DECKS.headroom` m stops it.
    */
   free(x: number, z: number, r: number, y = NaN): boolean {
-    const deck = this.overhead && !Number.isNaN(y) ? this.overhead(x, z) : null;
+    const deck = this.overhead && !Number.isNaN(y) ? this.overhead(x, z, y) : null;
     if (deck && deck.deck - deck.below > DECKS.off) {
       if (y >= deck.deck - DECKS.on) {
         // on the deck: the circle's rim must be on it too
@@ -173,8 +174,10 @@ export class Obstacles {
           [x - r, z],
           [x, z + r],
           [x, z - r],
-        ])
-          if (!this.overhead!(px, pz)) return false;
+        ]) {
+          const rim = this.overhead!(px, pz, y);
+          if (!rim || Math.abs(rim.deck - deck.deck) > DECKS.off) return false;
+        }
         return true;
       }
       if (deck.deck - deck.below < DECKS.headroom) return false;
