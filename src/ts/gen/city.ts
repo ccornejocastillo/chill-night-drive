@@ -1,12 +1,13 @@
 import { seeded } from '../props/random';
-import type { CityData, Place, Road, River } from '../types';
+import type { CityData, Place, Road, River, Tower } from '../types';
 import { beachPolygon, boatsAlong, onBeach } from './coast';
+import { archProfile, DECK, deckProfile, towersOn } from './decks';
 import { fill, SIDEWALK, type Street } from './fill';
 import { dist, inPolygon, lerp, type P } from './geom';
 import { carve, GRADE, naturalTerrain, profiles, riverProfile, settleTowns, simplifyProfile, steepest } from './relief';
 import { initialRoute } from './route';
 import type { Skeleton } from './skeleton';
-import { buildStreets } from './streets';
+import { buildStreets, laneWidth, skeletonWay, underWay } from './streets';
 import { junctionControls } from './traffic';
 import { startOn } from './start';
 import { seafront, sidewalks } from './walks';
@@ -99,6 +100,33 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
       kinds.push({ sidewalks: part.wet ? 'none' : way.sidewalks, way: line.way });
     }
   }
+  const under = new Map(sk.roads.filter((r) => r.elevated).map((r) => [underWay(r).name, r]));
+  // elevated roads: the deck is a road of its own, over the street that took its place in the network,
+  // joined to the other roads only at its two ends (docs/design.md §4.6)
+  const decks: { i: number; deck: number }[] = [];
+  for (const r of sk.roads.filter((r) => r.elevated)) {
+    const way = skeletonWay(r);
+    const w = net.ways.push(way) - 1;
+    if (!nameIdx.has(way.name)) nameIdx.set(way.name, streetNames.push(way.name) - 1);
+    roads.push([way.width, flat(r.pts), nameIdx.get(way.name)!, way.lanes, way.oneway ? 1 : 0, 1, way.maxspeed, 2]);
+    kinds.push({ sidewalks: 'none', way: w });
+    decks.push({ i: roads.length - 1, deck: r.deck ?? DECK.height });
+  }
+  // each deck's ends on the junctions there (the clean-up can have moved a junction a few meters)
+  const ends: P[] = [];
+  roads.forEach((r, i) => {
+    if (r[7] === 2) return;
+    ends.push([r[1][0], r[1][1]], [r[1][r[1].length - 2], r[1][r[1].length - 1]]);
+  });
+  for (const { i } of decks) {
+    const f = roads[i][1];
+    for (const k of [0, f.length - 2]) {
+      const p: P = [f[k], f[k + 1]];
+      const near = ends.reduce((b, q) => (dist(q, p) < dist(b, p) ? q : b), ends[0]);
+      if (dist(near, p) > 15) throw new Error(`skeleton: the deck of ${streetNames[roads[i][2]]} ends on no junction`);
+      [f[k], f[k + 1]] = near;
+    }
+  }
   const pts = (f: number[]): P[] => {
     const out: P[] = [];
     for (let i = 0; i + 1 < f.length; i += 2) out.push([f[i], f[i + 1]]);
@@ -110,13 +138,21 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
       pts: pts(f),
       width,
       sidewalk: kinds[i].sidewalks === 'none' ? 0 : SIDEWALK,
+      over: roads[i][7] === 2,
       allowed: (p: P) => !water.wet(p, 1) && (kinds[i].sidewalks === 'all' || inBuilt(p)),
     })),
   );
 
   // the seafront: a sidewalk and a low wall between a shore road and the sea
   const front = seafront(
-    roads.map(([width, f, , , , , , bridge], i) => ({ pts: pts(f), width, bridge: bridge === 1 || kinds[i].sidewalks !== 'none' })),
+    roads.map(([width, f, , , , , , deck], i) => ({
+      pts: pts(f),
+      width,
+      bridge: deck === 1 || kinds[i].sidewalks !== 'none',
+      over: deck === 2,
+      // the street under a deck is narrower than the deck: the sea counts as near as it was for the deck
+      ...(under.has(streetNames[roads[i][2]]) ? { reach: 9 + (laneWidth(under.get(streetNames[roads[i][2]])!.lanes) - roads[i][0]) / 2 } : {}),
+    })),
     (p) => !water.onLand(p),
   );
   walks.push(...front.walks);
@@ -135,6 +171,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
   // ground at their ends
   // bridges span between the ground at their ends (0: no profile of their own)
   const roadY: (number[] | 0)[] = roads.map(() => 0);
+  const towers: Tower[] = [];
   if (ground) {
     // the districts on hills, rising gently from the flat ones (downtown, the neon district, the harbor)
     const ringsOf = (kinds: string[]) => sk.districts.filter((d) => kinds.includes(d.kind)).map((d) => d.ring);
@@ -154,6 +191,57 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
       roadY[i] = l.y.map((y) => Math.round(y * 100) / 100);
     });
     carve(ground, laid.map((l, k) => ({ pts: l.pts, y: l.y, half: roads[onGround[k]][0] / 2 })));
+
+    // the heights of the junctions, where decks and bridges meet the roads on the ground
+    const atNode = new Map<string, number>();
+    const key = ([x, z]: P) => `${r1(x)},${r1(z)}`;
+    for (const i of onGround) {
+      const ys = roadY[i];
+      if (ys) pts(roads[i][1]).forEach((p, k) => atNode.set(key(p), ys[k]));
+    }
+    const heightAt = (p: P) => atNode.get(key(p)) ?? ground.height(p[0], p[1]);
+    const ends = (line: P[]) => [heightAt(line[0]), heightAt(line[line.length - 1])] as const;
+    const laidOut = (i: number, l: { pts: P[]; y: number[] }) => {
+      roads[i][1] = flat(l.pts);
+      roadY[i] = l.y.map((y) => Math.round(y * 100) / 100);
+    };
+    // decks: up ramps from their ends to their height over the ground (the sea counts as 0)
+    for (const { i, deck } of decks) {
+      const line = pts(roads[i][1]);
+      const [yA, yB] = ends(line);
+      const prof = deckProfile(line, ([x, z]) => Math.max(ground.height(x, z), 0), yA, yB, deck);
+      // where the deck is still at grade (its ends), the ground is carved for it like for any road
+      const low: { pts: P[]; y: number[]; half: number }[] = [];
+      let run: { pts: P[]; y: number[]; half: number } | null = null;
+      prof.pts.forEach((p, k) => {
+        if (prof.y[k] - prof.natural[k] < 1.5) {
+          run ??= { pts: [], y: [], half: roads[i][0] / 2 };
+          run.pts.push(p);
+          run.y.push(prof.y[k]);
+        } else if (run) {
+          if (run.pts.length > 1) low.push(run);
+          run = null;
+        }
+      });
+      if (run && (run as { pts: P[] }).pts.length > 1) low.push(run);
+      carve(ground, low);
+      laidOut(i, simplifyProfile(prof));
+      const top = Math.max(...prof.y.map((y, k) => y - prof.natural[k]));
+      log(`  ${streetNames[roads[i][2]].padEnd(20)} elevated: ${top.toFixed(1)} m over the ground at most, ramps ${(DECK.grade * 100).toFixed(0)}%`);
+    }
+    // bridges over the sea arch to their clearance; cable-stayed ones get their towers
+    roads.forEach((road, i) => {
+      const way = net.ways[kinds[i].way];
+      if (road[7] !== 1 || way.clearance === undefined) return;
+      const line = pts(road[1]);
+      const [yA, yB] = ends(line);
+      const l = simplifyProfile(archProfile(line, yA, yB, way.clearance));
+      laidOut(i, l);
+      const span = l.pts.reduce((s, p, k) => (k ? s + dist(l.pts[k - 1], p) : 0), 0);
+      if (way.towers && span >= DECK.cableSpan)
+        for (const t of towersOn(l.pts, l.y, way.towers, DECK.tower)) towers.push([r1(t.p[0]), r1(t.p[1]), Math.round(t.angle * 1000) / 1000, Math.round(t.top * 10) / 10, i]);
+      log(`  ${way.name.padEnd(20)} arch over ${span.toFixed(0)} m of sea, ${Math.max(...l.y).toFixed(1)} m at its crest`);
+    });
     // the report, per skeleton road
     const byName = new Map<string, { climb: number; grade: number; cut: number; limit: number }>();
     let local = 0;
@@ -189,7 +277,10 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     ...sk.lakes.map((r, i) => place(sk.lakeNames[i] ?? 'Lake', middle(r), 'landmark')),
   ];
   // where the game starts, and the welcome sign ahead of it
-  const entry = sk.start ? startOn(roads.map(([width, f]) => ({ width, pts: pts(f) })), sk.start.pts, sk.start.sign, sk.start.side === 'left') : null;
+  // (on the road named by `on`, if given: the deck, not the street under it)
+  const startable = roads.map((r, i) => i).filter((i) => !sk.start?.on || streetNames[roads[i][2]] === sk.start.on);
+  const found = sk.start ? startOn(startable.map((i) => ({ width: roads[i][0], pts: pts(roads[i][1]) })), sk.start.pts, sk.start.sign, sk.start.side === 'left') : null;
+  const entry = found ? { ...found, start: [found.start[0], found.start[1], found.start[2], startable[found.start[3]]] as typeof found.start } : null;
   if (sk.start && !entry) throw new Error('skeleton: the start is on no road');
   const sea = water.seaPolygons();
   const route = initialRoute(roads, streetNames);
@@ -216,6 +307,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     boats,
     places,
     ...(entry ?? {}),
+    ...(towers.length ? { towers } : {}),
     land: sk.sea.slice(1).map(flat),
     // the built districts and Hot Springs: parks are not places one drives through by name
     districts: sk.districts.filter((d) => d.kind !== 'park').map((d): [string, number[]] => [d.name, flat(d.ring)]),

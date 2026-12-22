@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BRIDGES, ROADS, SEAWALL, STREETSCAPE } from '../config';
-import type { CityData } from '../types';
+import { type CityData, ELEVATED } from '../types';
 import type { ChannelMask } from './channels';
 import { append, drape, footHeight, groundOf, type Height, roadHeight } from './drape';
 import { flatPolygons, meshFromTriangles, ribbon, skirtQuads, toPoints, wallQuads } from './geometry';
@@ -151,7 +151,35 @@ export function seawallFootprints(walls: number[][]): number[][] {
   return out;
 }
 
-/** Bridges (OSM bridge=yes): a railing with a neon line on top and the deck seen from the bank. */
+/** The stretches of a deck's line where it stands at least half a meter over the ground. */
+function offTheGround(pts: THREE.Vector2[], height: (x: number, z: number) => number, terrain: Terrain): THREE.Vector2[][] {
+  const runs: THREE.Vector2[][] = [];
+  let run: THREE.Vector2[] = [];
+  const up = (p: THREE.Vector2) => height(p.x, p.y) - terrain.height(p.x, p.y) > 0.5;
+  for (let i = 0; i < pts.length; i++) {
+    if (i > 0) {
+      // every ~5 m, so a run starts near where the deck leaves the ground
+      const n = Math.max(1, Math.ceil(pts[i - 1].distanceTo(pts[i]) / 5));
+      for (let k = 1; k < n; k++) {
+        const p = pts[i - 1].clone().lerp(pts[i], k / n);
+        if (up(p)) run.push(p);
+        else if (run.length) {
+          if (run.length > 1) runs.push(run);
+          run = [];
+        }
+      }
+    }
+    if (up(pts[i])) run.push(pts[i]);
+    else if (run.length) {
+      if (run.length > 1) runs.push(run);
+      run = [];
+    }
+  }
+  if (run.length > 1) runs.push(run);
+  return runs;
+}
+
+/** Bridges (OSM bridge=yes) and elevated decks: a railing with a neon line on top and the deck seen from below. */
 export function createBridges(city: CityData, terrain = Terrain.flat): THREE.Group {
   const rail: number[] = [];
   const deck: number[] = [];
@@ -174,7 +202,17 @@ export function createBridges(city: CityData, terrain = Terrain.flat): THREE.Gro
     append(deck, drape(k, height));
     append(neon, drape(n, height));
   };
-  for (const [i, road] of city.roads.entries()) if (road[7]) add(road[0], toPoints(road[1]), neonRoad, roadHeight(road, terrain, city.roadY?.[i]));
+  for (const [i, road] of city.roads.entries()) {
+    if (!road[7]) continue;
+    const height = roadHeight(road, terrain, city.roadY?.[i]);
+    if (road[7] !== ELEVATED || !height) {
+      add(road[0], toPoints(road[1]), neonRoad, height);
+      continue;
+    }
+    // an elevated deck has its railings and slab only where it has left the ground: at its ends it
+    // runs at grade beside the street that turns aside from under it
+    for (const run of offTheGround(toPoints(road[1]), height, terrain)) add(road[0], run, neonRoad, height);
+  }
   for (const [w, flat, bridge] of city.foot) if (bridge) add(w, toPoints(flat), neonFoot, footHeight(flat, bridge, terrain));
 
   const side = THREE.DoubleSide;

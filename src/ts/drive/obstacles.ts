@@ -96,7 +96,18 @@ export function cityExtent(roads: Road[], margin = 0): Extent {
  * else, streets, sidewalks, squares and parks, is open. Pure geometry with no three.js, so it is
  * tested on its own.
  */
+/**
+ * Where an elevated deck covers a point: the deck's height and the first layer's under it (the
+ * street, the ground), or null (`Surface.overhead`).
+ */
+export type Overhead = (x: number, z: number) => { deck: number; below: number } | null;
+
+/** How decks act on a car (docs/design.md §4.6): what counts as being on one, and how low one may be to pass under. */
+export const DECKS = { on: 0.6, off: 1.5, headroom: 4.5 };
+
 export class Obstacles {
+  /** The elevated decks, for a car whose height is known (`free` with `y`). */
+  overhead: Overhead | null = null;
   private readonly polygons: Flat[] = [];
   private readonly boxes: number[] = [];
   private readonly polyGrid = new Map<string, number[]>();
@@ -146,8 +157,33 @@ export class Obstacles {
     this.moving.add(flat, radius);
   }
 
-  /** Whether a circle of radius `r` centered at (x, z) is clear of every obstacle. */
-  free(x: number, z: number, r: number): boolean {
+  /**
+   * Whether a circle of radius `r` centered at (x, z) is clear of every obstacle, for a car whose
+   * wheels are at height `y` (NaN: unknown, the first layer). Up on an elevated deck (where it stands
+   * more than `DECKS.off` m over the street) the car must stay on the deck, between its railings, and
+   * nothing below it counts; under one, a deck lower than `DECKS.headroom` m stops it.
+   */
+  free(x: number, z: number, r: number, y = NaN): boolean {
+    const deck = this.overhead && !Number.isNaN(y) ? this.overhead(x, z) : null;
+    if (deck && deck.deck - deck.below > DECKS.off) {
+      if (y >= deck.deck - DECKS.on) {
+        // on the deck: the circle's rim must be on it too
+        for (const [px, pz] of [
+          [x + r, z],
+          [x - r, z],
+          [x, z + r],
+          [x, z - r],
+        ])
+          if (!this.overhead!(px, pz)) return false;
+        return true;
+      }
+      if (deck.deck - deck.below < DECKS.headroom) return false;
+    }
+    return this.freeBelow(x, z, r);
+  }
+
+  /** `free` on the first layer: the ground, the streets and the bridges. */
+  private freeBelow(x: number, z: number, r: number): boolean {
     const { minX, maxX, minZ, maxZ } = this.extent;
     if (x - r < minX || x + r > maxX || z - r < minZ || z + r > maxZ) return false;
     // the hole is sampled at the center and four points on the rim
@@ -176,12 +212,13 @@ export class Obstacles {
  * The car's body as three circles along its length (rear, middle, front), each as wide as the car:
  * the pose (x, z, heading) is allowed when all three are clear.
  */
-export function carBody(obstacles: Obstacles, length: number, width: number): CarBounds {
+export function carBody(obstacles: Obstacles, length: number, width: number, level: { y: number } = { y: NaN }): CarBounds {
   const r = width / 2;
   const reach = length / 2 - r;
   return (x, z, heading) => {
     const fx = Math.cos(heading) * reach;
     const fz = Math.sin(heading) * reach;
-    return obstacles.free(x, z, r) && obstacles.free(x + fx, z + fz, r) && obstacles.free(x - fx, z - fz, r);
+    const y = level.y;
+    return obstacles.free(x, z, r, y) && obstacles.free(x + fx, z + fz, r, y) && obstacles.free(x - fx, z - fz, r, y);
   };
 }

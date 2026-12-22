@@ -1,3 +1,4 @@
+import { underLine } from './decks';
 import { CrossField } from './field';
 import { closestOnSegment, dist, inPolygon, length, lerp, type P } from './geom';
 import { Network, type Way } from './network';
@@ -68,7 +69,41 @@ export function skeletonWay(r: SkeletonRoad): Way {
     rank: RANK[r.kind],
     sidewalks: r.kind === 'avenue' ? 'district' : 'none',
     grade: LIMIT[r.kind],
+    ...(r.clearance !== undefined ? { clearance: r.clearance } : {}),
+    ...(r.towers !== undefined ? { towers: r.towers } : {}),
   };
+}
+
+/** The street at grade under an elevated road: two lanes with the deck's pillars in the middle, like a median. */
+export const UNDER = { lanes: 2, median: 1.6, maxspeed: 50 };
+
+/** The way of the street under an elevated road. */
+export function underWay(r: SkeletonRoad): Way {
+  return {
+    name: r.under ?? `${r.name} Underpass`,
+    lanes: UNDER.lanes,
+    width: laneWidth(UNDER.lanes) + UNDER.median,
+    oneway: false,
+    maxspeed: UNDER.maxspeed,
+    main: true,
+    rank: RANK.avenue,
+    // like the expressway it replaces: on the sea side the seafront walk and wall (walks.ts)
+    sidewalks: 'none',
+    grade: LIMIT.avenue,
+  };
+}
+
+/**
+ * The line of the street under an elevated road: beside the ramps on whichever side is more on
+ * dry land, under the deck in between (`underLine`).
+ */
+export function underPath(r: SkeletonRoad, dry: (p: P) => boolean): P[] {
+  const deckWidth = laneWidth(r.lanes);
+  const width = laneWidth(UNDER.lanes) + UNDER.median;
+  const right = underLine(r.pts, deckWidth, width, 1);
+  const left = underLine(r.pts, deckWidth, width, -1);
+  const dryShare = (line: P[]) => line.filter(dry).length;
+  return dryShare(right) >= dryShare(left) ? right : left;
 }
 
 /**
@@ -156,7 +191,12 @@ export function buildStreets(sk: Skeleton, random: () => number, names: () => st
   const addDry = (pts: P[], way: Way) => {
     for (const run of dryRuns(pts, dry)) net.addLine(run, way);
   };
-  for (const r of sk.roads) net.addLine(r.pts, skeletonWay(r));
+  // an elevated road leaves the network: the street under it takes its place, and the deck is added
+  // to the city as a road of its own, joined only at its ends (city.ts)
+  for (const r of sk.roads) {
+    if (r.elevated) net.addLine(underPath(r, dry), underWay(r));
+    else net.addLine(r.pts, skeletonWay(r));
+  }
   const built = sk.districts.filter((d) => d.kind !== 'park');
   if (!built.length) return net;
   const local = (kind: Exclude<DistrictKind, 'park'>, name: string, collector = false): Way => ({
@@ -206,7 +246,7 @@ export function buildStreets(sk: Skeleton, random: () => number, names: () => st
     return (Math.abs(Math.cos(angle - u)) > Math.SQRT1_2 ? g.across : g.along) * scale;
   };
   const kindAt = (pts: P[]) => districtAt(built, pts[Math.floor(pts.length / 2)]).kind as Exclude<DistrictKind, 'park'>;
-  const main = sk.roads.map((r) => r.pts);
+  const main = sk.roads.map((r) => (r.elevated ? underPath(r, dry) : r.pts));
   // collectors: few, long, from the main roads
   const collectors = traceStreets({ field, inside, spacing: spacing(COLLECTOR.spacing), roads: [...main, ...edges], min: COLLECTOR.min });
   for (const pts of collectors) addDry(pts, local(kindAt(pts), names().replace(/ (Street|Lane|Way)/, ' Avenue'), true));

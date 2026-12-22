@@ -21,6 +21,9 @@ export interface Way {
   sidewalks: 'all' | 'district' | 'none';
   /** Steepest grade allowed (rise over run, docs/design.md §4.6); local streets when absent. */
   grade?: number;
+  /** Over the sea: the arch's height at its middle, and towers per stretch (a cable-stayed bridge). */
+  clearance?: number;
+  towers?: number;
 }
 
 interface Edge {

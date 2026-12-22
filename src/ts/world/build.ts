@@ -4,10 +4,11 @@ import { ChannelMask, createChannels } from '../city/channels';
 import { createBridges, createParksAndWater, createSeawalls, createSidewalks, seawallFootprints, waterMaterial } from '../city/ground';
 import { maskArea, roadMask } from '../city/mask';
 import { createRoads } from '../city/roads';
+import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { SIDEWALK_REACH, Surface } from '../city/surface';
 import { createTerrain } from '../city/terrainMesh';
-import { CAR, DRIVE } from '../config';
+import { CAR, DRIVE, STRUCTURES } from '../config';
 import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
@@ -80,6 +81,9 @@ export async function buildWorld(
   const surface = new Surface(terrain, city.roads, city.foot, city.roadY);
   scene.add(createSidewalks(city, mask, terrain, terrain.isFlat ? null : (x, z) => surface.street(x, z, SIDEWALK_REACH)));
   scene.add(createBridges(city, terrain));
+  // the pillars under the decks, and the towers and cables of the cable-stayed bridges
+  const structures = createStructures(city, terrain);
+  scene.add(structures.group);
   scene.add(createSeawalls(city.seawalls ?? [], terrain));
   scene.add(createRoads(city.roads, terrain, city.roadY, surface));
   await progress('Planting the trees', 0.55);
@@ -93,7 +97,8 @@ export async function buildWorld(
   const trees = createTrees(city, blocked, terrain);
   scene.add(trees.mesh);
   await progress('Lighting the streets', 0.65);
-  const lamps = new StreetLamps(city.roads, blocked, surface);
+  // lamps on an elevated deck stand on it; the street under a deck has none where the deck is overhead
+  const lamps = new StreetLamps(city.roads, blocked, surface, surface.decks, (x, z) => surface.overhead(x, z, 3) !== null);
   scene.add(lamps.group);
   const crossings = createCrossings(city.cross, surface);
   scene.add(crossings.group);
@@ -135,10 +140,19 @@ export async function buildWorld(
   obstacles.addPoints(trees.trunks, CAR.trunkRadius);
   obstacles.addPoints(signals.poles, CAR.poleRadius);
   obstacles.addPoints(crossings.posts, CAR.poleRadius);
+  obstacles.addPoints(structures.posts, STRUCTURES.pillar.size * 0.75);
+  obstacles.addPoints(structures.legs, STRUCTURES.tower.leg * 0.75);
   if (welcome) obstacles.addPoints(welcome.posts, CAR.poleRadius);
   lamps.onPlace = (poles) => obstacles.setMoving(poles, CAR.poleRadius);
+  // the elevated decks: a car up on one keeps to it, one under it passes only where it is high enough
+  obstacles.overhead = (x, z) => {
+    const deck = surface.deck(x, z, 1);
+    return deck === null ? null : { deck, below: surface.height(x, z) };
+  };
+  const level = { y: NaN };
   const drive: DriveKit = {
-    bounds: carBody(obstacles, CAR.length, CAR.width),
+    bounds: carBody(obstacles, CAR.length, CAR.width, level),
+    level,
     finder: new RoadFinder(city.roads),
     roads: city.roads,
     names: city.streetNames,

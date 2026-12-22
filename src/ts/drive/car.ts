@@ -11,6 +11,7 @@ export interface CarInput {
 }
 
 /** Whether the car may stand at (x, z) facing `heading`: its whole body clear of obstacles (Phase D.5). */
+/** Whether the car may stand at (x, z) facing `heading` (on the layer it is on: see `carBody`). */
 export type CarBounds = (x: number, z: number, heading: number) => boolean;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));

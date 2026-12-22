@@ -1,11 +1,11 @@
-import type { Foot, Road } from '../types';
+import { ELEVATED, type Foot, type Road } from '../types';
 import { bridgeHeights, footbridgeHeight } from './drape';
 import type { Terrain } from './terrain';
 
 // What is under a point (docs/design.md §4.6): a road (level across, on its own profile), a bridge's
-// deck, or else the ground. The car drives on it and the props stand on it. Elevated roads and
-// tunnels (later steps) add their decks here, and the car's own height then picks between surfaces
-// stacked at one point.
+// deck, or else the ground; and, over them, the elevated decks (`ELEVATED` roads), a second layer.
+// The props stand on the first layer. The car drives on either: its own height picks between the
+// surfaces stacked at one point (`under`).
 
 /** Something with a height and a slope at every point: the ground (`Terrain`) or the `Surface`. */
 export interface Ground {
@@ -16,6 +16,8 @@ export interface Ground {
 interface Deck {
   flat: number[];
   half: number;
+  /** 0: on the ground (roads, bridges, footbridges); 1: an elevated deck, over them. */
+  layer: number;
   /** The deck's height at each point of `flat`; between points it changes evenly. */
   ys: number[];
 }
@@ -25,6 +27,9 @@ interface Near {
   deck: Deck;
   segs: number[];
 }
+
+/** A car (or anything going up a ramp) steps onto a surface up to this far above it, meters. */
+const STEP = 1;
 
 /** Grid cell size for finding the roads near a point, meters. */
 const CELL = 40;
@@ -46,14 +51,15 @@ export class Surface implements Ground {
     if (terrain.isFlat) return;
     roads.forEach((r, i) => {
       const ys = roadY[i];
-      if (ys) this.add(r[1], r[0], ys);
-      else if (r[7]) this.add(r[1], r[0], bridgeHeights(r[1], terrain));
+      const layer = r[7] === ELEVATED ? 1 : 0;
+      if (ys) this.add(r[1], r[0], ys, layer);
+      else if (r[7]) this.add(r[1], r[0], bridgeHeights(r[1], terrain), layer);
     });
-    for (const [w, flat, bridge] of foot) if (bridge) this.add(flat, w, new Array<number>(flat.length / 2).fill(footbridgeHeight(flat, terrain)));
+    for (const [w, flat, bridge] of foot) if (bridge) this.add(flat, w, new Array<number>(flat.length / 2).fill(footbridgeHeight(flat, terrain)), 0);
   }
 
-  private add(flat: number[], w: number, ys: number[]) {
-    const deck: Deck = { flat, half: w / 2 + 0.5, ys };
+  private add(flat: number[], w: number, ys: number[], layer: number) {
+    const deck: Deck = { flat, half: w / 2 + 0.5, ys, layer };
     const mine = new Map<string, Near>();
     // each segment is registered as far as a sidewalk beside it reaches (`street`), so the segment
     // nearest a point it covers or borders is always listed in the point's cell
@@ -77,9 +83,30 @@ export class Surface implements Ground {
     }
   }
 
-  /** Height of what is under (x, z): the roads or decks that cover the point (`deck`), else the ground. */
+  /** Height of what is under (x, z) on the first layer: the roads or bridges that cover the point (`deck`), else the ground. */
   height(x: number, z: number): number {
     return this.deck(x, z) ?? this.terrain.height(x, z);
+  }
+
+  /**
+   * Height of the surface under something at height `y` at (x, z): of the layers there (the first,
+   * and an elevated deck if one covers the point), the highest no more than `STEP` m above `y`, or
+   * the lowest if none is. A car on a deck keeps to the deck, one under it to the street; NaN (not
+   * known yet) takes the first layer.
+   */
+  under(x: number, z: number, y: number): number {
+    const low = this.height(x, z);
+    const high = this.deck(x, z, 1);
+    if (high === null || Number.isNaN(y)) return low;
+    return high <= y + STEP ? high : low;
+  }
+
+  /** Whether an elevated deck covers (x, z) at least `clear` m over the first layer (a car under it, or a lamp, would hit it). */
+  overhead(x: number, z: number, clear = 0): number | null {
+    const high = this.deck(x, z, 1);
+    if (high === null) return null;
+    const gap = high - this.height(x, z);
+    return gap > clear ? gap : null;
   }
 
   /**
@@ -88,7 +115,7 @@ export class Surface implements Ground {
    * the nearer the point is to its middle line and nothing at its edge. Every road drawn with this
    * meets the others without a step wherever they overlap, and the car drives on the same surface.
    */
-  deck(x: number, z: number): number | null {
+  deck(x: number, z: number, layer = 0): number | null {
     const list = this.cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
     if (!list) return null;
     let sum = 0;
@@ -96,6 +123,7 @@ export class Surface implements Ground {
     let only: number | null = null;
     let covering = 0;
     for (const n of list) {
+      if (n.deck.layer !== layer) continue;
       const at = nearest(n, x, z);
       if (at.d > n.deck.half) continue;
       covering++;
@@ -120,6 +148,8 @@ export class Surface implements Ground {
     let weights = 0;
     if (list)
       for (const n of list) {
+        // sidewalks are on the first layer: the decks over them do not lift them
+        if (n.deck.layer !== 0) continue;
         const at = nearest(n, x, z);
         const dd = Math.max(0, at.d - n.deck.half);
         if (dd >= reach) continue;
@@ -128,6 +158,20 @@ export class Surface implements Ground {
         weights += w;
       }
     return weights > 0 ? sum / weights : this.terrain.height(x, z);
+  }
+
+  /** The elevated decks as a `Ground` of their own (null where there is none): for what stands on them, like their lamps. */
+  get decks(): Ground {
+    return {
+      height: (x, z) => this.deck(x, z, 1) ?? this.height(x, z),
+      normal: (x, z) => {
+        const h = (px: number, pz: number) => this.deck(px, pz, 1) ?? this.height(px, pz);
+        const dx = h(x + 0.5, z) - h(x - 0.5, z);
+        const dz = h(x, z + 0.5) - h(x, z - 0.5);
+        const l = Math.hypot(dx, 1, dz);
+        return [-dx / l, 1 / l, -dz / l];
+      },
+    };
   }
 
   /** Unit normal of what is under (x, z), from heights 1 m around it. */

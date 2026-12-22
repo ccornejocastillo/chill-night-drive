@@ -17,7 +17,7 @@ function straight(length: number, x0 = 0, z = 0): Route {
   return new Route(flat, [[0, 'Test']], new Array(flat.length / 2).fill(0));
 }
 
-const kit: DriveKit = { bounds: () => true, finder: new RoadFinder([road]), roads: [road], names: ['Test'], surface: new Surface(Terrain.flat) };
+const kit: DriveKit = { bounds: () => true, finder: new RoadFinder([road]), roads: [road], names: ['Test'], surface: new Surface(Terrain.flat), level: { y: NaN } };
 
 /** A session on a 1 km route; the planner hands out straight routes and counts the calls. */
 function setup(over: Partial<SessionDeps> = {}) {

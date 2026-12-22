@@ -34,3 +34,30 @@ describe('Surface.deck', () => {
     expect(s.deck(0, 0)).toBeCloseTo(10, 5);
   });
 });
+
+describe('Surface with an elevated deck', () => {
+  // a street along x at 10 m, and a deck right over it at 20 m
+  const deckRoad: Road = [8, [-100, 0, 100, 0], 0, 2, 0, 0, 30, 2];
+  const s = new Surface(ground, [road([-100, 0, 100, 0]), deckRoad], [], [
+    [10, 10],
+    [20, 20],
+  ]);
+
+  it('keeps the streets and the deck apart', () => {
+    expect(s.height(0, 1)).toBeCloseTo(10, 5);
+    expect(s.deck(0, 1, 1)).toBeCloseTo(20, 5);
+  });
+
+  it('puts something on the layer its height is on', () => {
+    expect(s.under(0, 1, 20)).toBeCloseTo(20, 5);
+    expect(s.under(0, 1, 19.5)).toBeCloseTo(20, 5);
+    expect(s.under(0, 1, 10)).toBeCloseTo(10, 5);
+    expect(s.under(0, 1, NaN)).toBeCloseTo(10, 5);
+  });
+
+  it('measures the room under the deck', () => {
+    expect(s.overhead(0, 1)).toBeCloseTo(10, 5);
+    expect(s.overhead(0, 1, 12)).toBeNull();
+    expect(s.overhead(0, 50)).toBeNull();
+  });
+});

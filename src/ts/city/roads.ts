@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ROADS, WET } from '../config';
-import type { Road } from '../types';
+import { ELEVATED, type Road } from '../types';
 import { append, drape, roadHeight } from './drape';
 import { offsetLine, ribbon, skirtQuads, toPoints } from './geometry';
 import { Terrain } from './terrain';
@@ -93,7 +93,9 @@ export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (numbe
     const [w, flat, , lanes, oneway, main] = road;
     // where roads overlap (junctions) they share one blended surface, so none steps up onto another
     const own = roadHeight(road, terrain, roadY[r]);
-    const height = own && decks ? (x: number, z: number) => decks.deck(x, z) ?? own(x, z) : own;
+    // (an elevated deck blends only with the decks it meets, up on its own layer)
+    const layer = road[7] === ELEVATED ? 1 : 0;
+    const height = own && decks ? (x: number, z: number) => decks.deck(x, z, layer) ?? own(x, z) : own;
     const surface: number[] = [];
     const whiteHere: number[] = [];
     const yellowHere: number[] = [];

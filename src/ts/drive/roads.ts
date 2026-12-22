@@ -56,8 +56,8 @@ export class RoadFinder {
     return false;
   }
 
-  /** Index of the road whose centerline is nearest to (x, z) within `max` meters, or -1. */
-  nearest(x: number, z: number, max: number): number {
+  /** Index of the road whose centerline is nearest to (x, z) within `max` meters (of those `only` accepts), or -1. */
+  nearest(x: number, z: number, max: number, only: (road: number) => boolean = () => true): number {
     let best = -1;
     let bd = max * max;
     const reach = Math.ceil(max / CELL);
@@ -68,7 +68,7 @@ export class RoadFinder {
         for (const [r, k] of this.grid.get(`${cx + i},${cz + j}`) ?? []) {
           const f = this.roads[r][1];
           const d = segmentDistance2(x, z, f[k], f[k + 1], f[k + 2], f[k + 3]);
-          if (d < bd) {
+          if (d < bd && only(r)) {
             bd = d;
             best = r;
           }

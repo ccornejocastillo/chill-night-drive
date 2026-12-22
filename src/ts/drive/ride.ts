@@ -10,13 +10,17 @@ import type { Surface } from '../city/surface';
 export class Ride {
   private seat = NaN;
   private ahead = NaN;
+  /** The height of the surface under the seat, unsmoothed (NaN until placed): which layer the car is on. */
+  level = NaN;
 
   constructor(private readonly surface: Surface) {}
 
   /** Eye and look-at heights for a seat at (x, z) looking at (lx, lz). */
   place(x: number, z: number, lx: number, lz: number, dt: number): { eye: number; look: number } {
-    const s = this.surface.height(x, z);
-    const a = this.surface.height(lx, lz);
+    // the layer is the one the seat is on: on a deck the car keeps to the deck, under it to the street
+    const s = this.surface.under(x, z, this.seat);
+    const a = this.surface.under(lx, lz, this.seat);
+    this.level = s;
     const follow = (now: number, target: number, rate: number) =>
       Number.isNaN(now) || Math.abs(target - now) > DRIVE.rideJump ? target : now + (target - now) * Math.min(1, dt * rate);
     this.seat = follow(this.seat, s, DRIVE.rideSeat);
@@ -28,6 +32,7 @@ export class Ride {
   grade(x: number, z: number, heading: number): number {
     const fx = Math.cos(heading);
     const fz = Math.sin(heading);
-    return (this.surface.height(x + fx, z + fz) - this.surface.height(x - fx, z - fz)) / 2;
+    const y = this.seat;
+    return (this.surface.under(x + fx, z + fz, y) - this.surface.under(x - fx, z - fz, y)) / 2;
   }
 }
