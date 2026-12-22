@@ -3,7 +3,7 @@ import { INTRO } from '../config';
 /**
  * The card at the start (docs/design.md §5.7): how to drive, and the few keys worth knowing, in
  * one line each. It fades in once the loading screen is gone and fades out once the car has driven
- * `INTRO.drive` meters, the player switches to the autopilot, or `INTRO.last` seconds have passed.
+ * `INTRO.drive` meters or `INTRO.last` seconds have passed.
  */
 export class Intro {
   private shown = 0;
@@ -21,10 +21,10 @@ export class Intro {
     this.shown = now;
   }
 
-  /** Called every frame while the card is up: `driven` meters since the start, whether the player still drives. */
-  update(now: number, driven: number, driving: boolean) {
+  /** Called every frame while the card is up: `driven` meters since the start. */
+  update(now: number, driven: number) {
     if (this.gone || !this.shown) return;
-    if (driven > INTRO.drive || !driving || now - this.shown > INTRO.last * 1000) this.dismiss();
+    if (driven > INTRO.drive || now - this.shown > INTRO.last * 1000) this.dismiss();
   }
 
   dismiss() {

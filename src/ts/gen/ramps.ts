@@ -35,7 +35,7 @@ export const RAMP = {
   avenue: 9.5,
 };
 
-/** The way of a ramp: one lane, one way, off the autopilot's main roads. */
+/** The way of a ramp: one lane, one way, not a main road. */
 export function rampWay(name: string): Way {
   return { name, lanes: RAMP.lanes, width: RAMP.width, oneway: true, maxspeed: RAMP.maxspeed, main: false, rank: 1, sidewalks: 'none', grade: RAMP.grade };
 }

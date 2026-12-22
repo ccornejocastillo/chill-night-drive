@@ -69,11 +69,10 @@ This document describes what the game is, how it is built, and the order in whic
 │  │  ├─ scene/            # renderer, camera, sky, fog, lights, post-processing (bloom + grading)
 │  │  ├─ city/             # buildings, roads, sidewalks, parks, water/channels, bridges
 │  │  ├─ props/            # trees, lamps, traffic lights, crossings, signs, welcome sign, far city, mountains
-│  │  ├─ world/            # build.ts: a city into the scene, plus the planner and Drive's obstacles
-│  │  ├─ game/             # session.ts: mode, who drives, pause, clock, route chaining (no DOM, tested)
+│  │  ├─ world/            # build.ts: a city into the scene, plus the start and the car's obstacles
+│  │  ├─ game/             # session.ts: the player's car, pause, clock, fast travel (no DOM, tested)
 │  │  ├─ ui/               # hud.ts: top panel, shortcuts; loading.ts: loading screen; intro.ts: start card; minimap.ts: round map
-│  │  ├─ route/            # road graph, random routes, chaining, driving
-│  │  ├─ drive/            # Drive mode: car model, obstacles, controls, the player's pilot
+│  │  ├─ drive/            # car model, obstacles, controls, lanes, the player's pilot
 │  │  ├─ cockpit/          # cockpit SVG, steering wheel, needles, mirrors
 │  │  └─ screen/           # YouTube player and link parser (hidden for now, §5.6)
 │  └─ css/
@@ -172,13 +171,10 @@ Local meters around the median of the building centroids:
 The area is clipped to a radius `RAD = 1500 m`.
 
 ### 4.3 `city.json` format
-Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. In code, every positional entry is a named tuple type in `src/ts/types.ts` (for example `type Road = [width: number, flat: number[], nameIdx: number, lanes: number, oneway: 0 | 1, main: 0 | 1, maxspeed: number, deck: Deck, median?: number]`), so a wrong index is a type error.
+Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. Until 2026-12-22 every city also had the autopilot's initial route (`route`, `names`, `routeRoad`); the game no longer reads them, and the old OSM data (`data/santiago/`, `tools/build_city.py`) still carries them. In code, every positional entry is a named tuple type in `src/ts/types.ts` (for example `type Road = [width: number, flat: number[], nameIdx: number, lanes: number, oneway: 0 | 1, main: 0 | 1, maxspeed: number, deck: Deck, median?: number]`), so a wrong index is a type error.
 
 | Field | Shape | Description |
 |---|---|---|
-| `route` | flat | Initial route: the longest path in the main-road graph, resampled every 2 m and smoothed. |
-| `names` | `[[idx, name]]` | Street-name changes along `route`. |
-| `routeRoad` | `[roadIdx]` per sample | Which `roads` entry each route sample belongs to. |
 | `roads` | `[width, flat, nameIdx, lanes, oneway, main, maxspeed, deck, median?]` | Carriageways. Width is `lanes × 3.3 + 0.8` when lanes are tagged, otherwise a per-type default. `deck` is what the road stands on: `0` the ground, `1` a bridge, `2` an elevated deck on pillars, over the streets and joined to them at its ends and by its ramps (generated cities). It was `bridge` (0 or 1), so old data still reads. `median` (optional, generated cities) is a raised median between the two directions in meters, included in `width`: the lanes are painted and driven outside it. |
 | `streetNames` | `[string]` | Street names. |
 | `foot` | `[width, flat, bridge, isSidewalk]` | Paths, pedestrian streets, steps, footbridges. `isSidewalk = footway=sidewalk`. |
@@ -193,7 +189,7 @@ Coordinates are flat arrays (`flat = [x0, z0, x1, z1, …]`), rounded to 0.1 m. 
 | `pois` | `[x, z, angle, color]` | Signs snapped to the nearest facade. |
 | `lamps` | flat | Street lamps mapped in OSM. |
 | `signs` | `[x, z, angle, y, width, height, word, color, kind, flicker]` | Generated cities only (optional). Lit signs with a word: kind `0` a blade sticking out of a facade, the word top to bottom; `1` a panel on a roof edge. `angle` is the panel's width direction (as for `pois`), `y` its center height, `color` an index into the shop-sign palette, `flicker` `1` if it fails now and then. |
-| `start` | `[x, z, heading, road]` | Generated cities only (optional). Where the game starts: a point on the centerline of `roads[road]` and the heading the car faces along it (atan2(dz, dx)). The car stands in its lane. Without it, the car starts where the autopilot's first route starts. |
+| `start` | `[x, z, heading, road]` | Generated cities only (optional). Where the game starts: a point on the centerline of `roads[road]` and the heading the car faces along it (atan2(dz, dx)). The car stands in its lane. Without it, the car starts at the first point of `roads[0]`, facing along it. |
 | `welcome` | `[x, z, angle]` | With `start` (optional). The welcome sign ahead of the start: its foot, beside the road's edge, and the way its face looks (back towards the coming car). |
 | `places` | `[name, x, z, kind]` | Generated cities only (optional). Named places for the big map: `district`, `cove` (at its pier's end), `beach`, `landmark` (parks, lakes). |
 | `seawalls` | `[flat, …]` | Generated cities only (optional). Low walls along the seafront, between its sidewalk and the sea. |
@@ -291,9 +287,9 @@ It then carves the ground along every road (below), lakes and rivers.
   - The arched bridge is the same deck on taller pillars.
   - The tunnel is a lined tube with a row of warm sodium lights on the ceiling every 8 m (instanced, each streaking on the road), a dark concrete portal at each end and a light at each portal mouth. Its orange is the one warm accent in the city's cyan and red, kept dim.
 - **Driving.**
-  - The car's height comes from `Surface`, in both modes (the route follower too).
+  - The car's height comes from `Surface`.
   - The camera pitches with the road, smoothed over about 10 m, and keeps its 8° look down.
-  - In Drive mode, gravity along the slope adds or takes a little speed (half of the real value, so a hill is felt without stalling the car). Cruising in Relaxed mode ignores it.
+  - Gravity along the slope adds or takes a little speed (half of the real value, so a hill is felt without stalling the car).
   - Obstacles get a height range. The deck's railings stop only cars on the deck, the pillars only cars below, and the tunnel walls only cars inside. Ground steeper than 35% blocks the car off the road.
 - **Maps.** The big map gets a hillshade with a faint contour every 20 m, drawn once at load. Both maps draw elevated roads above everything with a dark outline, and tunnels dashed.
 - **Far lights.** The lamps of the mountain roads are drawn as small glowing points at any distance (one instanced mesh), so the switchbacks of Volcano Pass read as a lit zigzag on the dark volcano from the city.
@@ -390,34 +386,23 @@ It then carves the ground along every road (below), lakes and rivers.
     - heritage or short post on narrow streets
   - Mirrored by side so the arm points at the road.
   - Placed at half the road width plus the sidewalk; never on a carriageway or over a channel.
-  - Relaxed lights the current route. Drive lights every street within 240 m of the car (one lamp every 26 m, alternating sides, at most 500); each lamp has a fixed spot on its street, so moving on only adds lamps ahead and drops far ones in the fog. They are re-placed every 40 m.
+  - They light every street within 240 m of the car (one lamp every 26 m, alternating sides, at most 500); each lamp has a fixed spot on its street, so moving on only adds lamps ahead and drops far ones in the fog. They are re-placed every 40 m.
   - Amber sodium bulb with a light pool on the ground.
 - **Traffic lights:** 3D heads with painted faces from the `signals.webp` atlas (front, back, profile, pedestrian head and its profile).
   - One head per traffic direction, mounted in front of the pole.
   - A mast arm over the lanes on roads 10 m or wider.
   - The pedestrian head sits under the vehicle head, rotated 90°.
   - The cycle is 30 s: green 12, amber 3, red 15. Signals within 45 m form one intersection, and the cross street runs half a cycle out of phase.
-  - **Rule:** the car never runs a red. At ~85 m the intersection skips ahead to 3 s before green. Under 60 m the green is extended.
+  - The lights keep their own cycle: the car can meet a red. (Until 2026-12-22 the autopilot never ran one: signals ahead on its route skipped to green in time.)
 - **Crossings:**
   - signalized: two parallel lines plus a stop line on the approach half (full width on one-way roads)
   - zebra: stripes plus a blue sign on each side
   - marked without signals: the two lines only
 
-### 5.4 Routes and driving
-- **Graph:** primary, secondary, tertiary, trunk and link roads. Directed on one-way roads.
-- **Main component:** the strongly connected component over *states* (directed segments), with a turn limit (`MAINST`).
-- **Search:** state-based Dijkstra that forbids:
-  - turns over ~115°
-  - accumulated double turns (|sum| > 2 rad on segments under 45 m), which cause median U-turns
-- **Route choice:**
-  - Build ~14 candidates and pick at random among the 3 with the most trees (jacaranda ×3, palm ×1.6, plane ×1.2).
-  - The destination must allow driving on for more than 900 m, so the car never gets trapped in a corner.
-- **Chaining:** the next route is built 400 m before the end, with no seams. "New route" changes the path from the next intersection.
-- **Speed:**
-  - OSM limit of the current segment, looking 25 and 50 m ahead to slow down before a slower zone
-  - slows down for curves
-  - the car always drives at the limit; there is no manual speed control for now
-- **Camera:** at 1.15 m height, offset into the lane, with slight body roll, looking about 8° down at a point 16 m ahead (it looked slightly up until 2026-12, then level; the 80s cockpit's high dashboard hid the road). The steering wheel follows the curvature.
+### 5.4 Driving
+- **The player drives** (Phase D): arrows, WASD, the on-screen arrows or a gamepad (§5.7), on any street. The road's speed limit is a guide shown on the minimap, not a cap.
+- **Camera:** at 1.15 m height, with slight body roll, looking about 8° down at a point 16 m ahead (it looked slightly up until 2026-12, then level; the 80s cockpit's high dashboard hid the road). The steering wheel follows the steering.
+- **No autopilot** (since 2026-12-22). Until then the game also had **Relaxed** mode: an autopilot that drove endless routes over the main roads (a road graph, a turn-limited search, routes picked by their trees and chained with no seams), with "New route" and a switch between modes. It was removed once the player could drive anywhere: the game is about driving, and the planned routes did not follow the city's changes (an elevated road it marked and drove under, §8.2).
 
 ### 5.5 Cockpit (SVG 1376×768 coordinates)
 - **The car:** a 1980s Japanese sedan, left-hand drive (since 2026-12-16; before, a modern car with a touchscreen). Two Nano Banana images (§6): the cabin without its steering wheel, and the wheel alone, front on.
@@ -435,25 +420,23 @@ It then carves the ground along every road (below), lakes and rivers.
   - the gauges are backlit: a faint green glow over each dial, and the needles glow.
 
 ### 5.6 Minimap
-- **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`). On a touchscreen in Drive mode it moves left of the accelerate and brake buttons.
-- **What:** streets, parks and water within 200 m, heading up around the car in the middle, the route in yellow (Relaxed). N, E, S and W sit on the ring, turning with the map (N in red), so the player knows which way the city lies. The speed-limit sign sits on its rim; under it, the district the car is in (small, cyan, from `districts` in `city.json`; nothing in the countryside) and the current street name under it.
-- **Big map and fast travel** (`ui/bigmap.ts`): `N`, the panel's *Map* button or a click on the minimap opens the whole city, north up, with its districts, coves (at their piers) and landmarks named (`places` in `city.json`) and the car as a red arrow; the game pauses while it is open. Clicking a name, or any street, travels there behind a fade: in Drive mode onto the nearest street, in Relaxed onto the nearest main road, where the autopilot starts a new route. `N` or `Esc` closes it.
+- **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`). On a touchscreen it moves left of the accelerate and brake buttons.
+- **What:** streets, parks and water within 200 m, heading up around the car in the middle. N, E, S and W sit on the ring, turning with the map (N in red), so the player knows which way the city lies. The speed-limit sign sits on its rim; under it, the district the car is in (small, cyan, from `districts` in `city.json`; nothing in the countryside) and the current street name under it.
+- **Big map and fast travel** (`ui/bigmap.ts`): `N`, the panel's *Map* button or a click on the minimap opens the whole city, north up, with its districts, coves (at their piers) and landmarks named (`places` in `city.json`) and the car as a red arrow; the game pauses while it is open. Clicking a name, or any street, travels there behind a fade, onto the nearest street, stopped. `N` or `Esc` closes it.
 - **Why:** the cockpit is now a 1980s Japanese sedan (2026-12-16, §5.5), which has no touchscreen. The modern car screen with its Map and Music tabs is gone.
 - **Music (hidden for now):** the YouTube player lived on the car screen, so it is hidden until it has a new place, maybe the radio-cassette's display. The code stays (`screen/music.ts`, `link.ts`, `youtube.ts`) and its rules still apply when it comes back:
   - the link is pasted by the player and lasts for the visit; a playlist, a single video or a video inside a playlist;
   - the player stays visible, with no controls over the video; playback starts from a user action; minimum size 200×200 px.
 
 ### 5.7 Controls
-A loading screen (the city's name, a progress bar and the step being built) covers the game while the city loads, is built and its shaders compile, so nothing looks clickable while the page is too busy to answer. The game then opens in **Drive** (manual, Phase D), at the city's start (`start` in `city.json`): on the Bay Expressway just off the Long Bridge, stopped, heading into Downtown, with a lit "Welcome to Lowlight" sign by the road just ahead (`props/welcome.ts`, a panel drawn on a canvas, on two posts the car cannot drive through). A card at the top of the windshield (`ui/intro.ts`) says how to drive (the keys, or the on-screen arrows on a touch screen) and the few keys worth knowing; it fades away once the car has driven 250 m, the player switches to the autopilot, or after 25 s. The panel starts hidden (`H` or a tap brings it back); the player can switch to **Relaxed** (the autopilot) and back at any time with the panel's *Take the wheel* / *Autopilot* button or `M`. The shortcuts below are off until the city is loaded. (Until 2026-12-17 a dialog asked for the mode on entry; it came up before the city was ready, so its buttons did not answer for a while.)
+A loading screen (the city's name, a progress bar and the step being built) covers the game while the city loads, is built and its shaders compile, so nothing looks clickable while the page is too busy to answer. The game then opens with the player at the wheel (Phase D), at the city's start (`start` in `city.json`): on the Bay Expressway just off the Long Bridge, stopped, heading into Downtown, with a lit "Welcome to Lowlight" sign by the road just ahead (`props/welcome.ts`, a panel drawn on a canvas, on two posts the car cannot drive through). A card at the top of the windshield (`ui/intro.ts`) says how to drive (the keys, or the on-screen arrows on a touch screen) and the few keys worth knowing; it fades away once the car has driven 250 m or after 25 s. The panel starts hidden (`H` or a tap brings it back). The shortcuts below are off until the city is loaded. (Until 2026-12-17 a dialog asked for the mode on entry; it came up before the city was ready, so its buttons did not answer for a while. Until 2026-12-22 `R` started a new route and `M` switched to the autopilot.)
 
 | Input | Action |
 |---|---|
-| Arrows or WASD (Drive) | ↑ accelerate · ↓ brake, then reverse · ← → steer |
-| On-screen arrows (Drive, touch screens) | ◀ ▶ bottom left, ▲ ▼ bottom right; several fingers at once |
-| Gamepad (Drive) | left stick or d-pad steer · right trigger accelerate · left trigger brake, then reverse |
+| Arrows or WASD | ↑ accelerate · ↓ brake, then reverse · ← → steer |
+| On-screen arrows (touch screens) | ◀ ▶ bottom left, ▲ ▼ bottom right; several fingers at once |
+| Gamepad | left stick or d-pad steer · right trigger accelerate · left trigger brake, then reverse |
 | Space | Pause |
-| R | New route (Relaxed) |
-| M | Switch mode: take the wheel (Relaxed) · autopilot (Drive) |
 | L | Rain: start a shower now, or end the current one |
 | N or a click on the minimap | Big map: click a place or a street to travel there; N or Esc closes it |
 | H or tap on the scene | Show / hide the panel |
@@ -538,6 +521,7 @@ Goal: let the player drive the car, as an alternative to the autopilot. Phase 5 
 4. On-screen arrows for touch screens (left/right on one side, up/down on the other, semi-transparent, only on touch devices) and gamepad support (Gamepad API).
 5. Collisions. The car goes anywhere: streets, sidewalks, squares and parks. What stops it: building footprints and ponds (polygons), tree trunks and the poles of signals, lamps and zebra signs (circles), channels (except under bridges) and the end of the map (the box around every street). Our own geometry, no physics engine: the body is three circles as wide as the car along its length, and every move checks them, turned. A glancing touch (within 30° of the motion) slides along the obstacle, losing speed; a real hit is a soft bump: the car stops, bounces back at 15% of its speed (at most 1.5 m/s) and the camera nods forward a little. No damage, no score. Known: a few short OSM streets run into or under buildings (about 0.5% of all street length), and those parts are blocked like any building.
 6. Switch mode without reloading: a *Take the wheel* / *Autopilot* button in the panel, or `M`. Relaxed → Drive: the player takes the car where the autopilot has it, at the same speed, with no jump. Drive → Relaxed: the planner starts a route on the nearest street within 80 m that goes the car's way (`Planner.from`), and the car moves onto it behind a short fade.
+7. Drive only (2026-12-22): Relaxed mode, the autopilot, its routes and the mode switch are removed (§5.4). The route code (`src/ts/route/`, `gen/route.ts`) and the route fields of `city.json` went with it; the traffic lights' green-ahead, the minimap's yellow route and the lamps along a route too.
 
 ### Phase C · Our own city
 Goal: a fictional city designed for the game, instead of a crop of a real one (decided 2026-12-02, see §8.1). Why: control of the mood (long avenues, a curved coast road, a neon district), streets designed for driving (no awkward corners or tight L-turns), size and density we choose, complete data (every street has a speed limit, every building a height), and a closed street network: the OSM crop cuts every street that crosses its edge, so the car can reach the end of a street and find nothing.
@@ -554,10 +538,10 @@ The city is still a `city.json` (§4.3), so every game system works unchanged. S
    - **Buildings** (`fill.ts`): both sides of every street, in the style of the district behind them (downtown towers, narrow neon shops, houses and some apartment blocks, harbor warehouses, a house now and then in the countryside), then the inside of the blocks along the district's grid. Nothing overlaps a street, its sidewalk, the water or another building. Shop signs on street-facing facades, most of all in the neon district.
    - **Trees, by biome** (`BIOMES` in `config.ts`; ten species in `trees.webp`, the second row added 2026-12-16 from a Nano Banana sheet (straight trunks, no exposed roots), keyed by distance to the chroma green so the bamboo keeps its color, and night-tinted like the cabin): within ~160 m of the sea fan and coconut palms and Japanese black pines, with a row of palms along the inland edge of each beach; woods in the parks, mostly conifers with some black pines and zelkovas; street trees in residential and downtown districts, one species per block (planes and zelkovas downtown; planes, zelkovas, generic trees, jacarandas and cherries in the residential districts; cherries in bloom, jacarandas and bamboo in Hot Springs).
    - **Seafront** (`walks.ts`, `seafront`): wherever a road without sidewalks runs with the sea a few meters past its edge, a 3 m sidewalk on that side and a low concrete wall (0.9 m, a faint light line on top) along its outer edge, between the street and the water (`seawalls`); the car hits the wall. Bridges keep their railings instead.
-   - **The rest:** sidewalks (as the OSM pipeline cuts them), traffic lights and signalized crossings on every arm of the junctions of main roads (and of avenues with local streets downtown, at most one every 150 m), the sea as quads along each coast as far as the next land, lakes and rivers, and the initial route. Lamps are placed by the game along every street, as for any city.
+   - **The rest:** sidewalks (as the OSM pipeline cuts them), traffic lights and signalized crossings on every arm of the junctions of main roads (and of avenues with local streets downtown, at most one every 150 m), the sea as quads along each coast as far as the next land, lakes and rivers (and, until 2026-12-22, the autopilot's initial route). Lamps are placed by the game along every street, as for any city.
    - Not yet: the railway, beaches, elevation (the expressway and the volcano are flat for now, step 5).
 3. **Closed network, tested** (done: `src/ts/gen/check.ts`). A check over the street graph as the game reads it (roads meet where they share a vertex): no dead ends and every point reachable from every other, respecting one-way streets. `npm run generate` fails if it does not hold, and a test runs it on the committed `data/lowlight/city.json` (Santiago fails it: the OSM crop cuts streets at its edge). Beyond the ring there is sea, hills or a wall of dark buildings, never the end of the world.
-4. **First city** (done, 2026-12-16). Lowlight, generated whole (its built districts cover about 4 km², less than the Santiago crop), is the city the game loads. Santiago is no longer played (no selector, no URL parameter); its data stays in `data/santiago/` as a reference. With it the on-screen OSM credit went too. Tuning it by driving it in both modes goes on.
+4. **First city** (done, 2026-12-16). Lowlight, generated whole (its built districts cover about 4 km², less than the Santiago crop), is the city the game loads. Santiago is no longer played (no selector, no URL parameter); its data stays in `data/santiago/` as a reference. With it the on-screen OSM credit went too. Tuning it by driving it goes on.
 5. **Later:** the neon district (its own lights and signs), and elevation: a tunnel, roads over roads, hills. Elevation is a change to the `city.json` format (today the city is flat, §9), so it gets its own design first (§4.6).
    - **Neon district** (done, `props/neon.ts`; `signs` and `garlands` in `city.json`): blade signs out of most facades, a generic English word written top to bottom (BAR, HOTEL, KARAOKE…, no brands), readable from both sides along the street, with a pool of light on the sidewalk and a streak on the wet road; lit panels on the roofs of the taller buildings, facing the street; about one sign in eight fails now and then (off for a beat, a stutter), on the game clock; strings of bulbs across the narrow streets, hung between facades. Downtown gets a few blades and roof signs too. The words are drawn at load time into a canvas atlas (one cell per word), one instanced draw call per kind of sign.
    - **Beaches and coves** (done, `gen/coast.ts`, `props/boats.ts`): the skeleton's `beach` lines are snapped to the coast and become sand `width` meters inland (`beach` in `city.json`), where nothing is built and no local street runs; its `pier` lines become footbridges over the water (`foot` with `bridge`), with lanterns along both railings. Small fishing boats are moored along each pier and a few lie at anchor off its end (`boats`): dark hulls with lit cabin windows and a masthead light, rocking on the swell, every light streaking on the water. Lowlight has a beach and a pier at each of its three coves.
@@ -605,7 +589,6 @@ Lowlight has no elevated road for now: the three versions tried in §4.6 step 2 
 ## 9. Known issues
 - Relief: the ground has slopes and the Long Bridge arches (§4.6 steps 1–2), but there is no tunnel yet.
 - Road widths without `lanes` are approximate, so some sidewalks or trees can look slightly off.
-- Some chained routes are short in areas with few avenues.
 - YouTube is blocked in the Claude preview.
 - Music is hidden while the cockpit changes (§5.6). When it comes back, its player must meet YouTube's 200×200 px minimum, which the old car screen did not.
 - Viña del Mar exists only as an old export; it needs a new Overpass export and the current pipeline.

@@ -9,7 +9,7 @@
   pointer-events: none;
 }
 #minimap[hidden] { display: none; }
-/* on a touchscreen in Drive mode, the accelerate and brake buttons take the corner: move left of them */
+/* on a touchscreen, the accelerate and brake buttons take the corner: move left of them */
 #arrows:not([hidden]) ~ #minimap { right: calc(max(14px, env(safe-area-inset-right)) + 64px + 18px); }
 #minimap .map { position: relative; width: var(--size); height: var(--size); }
 #minimap canvas {

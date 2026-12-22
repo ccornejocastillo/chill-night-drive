@@ -85,11 +85,6 @@ export type Boat = [x: number, z: number, angle: number, length: number];
 export type TerrainData = [x0: number, z0: number, cell: number, cols: number, rows: number, dh: number[]];
 
 export interface CityData {
-  route: Flat;
-  /** Street-name changes along `route`: [sample index, name]. */
-  names: [index: number, name: string][];
-  /** Index into `roads` for each `route` sample. */
-  routeRoad: number[];
   roads: Road[];
   streetNames: string[];
   foot: Foot[];
@@ -110,7 +105,7 @@ export interface CityData {
   garlands?: Garland[];
   boats?: Boat[];
   places?: Place[];
-  /** Where the game starts (generated cities); without it the car starts on the autopilot's first route. */
+  /** Where the game starts (generated cities); without it the car starts at the first road's start. */
   start?: Start;
   /** The welcome sign ahead of the start (with `start`). */
   welcome?: Welcome;

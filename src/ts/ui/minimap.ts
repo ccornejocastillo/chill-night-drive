@@ -1,5 +1,4 @@
 import { MINIMAP } from '../config';
-import type { Route } from '../route/route';
 import { type CityData, ELEVATED, type Flat } from '../types';
 
 /** Polyline (or closed polygon) of a flat coordinate list, in meters. */
@@ -14,7 +13,7 @@ function pathOf(flat: Flat, close = false, into = new Path2D()): Path2D {
 
 /**
  * The minimap (docs/design.md §5.6): a round map in the lower right corner, like in a video game.
- * The streets around the car turn around it (heading up), the route is in yellow; under the circle,
+ * The streets around the car turn around it (heading up); under the circle,
  * the district and the current street name, and on its rim the speed limit and the compass points N, E, S and W.
  */
 export class Minimap {
@@ -32,8 +31,6 @@ export class Minimap {
   /** Roads batched by stroke width (rounded to 1 m), minor and main apart. */
   private readonly roads: { width: number; main: boolean; over: boolean; path: Path2D }[] = [];
   private readonly rivers: { width: number; path: Path2D }[] = [];
-  private routePath = new Path2D();
-  private route: Route | null = null;
   /** Canvas pixels per CSS pixel. */
   private density = 1;
   /** The map's diameter, CSS pixels. */
@@ -114,27 +111,6 @@ export class Minimap {
     this.lastDraw = -Infinity;
   }
 
-  /** Redraws the map around the car on a route (Relaxed mode): throttled, with the route in yellow. */
-  update(now: number, route: Route, s: number, limit: number) {
-    if (route !== this.route) {
-      this.route = route;
-      const flat: Flat = [];
-      for (const p of route.points) flat.push(p.x, p.y);
-      this.routePath = pathOf(flat);
-    }
-    const p = route.at(s);
-    this.show(now, p.x, p.y, route.heading(s), route.nameAt(s), limit);
-  }
-
-  /** Redraws the map around a car with no route (Drive mode). */
-  updateFree(now: number, x: number, z: number, heading: number, name: string, limit: number) {
-    if (this.route) {
-      this.route = null;
-      this.routePath = new Path2D();
-    }
-    this.show(now, x, z, heading, name, limit);
-  }
-
   /** The district at (x, z), or '' outside every one (the countryside, the woods). */
   private areaAt(x: number, z: number): string {
     for (const d of this.districts) {
@@ -149,7 +125,8 @@ export class Minimap {
     return '';
   }
 
-  private show(now: number, x: number, z: number, heading: number, name: string, limit: number) {
+  /** Redraws the map around the car (throttled): `name` is the street under it, `limit` its speed limit. */
+  update(now: number, x: number, z: number, heading: number, name: string, limit: number) {
     if (name !== this.lastName) {
       this.lastName = name;
       this.nameEl.textContent = name;
@@ -214,11 +191,6 @@ export class Minimap {
       ctx.lineWidth = Math.max(minW, r.width * 0.8);
       ctx.stroke(r.path);
     }
-    ctx.strokeStyle = c.route;
-    ctx.globalAlpha = 0.9;
-    ctx.lineWidth = (3.5 * d) / k;
-    ctx.stroke(this.routePath);
-    ctx.globalAlpha = 1;
     ctx.restore();
 
     // the car: a white arrow in the middle

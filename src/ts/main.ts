@@ -1,16 +1,14 @@
 // Entry point (docs/design.md §7): wires the stage, the cockpit, the panel and the city together
 // and runs the frame loop. The endless night drive through Lowlight from inside the car: the
-// game opens in Drive (arrows or WASD, on any street) once the loading screen is done, and the
-// player can switch to Relaxed (the autopilot) and back at any time. The game's state lives in game/session.ts, the city in world/build.ts.
+// player drives (arrows or WASD, on any street) once the loading screen is done. The game's state
+// lives in game/session.ts, the city in world/build.ts.
 
 import * as THREE from 'three';
 import { loadCity } from './city/load';
 import { Cockpit } from './cockpit/cockpit';
 import { LOOKS, type LookName } from './config';
 import { bindKeyboard, bindTouchArrows, combine, isTouchScreen, Pad, readGamepads } from './drive/controls';
-import type { Mode } from './drive/pilot';
 import { Session } from './game/session';
-import { Driver } from './route/driver';
 import { farCull } from './city/tiles';
 import { cabinLight } from './cockpit/light';
 import { Distance } from './scene/distance';
@@ -88,29 +86,18 @@ const hud = new Hud(
       hud.setPaused(session.paused);
       redraw();
     },
-    newRoute() {
-      if (session?.newRoute()) redraw();
-    },
-    switchMode() {
-      if (session?.switchMode(stage.camera.position)) redraw();
-    },
     rain() {
       weather.toggle();
       redraw();
     },
     map() {
-      if (!session?.mode || !bigMap || !world) return;
+      const car = session?.manual?.car;
+      if (!session || !car || !bigMap || !world) return;
       if (bigMap.isOpen) return bigMap.close();
-      const car = session.manual?.car;
-      const d = session.driver;
-      const p = car ? { x: car.x, z: car.z } : (() => {
-        const q = d.route.at(d.s);
-        return { x: q.x, z: q.y };
-      })();
       pausedBeforeMap = session.paused;
       session.paused = true;
       hud.setPaused(true);
-      bigMap.open({ ...p, heading: car ? car.heading : d.route.heading(d.s) }, !session.manual);
+      bigMap.open({ x: car.x, z: car.z, heading: car.heading });
     },
   },
   stage.renderer.domElement,
@@ -148,16 +135,10 @@ function fadeThrough(swap: () => void) {
   }, 850);
 }
 
-/** Starts the game in Drive mode once the city is built. */
+/** Starts the game once the city is built: the car stands at the city's start. */
 function startSession(w: World): Session {
-  const s = new Session({
-    driver: new Driver(w.firstRoute, w.drive.roads, w.drive.surface),
-    planner: w.planner,
-    drive: w.drive,
-    input: playerInput,
-    fade: fadeThrough,
-  });
-  s.choose('drive', w.start ?? undefined);
+  const s = new Session({ drive: w.drive, input: playerInput, fade: fadeThrough });
+  s.start(w.start);
   return s;
 }
 
@@ -200,7 +181,8 @@ const forward = new THREE.Vector3();
 
 /** Puts the world in step with the car: camera, cockpit, minimap, traffic lights, lamps and failing neon signs. */
 function follow(s: Session, w: World, now: number, dt: number) {
-  const pilot = s.pilot;
+  const pilot = s.manual;
+  if (!pilot) return;
   pilot.placeCamera(stage.camera, dt);
   const shown = s.running ? dt : 0;
   const cam = stage.camera;
@@ -208,26 +190,16 @@ function follow(s: Session, w: World, now: number, dt: number) {
   const light = cabinLight(w.lamps.bulbs, cam.position.x, cam.position.z, forward.x, forward.z);
   w.neon.update(s.clock);
   w.boats.update(s.clock);
-  const manual = s.manual;
-  if (manual) {
-    const { car } = manual;
-    const road = w.drive.roads[manual.road];
-    cockpit.update(shown, pilot.steer, pilot.speed * 3.6, pilot.limit, light);
-    minimap?.updateFree(now, car.x, car.z, car.heading, road ? (w.drive.names[road[2]] ?? '') : '', pilot.limit);
-    // traffic lights keep their real cycle: nothing turns green for the player
-    w.signals.update(now, s.clock, null, 0);
-    w.lamps.around(car.x, car.z);
-  } else {
-    const d = s.driver;
-    cockpit.update(shown, pilot.steer, pilot.speed * 3.6, Infinity, light);
-    minimap?.update(now, d.route, d.s, pilot.limit);
-    w.signals.update(now, s.clock, d.route, d.s);
-    w.lamps.follow(d.route);
-  }
+  const { car } = pilot;
+  const road = w.drive.roads[pilot.road];
+  cockpit.update(shown, pilot.steer, pilot.speed * 3.6, pilot.limit, light);
+  minimap?.update(now, car.x, car.z, car.heading, road ? (w.drive.names[road[2]] ?? '') : '', pilot.limit);
+  // traffic lights keep their own cycle: nothing turns green for the player
+  w.signals.update(now, s.clock);
+  w.lamps.around(car.x, car.z);
 }
 
 let last = performance.now();
-let shownMode: Mode | null = null;
 
 /**
  * Drawn frames in the last second, and the time spent in script over them: once a second the work
@@ -285,12 +257,8 @@ function tick(now: number) {
   hud.setRaining(weather.raining);
   if (session && world) {
     session.step(dt);
-    if (session.mode && session.mode !== shownMode) {
-      shownMode = session.mode;
-      hud.showMode(shownMode, session.canSwitch);
-    }
     const car = session.manual?.car;
-    intro.update(now, car && world.start ? Math.hypot(car.x - world.start.x, car.z - world.start.z) : 0, !!car);
+    intro.update(now, car ? Math.hypot(car.x - world.start.x, car.z - world.start.z) : 0);
     // while the view stands still (paused, or loading), the cockpit and minimap do too
     if (running || framesToDraw > 0) follow(session, world, now, dt);
   }

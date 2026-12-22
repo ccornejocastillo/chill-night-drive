@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { SIGNALS, WET } from '../config';
 import type { Ground } from '../city/surface';
 import { Terrain } from '../city/terrain';
-import type { Route } from '../route/route';
 import type { Flat, Signal } from '../types';
 import { seeded } from './random';
 import { radialTexture } from './textures';
@@ -104,8 +103,8 @@ type Head = { x: number; y: number; z: number; face: number; signal: number; gro
  * Traffic lights (docs/design.md §5.3). Each OSM signal gets one head per traffic direction, on a
  * pole at the right of the incoming cars and, on wide roads, also hanging from a mast arm over the
  * lanes; pedestrian heads sit lower on the same poles, facing across the road. The 30 s cycle is
- * shared per intersection, with the cross street half a cycle out of phase. The car never runs a
- * red: signals ahead on the route turn green in time (the timing lives in `SignalTiming`).
+ * shared per intersection, with the cross street half a cycle out of phase (the timing lives in
+ * `SignalTiming`).
  */
 export class TrafficSignals {
   readonly group = new THREE.Group();
@@ -272,11 +271,10 @@ export class TrafficSignals {
     for (const mesh of [this.lenses, this.pedStop, this.pedWalk]) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
-  /** Advances the lights (throttled). `t` is the clock in seconds; the route keeps the way ahead green. */
-  update(now: number, t: number, route: Route | null, s: number) {
+  /** Advances the lights (throttled). `t` is the clock in seconds. */
+  update(now: number, t: number) {
     if (now - this.lastUpdate < SIGNALS.updateMs) return;
     this.lastUpdate = now;
-    if (route) this.timing.clearAhead(t, route, s);
     this.paint(t);
   }
 }

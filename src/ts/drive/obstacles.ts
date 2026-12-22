@@ -90,7 +90,7 @@ export function cityExtent(roads: Road[], margin = 0): Extent {
 }
 
 /**
- * What the car can hit in Drive mode (docs/design.md §7, Phase D.5): building footprints and water
+ * What the car can hit (docs/design.md §7, Phase D.5): building footprints and water
  * (ponds, lakes, the sea) as polygons, trunks and poles as small circles, holes in the ground
  * (channels) and the end of the map. Water and holes are open where a bridge spans them. Everything
  * else, streets, sidewalks, squares and parks, is open. Pure geometry with no three.js, so it is
@@ -115,7 +115,7 @@ export class Obstacles {
   /** Which polygons are water (open on a bridge). */
   private readonly wet: boolean[] = [];
   private readonly fixed = new Points();
-  /** Points that move with the car (the street lamps around it in Drive mode), replaced as a whole. */
+  /** Points that move with the car (the street lamps around it), replaced as a whole. */
   private moving = new Points();
 
   constructor(
