@@ -69,7 +69,7 @@ let pausedBeforeMap = false;
 
 /**
  * While paused (and while loading) the 3D view stands still, so it is drawn only for a short
- * while after something changes it (pausing, a resize, a new route) and the canvas keeps the last
+ * while after something changes it (pausing, a resize, a trip) and the canvas keeps the last
  * frame; the cockpit and the minimap stand still with it. Nothing is drawn while nothing moves.
  */
 const SETTLE_FRAMES = 30;
@@ -77,6 +77,9 @@ let framesToDraw = SETTLE_FRAMES;
 const redraw = () => {
   framesToDraw = SETTLE_FRAMES;
 };
+// a lost WebGL context (a GPU reset, a driver update) is restored by three.js, but the restored
+// canvas is blank: draw it again, or it stays black while the game is paused
+stage.renderer.domElement.addEventListener('webglcontextrestored', redraw);
 
 const hud = new Hud(
   {
