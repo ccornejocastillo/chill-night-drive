@@ -23,7 +23,7 @@ import { createWelcome } from '../props/welcome';
 import { Planner } from '../route/planner';
 import { laneOffset } from '../route/driver';
 import { Route } from '../route/route';
-import type { CityData, Road } from '../types';
+import { type CityData, ELEVATED, type Road } from '../types';
 
 /**
  * Reports a step of the build (`label`, with `done` of the way, 0…1) and resolves once the browser
@@ -98,7 +98,20 @@ export async function buildWorld(
   scene.add(trees.mesh);
   await progress('Lighting the streets', 0.65);
   // lamps on an elevated deck stand on it; the street under a deck has none where the deck is overhead
-  const lamps = new StreetLamps(city.roads, blocked, surface, surface.decks, (x, z) => surface.overhead(x, z, 3) !== null);
+  // where a ramp leaves an elevated road the two share a surface: neither puts a lamp in the other's lanes
+  const elevated = city.roads.flatMap(([w, f, , , , , , deck], i) => (deck === ELEVATED ? [{ i, f, half: w / 2 }] : []));
+  const onOtherDeck = (x: number, z: number, road: number) =>
+    elevated.some(({ i, f, half }) => {
+      if (i === road) return false;
+      for (let k = 0; k + 3 < f.length; k += 2) {
+        const dx = f[k + 2] - f[k];
+        const dz = f[k + 3] - f[k + 1];
+        const t = Math.max(0, Math.min(1, ((x - f[k]) * dx + (z - f[k + 1]) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(f[k] + dx * t - x, f[k + 1] + dz * t - z) < half + 0.3) return true;
+      }
+      return false;
+    });
+  const lamps = new StreetLamps(city.roads, blocked, surface, surface.decks, (x, z) => surface.overhead(x, z, 3) !== null, onOtherDeck);
   // a lamp's reflection lies on the viewer's own road only when both are on the same layer
   lamps.streaks.viewLayer = (x, y, z) => {
     const deck = surface.deck(x, z, 1);

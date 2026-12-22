@@ -6,7 +6,8 @@ import { fill, SIDEWALK, type Street } from './fill';
 import { dist, inPolygon, lerp, type P } from './geom';
 import { carve, GRADE, naturalTerrain, profiles, riverProfile, settleTowns, simplifyProfile, steepest } from './relief';
 import { initialRoute } from './route';
-import type { Skeleton } from './skeleton';
+import { deckWithRamps, heightOn, type Interchange, interchanges, RAMP, rampPieces, rampProfile, rampsAt, rampWay } from './ramps';
+import type { Skeleton, SkeletonRoad } from './skeleton';
 import { buildStreets, laneWidth, skeletonWay, underWay } from './streets';
 import { junctionControls } from './traffic';
 import { startOn } from './start';
@@ -82,6 +83,10 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     coast: (p, max) => water.nearestCoast(p, max),
     height: ground ? (x, z) => ground.height(x, z) : null,
   });
+  // interchanges on the elevated roads: where they are, with the streets cut back where their ramps come down
+  const plans = new Map<SkeletonRoad, Interchange[]>();
+  for (const r of sk.roads.filter((r) => r.elevated && r.ramps))
+    plans.set(r, interchanges(r.pts, r.deck ?? DECK.height, underWay(r).name, net, r.ramps!, RAMP.avenue));
   const built = sk.districts.filter((d) => d.kind !== 'park');
   const inBuilt = (p: P) => built.some((d) => inPolygon(p, d.ring));
 
@@ -105,14 +110,14 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
   const under = new Map(sk.roads.filter((r) => r.elevated).map((r) => [underWay(r).name, r]));
   // elevated roads: the deck is a road of its own, over the street that took its place in the network,
   // joined to the other roads only at its two ends (docs/design.md §4.6)
-  const decks: { i: number; deck: number }[] = [];
+  const decks: { i: number; deck: number; r: SkeletonRoad }[] = [];
   for (const r of sk.roads.filter((r) => r.elevated)) {
     const way = skeletonWay(r);
     const w = net.ways.push(way) - 1;
     if (!nameIdx.has(way.name)) nameIdx.set(way.name, streetNames.push(way.name) - 1);
     roads.push([way.width, flat(r.pts), nameIdx.get(way.name)!, way.lanes, way.oneway ? 1 : 0, 1, way.maxspeed, 2]);
     kinds.push({ sidewalks: 'none', way: w });
-    decks.push({ i: roads.length - 1, deck: r.deck ?? DECK.height });
+    decks.push({ i: roads.length - 1, deck: r.deck ?? DECK.height, r });
   }
   // each deck's ends on the junctions there (the clean-up can have moved a junction a few meters)
   const ends: P[] = [];
@@ -134,6 +139,28 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     for (let i = 0; i + 1 < f.length; i += 2) out.push([f[i], f[i + 1]]);
     return out;
   };
+  // the ramps of each interchange: one-way roads from the deck to the junction and back, in pieces by
+  // what they stand on (the ground, a low bridge over the water, or elevated like the deck)
+  const ramps: { i: number; u: number[]; junction: P; deck: number }[] = [];
+  for (const { i, deck, r } of decks) {
+    const plan = plans.get(r);
+    if (!plan?.length) continue;
+    const line = pts(roads[i][1]);
+    const all = plan.flatMap((ic) => rampsAt(line, ic, deck, (p) => water.onLand(p)).map((ramp) => ({ ramp, ic })));
+    roads[i][1] = flat(deckWithRamps(line, all.map((a) => a.ramp)));
+    for (const { ramp, ic } of all) {
+      const way = rampWay(ramp.name);
+      const w = net.ways.push(way) - 1;
+      if (!nameIdx.has(way.name)) nameIdx.set(way.name, streetNames.push(way.name) - 1);
+      for (const piece of rampPieces(ramp, (p) => water.wet(p, RAMP.width / 2))) {
+        roads.push([way.width, flat(piece.pts), nameIdx.get(way.name)!, way.lanes, 1, 0, way.maxspeed, piece.deck]);
+        kinds.push({ sidewalks: 'none', way: w });
+        ramps.push({ i: roads.length - 1, u: piece.u, junction: ic.p, deck: i });
+      }
+    }
+    log(`  ${streetNames[roads[i][2]].padEnd(20)} interchanges at ${plan.map((ic) => `${ic.avenue} (${ic.s.toFixed(0)} m)`).join(', ')}`);
+  }
+  const isRamp = new Set(ramps.map((r) => r.i));
 
   const walks = sidewalks(
     roads.map(([width, f], i) => ({
@@ -179,7 +206,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     const ringsOf = (kinds: string[]) => sk.districts.filter((d) => kinds.includes(d.kind)).map((d) => d.ring);
     settleTowns(ground, ringsOf(['residential']), ringsOf(['downtown', 'neon', 'harbor']));
     carve(ground, sk.rivers.map((r) => ({ ...riverProfile(ground, r.pts), half: r.width / 2 })));
-    const onGround = roads.map((r, i) => i).filter((i) => roads[i][7] === 0);
+    const onGround = roads.map((r, i) => i).filter((i) => roads[i][7] === 0 && !isRamp.has(i));
     const solved = profiles(
       ground,
       onGround.map((i) => ({ pts: pts(roads[i][1]), grade: net.ways[kinds[i].way].grade ?? GRADE.local, half: roads[i][0] / 2 })),
@@ -231,6 +258,17 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
       const top = Math.max(...prof.y.map((y, k) => y - prof.natural[k]));
       log(`  ${streetNames[roads[i][2]].padEnd(20)} elevated: ${top.toFixed(1)} m over the ground at most, ramps ${(DECK.grade * 100).toFixed(0)}%`);
     }
+    // ramps: from their junction's height up to the deck's surface; on the ground, carved like any road
+    const rampCarve: { pts: P[]; y: number[]; half: number }[] = [];
+    for (const { i, u, junction, deck } of ramps) {
+      const line = pts(roads[i][1]);
+      const deckLine = pts(roads[deck][1]);
+      const deckY = roadY[deck] as number[];
+      const y = rampProfile(u, heightAt(junction), line.map((p) => heightOn(deckLine, deckY, p)));
+      roadY[i] = y.map((v) => Math.round(v * 100) / 100);
+      if (roads[i][7] === 0) rampCarve.push({ pts: line, y, half: roads[i][0] / 2 });
+    }
+    carve(ground, rampCarve);
     // bridges over the sea arch to their clearance; cable-stayed ones get their towers
     roads.forEach((road, i) => {
       const way = net.ways[kinds[i].way];

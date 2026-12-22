@@ -135,11 +135,13 @@ class Boxes {
  */
 function medians(city: CityData, lanes: Lanes): THREE.BufferGeometry | null {
   const { median: m } = STRUCTURES;
-  const decks = city.roads.flatMap(([w, f, , , , , , deck]) => (deck === ELEVATED ? [{ walk: new Walk(f), half: w / 2 }] : []));
+  const decks = city.roads.flatMap(([, f, , , , , , deck]) => (deck === ELEVATED ? [new Walk(f)] : []));
+  // right under a deck's middle line, where the pillars stand on the island (not where the street
+  // runs beside the deck or tucks under it)
   const under = (x: number, z: number) =>
-    decks.some(({ walk, half }) => {
+    decks.some((walk) => {
       const p = walk.point(walk.nearest(x, z));
-      return Math.hypot(p.x - x, p.z - z) < half;
+      return Math.hypot(p.x - x, p.z - z) < m.within;
     });
   const pos: number[] = [];
   const quad = (a: number[], b: number[], c: number[], d: number[]) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);

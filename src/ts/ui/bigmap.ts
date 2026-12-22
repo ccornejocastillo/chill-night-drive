@@ -18,8 +18,9 @@ export interface Stop {
 export function nearestStreet(city: Pick<CityData, 'roads'>, x: number, z: number, mainOnly: boolean, reach: number): Stop | null {
   let best: Stop | null = null;
   let bestD = reach;
-  for (const [, f, , , , main] of city.roads) {
-    if (mainOnly && !main) continue;
+  for (const [, f, , , , main, , deck] of city.roads) {
+    // never onto an elevated road: the car would land under it, on the street below
+    if ((mainOnly && !main) || deck === ELEVATED) continue;
     for (let i = 0; i + 3 < f.length; i += 2) {
       const [ax, az, bx, bz] = [f[i], f[i + 1], f[i + 2], f[i + 3]];
       const dx = bx - ax;

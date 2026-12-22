@@ -345,6 +345,27 @@ export class Network {
     }
   }
 
+  /**
+   * Removes the streets other than way `keep` that meet at `node` (a junction on that way), back to
+   * the nearest junction along each: a street that met it there now ends at its previous crossing.
+   */
+  cutBranches(node: number, keep: number): void {
+    const gone = new Set<Edge>();
+    const degree = (n: number) => this.edges.filter((e) => !gone.has(e) && (e.a === n || e.b === n)).length;
+    for (const e of this.edges) {
+      if (gone.has(e) || e.way === keep || (e.a !== node && e.b !== node)) continue;
+      gone.add(e);
+      // walk away from the junction while what is left is a dead end
+      for (let n = e.a === node ? e.b : e.a; degree(n) === 1; ) {
+        const next = this.edges.find((x) => !gone.has(x) && (x.a === n || x.b === n))!;
+        gone.add(next);
+        n = next.a === n ? next.b : next.a;
+      }
+    }
+    for (const e of gone) e.alive = false;
+    this.edges = this.liveEdges;
+  }
+
   /** Gives the edges `list` (indices into the edges, as `polylines` lists them) a different way. */
   setWay(list: number[], way: Way): void {
     let w = this.ways.indexOf(way);

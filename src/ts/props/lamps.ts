@@ -122,6 +122,8 @@ export class StreetLamps {
     private readonly decks: Ground = terrain,
     /** Where an elevated deck is overhead: the streets under it get no lamps there. */
     private readonly underDeck: (x: number, z: number) => boolean = () => false,
+    /** Whether (x, z) is on an elevated road other than `road` (where a ramp leaves the deck): no lamp there. */
+    private readonly onOtherDeck: (x: number, z: number, road: number) => boolean = () => false,
   ) {
     const n = LAMPS.max;
     const base = new THREE.PlaneGeometry(1, 1);
@@ -240,6 +242,7 @@ export class StreetLamps {
         d = road[0] / 2 - 0.4;
         x = px + rx * d * side;
         z = pz + rz * d * side;
+        if (this.onOtherDeck(x, z, r)) x = z = NaN;
       }
       for (let k = 0; k < 3 && !elevated && !this.underDeck(px, pz); k++, d += 3) {
         const cx = px + rx * d * side;

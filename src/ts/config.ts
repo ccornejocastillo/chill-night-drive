@@ -296,9 +296,10 @@ export const STRUCTURES = {
   /**
    * Raised medians under elevated decks (where the pillars stand): `height` m over the road, reaching
    * `sink` m below it, built in `step` m pieces, open within `gap` m of a street meeting the road, on
-   * roads whose median is at least twice `minHalf` m wide.
+   * roads whose median is at least twice `minHalf` m wide, where the road's middle line is within
+   * `within` m of the deck's.
    */
-  median: { height: 0.2, sink: 0.3, step: 2, gap: 2, minHalf: 1, color: 0x4a5266 },
+  median: { height: 0.2, sink: 0.3, step: 2, gap: 2, minHalf: 1, within: 0.5, color: 0x4a5266 },
   /** A cable-stayed bridge's towers: two legs beside the deck, two cross beams, a red light on top and a lit strip up each leg. */
   tower: { leg: 3, gap: 1.5, beam: 2.5, light: 0.9, lightColor: 0xff2a3a, strip: 0.3, stripColor: 0x8fdcff, stripGain: 0.55, color: 0x1c2230 },
   /** Cables every `spacing` m along the deck, hung `step` m apart down the tower from `topGap` under its top, none within `endGap` m of the bridge's ends. */
