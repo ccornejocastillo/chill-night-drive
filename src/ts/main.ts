@@ -51,7 +51,11 @@ const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.wi
 const distance = new Distance();
 stage.scene.add(distance.group);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
-const film = new Film($('grain'), $('vignette'), look.film);
+// `?overlays=0` drops the layers the browser blends over the whole screen (the grain, the vignette
+// and the cockpit's glints and sweeps), to measure what compositing them costs on a given machine
+const overlays = params.get('overlays') !== '0';
+if (!overlays) document.body.classList.add('no-overlays');
+const film = new Film($('grain'), $('vignette'), overlays ? look.film : null);
 // rain comes and goes at random
 const weather = new Weather();
 const rain = new Rain();
