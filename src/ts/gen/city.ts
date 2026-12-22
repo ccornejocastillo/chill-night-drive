@@ -281,15 +281,28 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
       roads[i][1] = flat(l.pts);
       roadY[i] = l.y.map((y) => Math.round(y * 100) / 100);
     };
-    // decks: up ramps from their ends to their height over the ground (the sea counts as 0); an end
-    // on no road on the ground (a skyway's fork, the high end of a bridge) is as high as the highest
-    // deck meeting there
-    const high = new Map<string, number>();
+    // decks: up ramps from their ends to their height over the ground (the sea counts as 0). An end
+    // on no road on the ground (a skyway's fork, the high end of a bridge) is high: on a point of a
+    // deck already laid (the skyway a spur forks off) it takes that deck's height there, else it is
+    // as high as the highest deck ending there. Decks with no high end are laid first.
+    const endsOf = (i: number) => [pts(roads[i][1])[0], pts(roads[i][1])[roads[i][1].length / 2 - 1]];
+    const high = new Set<string>();
+    const tops = new Map<string, number>();
     for (const { i, deck } of decks)
-      for (const p of [pts(roads[i][1])[0], pts(roads[i][1])[roads[i][1].length / 2 - 1]])
-        if (!atNode.has(key(p))) high.set(key(p), Math.max(high.get(key(p)) ?? -Infinity, Math.max(ground.height(p[0], p[1]), 0) + deck));
-    for (const [k, y] of high) atNode.set(k, y);
-    for (const { i, deck } of decks) {
+      for (const p of endsOf(i))
+        if (!atNode.has(key(p))) {
+          high.add(key(p));
+          tops.set(key(p), Math.max(tops.get(key(p)) ?? -Infinity, Math.max(ground.height(p[0], p[1]), 0) + deck));
+        }
+    const highEnds = (i: number) => endsOf(i).filter((p) => high.has(key(p))).length;
+    const laidDecks: number[] = [];
+    for (const { i, deck } of [...decks].sort((a, b) => highEnds(a.i) - highEnds(b.i))) {
+      for (const p of endsOf(i)) {
+        if (!high.has(key(p)) || atNode.has(key(p))) continue;
+        const on = laidDecks.find((j) => pts(roads[j][1]).some((q) => key(q) === key(p)));
+        atNode.set(key(p), on === undefined ? tops.get(key(p))! : (roadY[on] as number[])[pts(roads[on][1]).findIndex((q) => key(q) === key(p))]);
+      }
+      laidDecks.push(i);
       const line = pts(roads[i][1]);
       const [yA, yB] = ends(line);
       const prof = deckProfile(line, ([x, z]) => Math.max(ground.height(x, z), 0), yA, yB, deck, { a: high.has(key(line[0])), b: high.has(key(line[line.length - 1])) });
