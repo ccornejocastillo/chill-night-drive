@@ -8,9 +8,9 @@ import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { SIDEWALK_REACH, Surface } from '../city/surface';
 import { createTerrain } from '../city/terrainMesh';
-import { CAR, DRIVE, STRUCTURES } from '../config';
+import { CAMERA, CAR, DRIVE, STRUCTURES } from '../config';
 import type { DriveKit } from '../game/session';
-import { carBody, cityExtent, Obstacles } from '../drive/obstacles';
+import { carBody, cityExtent, DECKS, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
 import { createCrossings } from '../props/crossings';
 import { StreetLamps } from '../props/lamps';
@@ -99,6 +99,11 @@ export async function buildWorld(
   await progress('Lighting the streets', 0.65);
   // lamps on an elevated deck stand on it; the street under a deck has none where the deck is overhead
   const lamps = new StreetLamps(city.roads, blocked, surface, surface.decks, (x, z) => surface.overhead(x, z, 3) !== null);
+  // a lamp's reflection lies on the viewer's own road only when both are on the same layer
+  lamps.streaks.viewLayer = (x, y, z) => {
+    const deck = surface.deck(x, z, 1);
+    return deck !== null && y - CAMERA.eyeHeight >= deck - DECKS.on ? 1 : 0;
+  };
   scene.add(lamps.group);
   const crossings = createCrossings(city.cross, surface);
   scene.add(crossings.group);

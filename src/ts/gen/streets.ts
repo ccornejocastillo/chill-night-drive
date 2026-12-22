@@ -75,7 +75,7 @@ export function skeletonWay(r: SkeletonRoad): Way {
 }
 
 /** The street at grade under an elevated road: two lanes with the deck's pillars in the middle, like a median. */
-export const UNDER = { lanes: 2, median: 1.6, maxspeed: 50 };
+export const UNDER = { lanes: 2, median: 3, maxspeed: 50 };
 
 /** The way of the street under an elevated road. */
 export function underWay(r: SkeletonRoad): Way {

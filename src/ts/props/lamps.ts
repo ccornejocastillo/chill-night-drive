@@ -254,7 +254,8 @@ export class StreetLamps {
         return;
       }
       this.offset.setXYZ(i, x, ground.height(x, z), z);
-      poles.push(x, z);
+      // a lamp on a deck stops nothing: a car on the deck keeps between its edges, and one under it never reaches it
+      if (!elevated) poles.push(x, z);
       this.size.setXYZ(i, w, type.height, flip ? 1 - type.pole : type.pole);
       this.uv.setXYZ(i, flip ? type.u1 : type.u0, flip ? type.u0 : type.u1, type.v1);
       // a light pool on the ground under each bulb; the arm reaches towards the road
@@ -269,7 +270,7 @@ export class StreetLamps {
         const under = ground.height(bx, bz);
         tilt.setFromUnitVectors(up, normal.set(...ground.normal(bx, bz))).multiply(q);
         m.compose(pos.set(bx, under + LAMPS.pool.height, bz), tilt, scale.set(size, 1, size));
-        this.streaks.set(pools, bx, foot + fy * type.height - under, bz, WET.lampColor, 99, under);
+        this.streaks.set(pools, bx, foot + fy * type.height - under, bz, WET.lampColor, 99, under, elevated ? 1 : 0);
         this.bulbs.push(bx, foot + fy * type.height, bz);
         this.pools.setMatrixAt(pools++, m);
       }

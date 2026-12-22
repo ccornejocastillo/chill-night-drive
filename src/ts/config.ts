@@ -278,7 +278,21 @@ export const STRUCTURES = {
    * width), one every `spacing` m under an elevated road and every `bridgeSpacing` m under a bridge
    * (none between a cable-stayed bridge's towers), where the deck stands `minClear` m or more over the ground.
    */
-  pillar: { spacing: 30, bridgeSpacing: 50, size: 1.8, capDepth: 1.4, capThick: 2.2, capWidth: 0.85, minClear: 3, color: 0x1a1f2b },
+  pillar: {
+    spacing: 30,
+    bridgeSpacing: 50,
+    size: 1.8,
+    capDepth: 1.4,
+    capThick: 2.2,
+    capWidth: 0.85,
+    minClear: 3,
+    /** How far a pillar may move along the deck (m, tried in this order) and off its middle line, to keep off the lanes below. */
+    shifts: [0, 3, -3, 6, -6, 9, -9],
+    maxAside: 5,
+    /** Room a pillar keeps from a lane's edge (m); it may also stand in a median at least this much wider than itself. */
+    margin: 0.5,
+    color: 0x1a1f2b,
+  },
   /** A cable-stayed bridge's towers: two legs beside the deck, two cross beams, a red light on top and a lit strip up each leg. */
   tower: { leg: 3, gap: 1.5, beam: 2.5, light: 0.9, lightColor: 0xff2a3a, strip: 0.3, stripColor: 0x8fdcff, stripGain: 0.55, color: 0x1c2230 },
   /** Cables every `spacing` m along the deck, hung `step` m apart down the tower from `topGap` under its top, none within `endGap` m of the bridge's ends. */

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BRIDGES, STRUCTURES } from '../config';
-import { type CityData, ELEVATED, type Flat } from '../types';
+import { type CityData, ELEVATED, type Flat, type Road } from '../types';
 import { lineHeight } from './drape';
 import type { Terrain } from './terrain';
 
@@ -49,6 +49,50 @@ class Walk {
     return s;
   }
 }
+
+/**
+ * The carriageways on the ground, to keep pillars off their lanes: a pillar may stand beside a
+ * street, or in its median where the median is wide enough (the street under an elevated road),
+ * but not on a lane or in a junction.
+ */
+class Lanes {
+  private readonly grid = new Map<string, number[]>();
+  /** Per segment: ax, az, bx, bz, half the width, half the median. */
+  private readonly segs: number[] = [];
+
+  constructor(roads: Road[]) {
+    for (const [w, f, , lanes, , , , deck] of roads) {
+      if (deck === ELEVATED) continue;
+      // the median is what the width has beyond its lanes (3.3 m each and 0.8 m of edges)
+      const median = lanes > 0 ? Math.max(0, w - (lanes * 3.3 + 0.8)) : 0;
+      for (let i = 0; i + 3 < f.length; i += 2) {
+        const n = this.segs.length / 6;
+        this.segs.push(f[i], f[i + 1], f[i + 2], f[i + 3], w / 2, median / 2);
+        const pad = w / 2 + LANES_CELL;
+        for (let cx = Math.floor((Math.min(f[i], f[i + 2]) - pad) / LANES_CELL); cx <= Math.floor((Math.max(f[i], f[i + 2]) + pad) / LANES_CELL); cx++)
+          for (let cz = Math.floor((Math.min(f[i + 1], f[i + 3]) - pad) / LANES_CELL); cz <= Math.floor((Math.max(f[i + 1], f[i + 3]) + pad) / LANES_CELL); cz++) {
+            const k = `${cx},${cz}`;
+            (this.grid.get(k) ?? this.grid.set(k, []).get(k)!).push(n);
+          }
+      }
+    }
+  }
+
+  /** Whether a pillar `r` m in half-width at (x, z) keeps `margin` m off every lane (half that in a median). */
+  clear(x: number, z: number, r: number, margin: number): boolean {
+    const { segs } = this;
+    for (const n of this.grid.get(`${Math.floor(x / LANES_CELL)},${Math.floor(z / LANES_CELL)}`) ?? []) {
+      const [ax, az, bx, bz, half, median] = segs.slice(n * 6, n * 6 + 6);
+      const dx = bx - ax;
+      const dz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      const d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+      if (d < half + r + margin && d > median - r - margin / 2) return false;
+    }
+    return true;
+  }
+}
+const LANES_CELL = 20;
 
 /** Boxes as instances of one unit cube (its base at 0), each placed, turned about the vertical and scaled. */
 class Boxes {
@@ -99,6 +143,7 @@ export function createStructures(city: CityData, terrain: Terrain): { group: THR
     list.push(new Walk(city.roads[road][1]).nearest(x, z));
   }
 
+  const lanes = new Lanes(city.roads);
   city.roads.forEach((road, i) => {
     const ys = city.roadY?.[i];
     if (!road[7] || !ys) return;
@@ -108,18 +153,37 @@ export function createStructures(city: CityData, terrain: Terrain): { group: THR
     const spacing = road[7] === ELEVATED ? pillar.spacing : pillar.bridgeSpacing;
     const span = towersOf.get(i);
     const [from, to] = span && span.length > 1 ? [Math.min(...span) - 10, Math.max(...span) + 10] : [Infinity, -Infinity];
+    // a pillar off the deck's middle line (to keep off a street's lanes) still stands under its cap
+    const reach = Math.min(pillar.maxAside, (w * pillar.capWidth - pillar.size) / 2);
     for (let s = spacing / 2; s < walk.length; s += spacing) {
-      if (s > from && s < to) continue;
-      const { x, z, dx, dz } = walk.point(s);
+      // where the pillar can stand: near its place along the deck, as near the middle as the lanes below allow
+      let spot: { x: number; z: number; o: number; s: number } | null = null;
+      for (const ds of pillar.shifts) {
+        const at = s + ds;
+        if ((at > from && at < to) || at < 0 || at > walk.length) continue;
+        const { x, z, dx, dz } = walk.point(at);
+        for (let k = 0; k <= 2 * Math.floor(reach); k++) {
+          const o = (k % 2 ? 1 : -1) * Math.ceil(k / 2);
+          const px = x - dz * o;
+          const pz = z + dx * o;
+          if (lanes.clear(px, pz, pillar.size / 2, pillar.margin)) {
+            spot = { x: px, z: pz, o, s: at };
+            break;
+          }
+        }
+        if (spot) break;
+      }
+      if (!spot) continue;
+      const { x, z, dx, dz } = walk.point(spot.s);
       const deck = height(x, z);
-      const ground = terrain.height(x, z);
+      const ground = terrain.height(spot.x, spot.z);
       if (deck - ground < pillar.minClear) continue;
       const angle = Math.atan2(dz, dx);
       const capTop = deck - BRIDGES.deckDepth;
       const capBottom = capTop - pillar.capDepth;
-      columns.add(x, ground - 0.5, z, angle, pillar.size, capBottom - ground + 0.5, pillar.size);
+      columns.add(spot.x, ground - 0.5, spot.z, angle, pillar.size, capBottom - ground + 0.5, pillar.size);
       caps.add(x, capBottom, z, angle, pillar.capThick, pillar.capDepth, w * pillar.capWidth);
-      posts.push(x, z);
+      posts.push(spot.x, spot.z);
     }
   });
 
