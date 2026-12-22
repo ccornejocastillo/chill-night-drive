@@ -530,6 +530,8 @@ export const DRIVE = {
   /** On slopes (docs/design.md §4.6): how fast the seat and the look-ahead follow the road (per second), a height jump taken at once (m), and the share of gravity along the slope Drive mode feels. */
   rideSeat: 14,
   rideLook: 5,
+  /** The point looked at is never higher or lower than this grade from the seat (past a deck's edge it would be the ground, or a deck below). */
+  rideLookGrade: 0.15,
   rideJump: 4,
   gravity: 0.5,
   /** Ground steeper than this (rise over run) stops the car off the road. */

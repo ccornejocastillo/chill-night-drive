@@ -19,7 +19,10 @@ export class Ride {
   place(x: number, z: number, lx: number, lz: number, dt: number): { eye: number; look: number } {
     // the layer is the one the seat is on: on a deck the car keeps to the deck, under it to the street
     const s = this.surface.under(x, z, this.seat);
-    const a = this.surface.under(lx, lz, this.seat);
+    // ahead, the road the car is on: past a deck's edge, or over a spiral's lower turn, the surface
+    // there is far below, and the view would dive at it
+    const reach = Math.hypot(lx - x, lz - z) * DRIVE.rideLookGrade;
+    const a = Math.min(s + reach, Math.max(s - reach, this.surface.under(lx, lz, this.seat)));
     this.level = s;
     const follow = (now: number, target: number, rate: number) =>
       Number.isNaN(now) || Math.abs(target - now) > DRIVE.rideJump ? target : now + (target - now) * Math.min(1, dt * rate);
