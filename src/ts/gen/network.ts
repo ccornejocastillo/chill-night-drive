@@ -24,6 +24,8 @@ export interface Way {
   /** Over the sea: the arch's height at its middle, and towers per stretch (a cable-stayed bridge). */
   clearance?: number;
   towers?: number;
+  /** A raised median between the two directions, meters (included in `width`). */
+  median?: number;
 }
 
 interface Edge {

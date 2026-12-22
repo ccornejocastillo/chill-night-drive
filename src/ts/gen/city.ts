@@ -96,7 +96,9 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     // a bridge reaches past the water by half the road's width, so a road crossing a river at a
     // slant is on the bridge across its whole width
     for (const part of splitWet(line.pts, (p) => water.wet(p, way.width / 2 + 1))) {
-      roads.push([way.width, flat(part.pts), nameIdx.get(way.name)!, way.lanes, way.oneway ? 1 : 0, way.main ? 1 : 0, way.maxspeed, part.wet ? 1 : 0]);
+      const road: Road = [way.width, flat(part.pts), nameIdx.get(way.name)!, way.lanes, way.oneway ? 1 : 0, way.main ? 1 : 0, way.maxspeed, part.wet ? 1 : 0];
+      if (way.median) road.push(way.median);
+      roads.push(road);
       kinds.push({ sidewalks: part.wet ? 'none' : way.sidewalks, way: line.way });
     }
   }

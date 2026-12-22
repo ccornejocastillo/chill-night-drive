@@ -83,6 +83,7 @@ export function underWay(r: SkeletonRoad): Way {
     name: r.under ?? `${r.name} Underpass`,
     lanes: UNDER.lanes,
     width: laneWidth(UNDER.lanes) + UNDER.median,
+    median: UNDER.median,
     oneway: false,
     maxspeed: UNDER.maxspeed,
     main: true,

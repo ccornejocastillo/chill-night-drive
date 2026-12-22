@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BRIDGES, STRUCTURES } from '../config';
-import { type CityData, ELEVATED, type Flat, type Road } from '../types';
+import { type CityData, ELEVATED, type Flat, type Road, roadMedian } from '../types';
 import { lineHeight } from './drape';
 import type { Terrain } from './terrain';
 
@@ -57,17 +57,16 @@ class Walk {
  */
 class Lanes {
   private readonly grid = new Map<string, number[]>();
-  /** Per segment: ax, az, bx, bz, half the width, half the median. */
+  /** Per segment: ax, az, bx, bz, half the width, half the median, the road. */
   private readonly segs: number[] = [];
 
   constructor(roads: Road[]) {
-    for (const [w, f, , lanes, , , , deck] of roads) {
-      if (deck === ELEVATED) continue;
-      // the median is what the width has beyond its lanes (3.3 m each and 0.8 m of edges)
-      const median = lanes > 0 ? Math.max(0, w - (lanes * 3.3 + 0.8)) : 0;
+    roads.forEach(([w, f, , , , , , deck], road) => {
+      if (deck === ELEVATED) return;
+      const median = roadMedian(roads[road]);
       for (let i = 0; i + 3 < f.length; i += 2) {
-        const n = this.segs.length / 6;
-        this.segs.push(f[i], f[i + 1], f[i + 2], f[i + 3], w / 2, median / 2);
+        const n = this.segs.length / SEG;
+        this.segs.push(f[i], f[i + 1], f[i + 2], f[i + 3], w / 2, median / 2, road);
         const pad = w / 2 + LANES_CELL;
         for (let cx = Math.floor((Math.min(f[i], f[i + 2]) - pad) / LANES_CELL); cx <= Math.floor((Math.max(f[i], f[i + 2]) + pad) / LANES_CELL); cx++)
           for (let cz = Math.floor((Math.min(f[i + 1], f[i + 3]) - pad) / LANES_CELL); cz <= Math.floor((Math.max(f[i + 1], f[i + 3]) + pad) / LANES_CELL); cz++) {
@@ -75,24 +74,36 @@ class Lanes {
             (this.grid.get(k) ?? this.grid.set(k, []).get(k)!).push(n);
           }
       }
-    }
+    });
   }
 
   /** Whether a pillar `r` m in half-width at (x, z) keeps `margin` m off every lane (half that in a median). */
   clear(x: number, z: number, r: number, margin: number): boolean {
+    for (const [d, half, median] of this.near(x, z)) if (d < half + r + margin && d > median - r - margin / 2) return false;
+    return true;
+  }
+
+  /** Whether a road other than `road` reaches within `margin` m of (x, z) (a junction, where a median opens). */
+  crossing(x: number, z: number, road: number, margin: number): boolean {
+    for (const [d, half, , other] of this.near(x, z)) if (other !== road && d < half + margin) return true;
+    return false;
+  }
+
+  /** The segments around (x, z): the distance to each, half its width, half its median and its road. */
+  private *near(x: number, z: number): Generator<[number, number, number, number]> {
     const { segs } = this;
     for (const n of this.grid.get(`${Math.floor(x / LANES_CELL)},${Math.floor(z / LANES_CELL)}`) ?? []) {
-      const [ax, az, bx, bz, half, median] = segs.slice(n * 6, n * 6 + 6);
+      const [ax, az, bx, bz, half, median, road] = segs.slice(n * SEG, n * SEG + SEG);
       const dx = bx - ax;
       const dz = bz - az;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-      const d = Math.hypot(ax + dx * t - x, az + dz * t - z);
-      if (d < half + r + margin && d > median - r - margin / 2) return false;
+      yield [Math.hypot(ax + dx * t - x, az + dz * t - z), half, median, road];
     }
-    return true;
   }
 }
 const LANES_CELL = 20;
+/** Numbers per segment in `Lanes`. */
+const SEG = 7;
 
 /** Boxes as instances of one unit cube (its base at 0), each placed, turned about the vertical and scaled. */
 class Boxes {
@@ -116,6 +127,62 @@ class Boxes {
     mesh.computeBoundingSphere();
     return mesh;
   }
+}
+
+/**
+ * Raised medians, where a street with a median (Bayside Street) runs under an elevated deck: a low
+ * concrete island the pillars stand on, open where another street meets it.
+ */
+function medians(city: CityData, lanes: Lanes): THREE.BufferGeometry | null {
+  const { median: m } = STRUCTURES;
+  const decks = city.roads.flatMap(([w, f, , , , , , deck]) => (deck === ELEVATED ? [{ walk: new Walk(f), half: w / 2 }] : []));
+  const under = (x: number, z: number) =>
+    decks.some(({ walk, half }) => {
+      const p = walk.point(walk.nearest(x, z));
+      return Math.hypot(p.x - x, p.z - z) < half;
+    });
+  const pos: number[] = [];
+  const quad = (a: number[], b: number[], c: number[], d: number[]) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  city.roads.forEach((road, i) => {
+    const [, f, , , , , , deck] = road;
+    const ys = city.roadY?.[i];
+    const half = roadMedian(road) / 2;
+    if (deck || !ys || half < m.minHalf) return;
+    const walk = new Walk(f);
+    const height = lineHeight(f, ys);
+    // the island's edges at s: left top, right top, left foot, right foot
+    const edges = (s: number) => {
+      const { x, z, dx, dz } = walk.point(s);
+      const y = height(x, z);
+      const [nx, nz] = [-dz * half, dx * half];
+      return [
+        [x + nx, y + m.height, z + nz],
+        [x - nx, y + m.height, z - nz],
+        [x + nx, y - m.sink, z + nz],
+        [x - nx, y - m.sink, z - nz],
+      ];
+    };
+    let prev: number[][] | null = null;
+    for (let s = 0; s <= walk.length; s += m.step) {
+      const { x, z } = walk.point(s);
+      const on = under(x, z) && !lanes.crossing(x, z, i, half + m.gap);
+      const cur = on ? edges(s) : null;
+      if (cur && prev) {
+        quad(prev[0], prev[1], cur[1], cur[0]);
+        quad(prev[2], prev[0], cur[0], cur[2]);
+        quad(prev[1], prev[3], cur[3], cur[1]);
+      }
+      // the ends of an island
+      if (cur && !prev) quad(cur[2], cur[3], cur[1], cur[0]);
+      if (!cur && prev) quad(prev[0], prev[1], prev[3], prev[2]);
+      prev = cur;
+    }
+  });
+  if (!pos.length) return null;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 /**
@@ -235,6 +302,8 @@ export function createStructures(city: CityData, terrain: Terrain): { group: THR
 
   const concrete = new THREE.MeshStandardMaterial({ color: pillar.color, roughness: 0.92 });
   group.add(columns.mesh(concrete), caps.mesh(concrete));
+  const islands = medians(city, lanes);
+  if (islands) group.add(new THREE.Mesh(islands, new THREE.MeshStandardMaterial({ color: STRUCTURES.median.color, roughness: 0.9, side: THREE.DoubleSide })));
   if (city.towers?.length) {
     group.add(towerParts.mesh(new THREE.MeshStandardMaterial({ color: tower.color, roughness: 0.8 })));
     group.add(lights.mesh(new THREE.MeshBasicMaterial({ color: tower.lightColor })));

@@ -14,6 +14,8 @@ export type Road = [
   main: Flag,
   maxspeed: number,
   deck: Deck,
+  /** A raised median between the two directions, meters (optional; 0 or absent: none). */
+  median?: number,
 ];
 
 /**
@@ -23,6 +25,11 @@ export type Road = [
  */
 export type Deck = 0 | 1 | 2;
 export const ELEVATED = 2;
+
+/** A road's median, meters (0 when it has none). */
+export function roadMedian(road: Road): number {
+  return road[8] ?? 0;
+}
 
 /**
  * A tower of a cable-stayed bridge: where it stands, the bridge's direction there (radians), the
