@@ -46,13 +46,14 @@ function frameCamera(camera: THREE.PerspectiveCamera, w: number, h: number) {
   camera.updateProjectionMatrix();
 }
 
-/** Renderer, scene, camera, sky, fog, lights and the ground: a dark, empty night world. */
-export function createStage(container: HTMLElement): Stage {
+/** Renderer, scene, camera, sky, fog, lights and the ground: a dark, empty night world, drawn at `scale` of the window's resolution. */
+export function createStage(container: HTMLElement, scale = 1): Stage {
   const size = viewSize();
   // the scene is anti-aliased in the composer's own multisampled target (post.ts); the canvas only
   // receives the fullscreen grading quad, so a multisampled canvas would be wasted memory
   const renderer = new THREE.WebGLRenderer({ antialias: false });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, RENDER.maxPixelRatio));
+  // `scale` under 1 draws the scene at a lower resolution and stretches it to the window
+  renderer.setPixelRatio(Math.min(devicePixelRatio, RENDER.maxPixelRatio) * scale);
   renderer.setSize(size.width, size.height);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   container.prepend(renderer.domElement);

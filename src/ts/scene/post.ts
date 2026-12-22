@@ -105,6 +105,7 @@ export function createPost(
   height: number,
   look: Look,
   samples: number,
+  bloomOn = true,
 ): Post {
   // 8-bit buffers, as in three.js r147: the scene is clamped to 1 before bloom and grading. (Newer
   // three.js defaults to half-float buffers, which keep the over-bright windows and lights and make
@@ -120,6 +121,7 @@ export function createPost(
   for (const rt of [bloom.renderTargetBright, ...bloom.renderTargetsHorizontal, ...bloom.renderTargetsVertical]) {
     rt.texture.type = THREE.UnsignedByteType;
   }
+  bloom.enabled = bloomOn;
   composer.addPass(bloom);
   const grade = new ShaderPass(gradeShader(look));
   composer.addPass(grade);

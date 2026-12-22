@@ -16,7 +16,7 @@ import { cabinLight } from './cockpit/light';
 import { Distance } from './scene/distance';
 import { Film } from './scene/film';
 import { createPost } from './scene/post';
-import { FrameCap, gpuName, msaaSamples } from './scene/quality';
+import { FrameCap, GpuTimer, gpuName, msaaSamples } from './scene/quality';
 import { Rain } from './scene/rain';
 import { createStage } from './scene/stage';
 import { Weather } from './scene/weather';
@@ -31,19 +31,23 @@ const loading = new Loading($('loading'));
 const intro = new Intro($('intro'));
 const fade = $('fade');
 
-const stage = createStage($('app'));
+const params = new URLSearchParams(location.search);
+// `?scale=0.5…1` draws the scene at that share of the window's resolution, and `?bloom=0` drops the
+// glow: to measure what a frame's time goes on, on a given machine
+const scale = Math.min(1, Math.max(0.5, Number(params.get('scale')) || 1));
+const stage = createStage($('app'), scale);
 // ?look=warm shows the original post-processing look (docs/design.md §5.1);
 // own keys only: `in` would also accept names inherited from Object, like toString
 const lookName = new URLSearchParams(location.search).get('look');
 const look = lookName && Object.prototype.hasOwnProperty.call(LOOKS, lookName) ? LOOKS[lookName as LookName] : LOOKS.retro;
 // adaptive quality: no multisampling where it is slow, 60 fps dropping to 30 if 60 cannot be held
-const params = new URLSearchParams(location.search);
 const gpu = gpuName(stage.renderer.getContext());
 const samples = msaaSamples(gpu, params);
 const cap = new FrameCap(params);
 const stats = params.has('stats') ? $('stats') : null;
 if (stats) stats.hidden = false;
-const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height, look, samples);
+const gpuTimer = stats ? GpuTimer.create(stage.renderer.getContext()) : null;
+const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height, look, samples, params.get('bloom') !== '0');
 const distance = new Distance();
 stage.scene.add(distance.group);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
@@ -247,7 +251,7 @@ function tick(now: number) {
       const buffer = stage.renderer.getDrawingBufferSize(new THREE.Vector2());
       stats.textContent =
         `${Math.round((statFrames * 1000) / (now - statSince))} fps · cap ${cap.fps} · MSAA ${samples || 'off'} · ${buffer.x}×${buffer.y}\n` +
-        `script ${(statWork / n).toFixed(1)} ms · ${Math.round(statCalls / n)} draws · ${Math.round(statTris / n / 1000)}k triangles\n${gpu}`;
+        `script ${(statWork / n).toFixed(1)} ms · GPU ${gpuTimer ? gpuTimer.take().toFixed(1) + ' ms' : 'n/a'} · ${Math.round(statCalls / n)} draws · ${Math.round(statTris / n / 1000)}k triangles\n${gpu}`;
       statFrames = 0;
       statSince = now;
       statWork = 0;
@@ -276,7 +280,8 @@ function tick(now: number) {
     stage.sky.position.copy(stage.camera.position);
     rain.update(session?.clock ?? 0, weather.intensity, stage.camera);
     distance.update(stage.camera, now / 1000);
-    post.render(now / 1000);
+    if (gpuTimer) gpuTimer.measure(() => post.render(now / 1000));
+    else post.render(now / 1000);
     film.update(now);
     if (stats) {
       statCalls += stage.renderer.info.render.calls;
