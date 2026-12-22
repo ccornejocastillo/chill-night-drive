@@ -203,8 +203,9 @@ export class Obstacles {
           if (x + r < this.boxes[b] || x - r > this.boxes[b + 2] || z + r < this.boxes[b + 1] || z - r > this.boxes[b + 3]) continue;
           const flat = this.polygons[n];
           if (!(inside(x, z, flat) || touchesEdge(x, z, r, flat))) continue;
-          // water under a bridge is no obstacle (asked once, and only when it matters)
-          if (this.wet[n] && (onBridge ??= this.bridged(x, z))) continue;
+          // water under a bridge is no obstacle, if the bridge is under the whole circle: a car on a
+          // bridge keeps between its railings (asked once, and only when it matters)
+          if (this.wet[n] && (onBridge ??= [[x, z], [x + r, z], [x - r, z], [x, z + r], [x, z - r]].every(([px, pz]) => this.bridged(px, pz)))) continue;
           return false;
         }
     return true;

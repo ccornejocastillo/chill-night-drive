@@ -153,7 +153,9 @@ export async function buildWorld(
     extent,
     (x, z) => (mask.holeAt(x, z) && !onBridge(x, z)) || steep(x, z),
     city.water,
-    onRoad,
+    // the whole car must be over a road or bridge to be over the water (a car on a bridge keeps
+    // between its railings): measured to the road's very edge
+    (x, z) => anyRoad.onRoad(x, z, 0.1) || bridges.onRoad(x, z, 0.1),
   );
   obstacles.addPoints(trees.trunks, CAR.trunkRadius);
   obstacles.addPoints(signals.poles, CAR.poleRadius);

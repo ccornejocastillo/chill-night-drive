@@ -40,6 +40,9 @@ describe('Obstacles', () => {
     expect(o.free(50, 0, 1)).toBe(true);
     expect(o.free(50, 20, 1)).toBe(false);
     expect(o.free(28, 20, 1)).toBe(true);
+    // a car on the bridge keeps between its edges: half over the water is not allowed
+    expect(o.free(50, 2.9, 1)).toBe(true);
+    expect(o.free(50, 3.5, 1)).toBe(false);
   });
 
   it('takes the end of the map from the streets', () => {
