@@ -26,6 +26,8 @@ export interface Way {
   towers?: number;
   /** A raised median between the two directions, meters (included in `width`). */
   median?: number;
+  /** A roundabout: no signals or crossings where streets meet it. */
+  roundabout?: boolean;
 }
 
 interface Edge {

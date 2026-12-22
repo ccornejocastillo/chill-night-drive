@@ -19,7 +19,8 @@ const BUSY_SPACING = 150;
 export function junctionControls(net: Network, busy: (p: P) => boolean): { signals: Signal[]; cross: Crossing[] } {
   const signals: Signal[] = [];
   const cross: Crossing[] = [];
-  const all = net.junctions();
+  // a roundabout's junctions give way, with no lights or crossings
+  const all = net.junctions().filter((j) => !j.ways.some((w) => net.ways[w].roundabout));
   const mainsAt = (j: (typeof all)[number]) => new Set(j.ways.filter((w) => net.ways[w].main));
   const lit = all.filter((j) => mainsAt(j).size >= 2);
   for (const j of all) {

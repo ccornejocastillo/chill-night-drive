@@ -71,6 +71,7 @@ export function skeletonWay(r: SkeletonRoad): Way {
     grade: LIMIT[r.kind],
     ...(r.clearance !== undefined ? { clearance: r.clearance } : {}),
     ...(r.towers !== undefined ? { towers: r.towers } : {}),
+    ...(r.roundabout ? { roundabout: true } : {}),
   };
 }
 

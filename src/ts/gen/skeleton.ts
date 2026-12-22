@@ -33,6 +33,8 @@ export interface SkeletonRoad {
   deck?: number;
   /** The street at grade under an elevated road (its name). */
   under?: string;
+  /** A roundabout (a closed one-way ring): its junctions get no signals or crossings. */
+  roundabout?: boolean;
   /** Interchanges along an elevated road: how many, each with four ramps to an avenue meeting the street under it. */
   ramps?: number;
   /** A bridge over the sea arches to this height over the water at its middle, meters. */
@@ -148,6 +150,7 @@ export function parseSkeleton(json: { properties?: { name?: string }; features: 
           ...(p.deck !== undefined ? { deck: Number(p.deck) } : {}),
           ...(p.under !== undefined ? { under: String(p.under) } : {}),
           ...(p.ramps !== undefined ? { ramps: Number(p.ramps) } : {}),
+          ...(p.roundabout === true ? { roundabout: true } : {}),
           ...(p.clearance !== undefined ? { clearance: Number(p.clearance) } : {}),
           ...(p.towers !== undefined ? { towers: Number(p.towers) } : {}),
         });

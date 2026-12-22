@@ -147,6 +147,11 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     kinds.push({ sidewalks: 'none', way: w });
     decks.push({ i: roads.length - 1, deck: r.deck ?? DECK.height, r });
   }
+  const pts = (f: number[]): P[] => {
+    const out: P[] = [];
+    for (let i = 0; i + 1 < f.length; i += 2) out.push([f[i], f[i + 1]]);
+    return out;
+  };
   // each deck's ends on the junctions there (the clean-up can have moved a junction a few meters):
   // the ends of the roads, and the points two roads share; an end on another deck stays (a skyway's fork)
   const seen = new Map<string, number>();
@@ -167,16 +172,18 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     for (const k of [0, f.length - 2]) {
       const p: P = [f[k], f[k + 1]];
       if (onDeck(p, r)) continue;
+      // on a point of a road (a skyway joining a roundabout), or else the nearest junction
+      const exact = roads.find((o) => o[7] !== 2 && pts(o[1]).some((q) => dist(q, p) < 1));
+      if (exact) {
+        const q = pts(exact[1]).find((q) => dist(q, p) < 1)!;
+        [f[k], f[k + 1]] = q;
+        continue;
+      }
       const near = ends.reduce((b, q) => (dist(q, p) < dist(b, p) ? q : b), ends[0]);
       if (dist(near, p) > 20) throw new Error(`skeleton: the deck of ${streetNames[roads[i][2]]} ends on no junction`);
       [f[k], f[k + 1]] = near;
     }
   }
-  const pts = (f: number[]): P[] => {
-    const out: P[] = [];
-    for (let i = 0; i + 1 < f.length; i += 2) out.push([f[i], f[i + 1]]);
-    return out;
-  };
   // the ramps of each interchange: one-way roads from the deck to the junction and back, in pieces by
   // what they stand on (the ground, a low bridge over the water, or elevated like the deck)
   const ramps: { i: number; u: number[]; junction: P; deck: number }[] = [];
@@ -225,7 +232,9 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
   walks.push(...front.walks);
 
   const streets: Street[] = roads.map(([width, f], i) => ({ pts: pts(f), width, sidewalks: kinds[i].sidewalks !== 'none' }));
-  const filled = fill(sk.districts, streets, water, random, sand, beaches);
+  // a roundabout's island stays open (no buildings in the middle of a junction)
+  const islands = sk.roads.filter((r) => r.roundabout).map((r) => r.pts);
+  const filled = fill(sk.districts, streets, water, random, (p) => sand(p) || islands.some((ring) => inPolygon(p, ring)), beaches);
   const boats = boatsAlong(sk, (p) => !water.onLand(p), random);
 
   const busy = (p: P) => sk.districts.some((d) => (d.kind === 'downtown' || d.kind === 'neon') && inPolygon(p, d.ring));
