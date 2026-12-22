@@ -13,8 +13,29 @@ export type Road = [
   oneway: Flag,
   main: Flag,
   maxspeed: number,
-  bridge: Flag,
+  deck: Deck,
+  /** A raised median between the two directions, meters (optional; 0 or absent: none). */
+  median?: number,
 ];
+
+/**
+ * What a road stands on (docs/design.md §4.6): 0 the ground, 1 a bridge (over water: a straight grade
+ * between its ends, or its own profile in `roadY`, an arch), 2 an elevated deck on pillars (over
+ * the streets, joined to them only at its ends). 0 and 1 keep their old meaning.
+ */
+export type Deck = 0 | 1 | 2;
+export const ELEVATED = 2;
+
+/** A road's median, meters (0 when it has none). */
+export function roadMedian(road: Road): number {
+  return road[8] ?? 0;
+}
+
+/**
+ * A tower of a cable-stayed bridge: where it stands, the bridge's direction there (radians), the
+ * height of its top, and the bridge (index into `roads`) its cables hold.
+ */
+export type Tower = [x: number, z: number, angle: number, top: number, road: number];
 
 export type Foot = [width: number, flat: Flat, bridge: Flag, isSidewalk: Flag];
 export type Walk = [width: number, flat: Flat];
@@ -93,6 +114,8 @@ export interface CityData {
   start?: Start;
   /** The welcome sign ahead of the start (with `start`). */
   welcome?: Welcome;
+  /** The towers of cable-stayed bridges (generated cities). */
+  towers?: Tower[];
   /** The districts by name and outline (generated cities), so the minimap can say where the car is. */
   districts?: [name: string, flat: Flat][];
   /** The outline of each piece of land (the island, its islets), for maps. */

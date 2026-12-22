@@ -3,7 +3,7 @@ import { LAMPS, WET } from '../config';
 import type { Route } from '../route/route';
 import type { Ground } from '../city/surface';
 import { Terrain } from '../city/terrain';
-import type { Flat, Road } from '../types';
+import { ELEVATED, type Flat, type Road } from '../types';
 import { radialTexture } from './textures';
 import { Streaks } from './wet';
 
@@ -118,6 +118,12 @@ export class StreetLamps {
     private readonly roads: Road[],
     private readonly blocked: (x: number, z: number) => boolean,
     private readonly terrain: Ground = Terrain.flat,
+    /** What the lamps of an elevated road stand on (its deck). */
+    private readonly decks: Ground = terrain,
+    /** Where an elevated deck is overhead: the streets under it get no lamps there. */
+    private readonly underDeck: (x: number, z: number) => boolean = () => false,
+    /** Whether (x, z) is on an elevated road other than `road` (where a ramp leaves the deck): no lamp there. */
+    private readonly onOtherDeck: (x: number, z: number, road: number) => boolean = () => false,
   ) {
     const n = LAMPS.max;
     const base = new THREE.PlaneGeometry(1, 1);
@@ -229,7 +235,16 @@ export class StreetLamps {
       let d = (road ? road[0] : 12) / 2 + (type.height < 6 ? 2 : 1.3);
       let x = NaN;
       let z = NaN;
-      for (let k = 0; k < 3; k++, d += 3) {
+      // on an elevated deck the lamp stands on it, just inside the railing; under one, none
+      const elevated = road?.[7] === ELEVATED;
+      const ground = elevated ? this.decks : this.terrain;
+      if (elevated) {
+        d = road[0] / 2 - 0.4;
+        x = px + rx * d * side;
+        z = pz + rz * d * side;
+        if (this.onOtherDeck(x, z, r)) x = z = NaN;
+      }
+      for (let k = 0; k < 3 && !elevated && !this.underDeck(px, pz); k++, d += 3) {
         const cx = px + rx * d * side;
         const cz = pz + rz * d * side;
         if (!this.blocked(cx, cz)) {
@@ -241,8 +256,9 @@ export class StreetLamps {
         this.size.setXYZ(i, 0, 0, 0);
         return;
       }
-      this.offset.setXYZ(i, x, this.terrain.height(x, z), z);
-      poles.push(x, z);
+      this.offset.setXYZ(i, x, ground.height(x, z), z);
+      // a lamp on a deck stops nothing: a car on the deck keeps between its edges, and one under it never reaches it
+      if (!elevated) poles.push(x, z);
       this.size.setXYZ(i, w, type.height, flip ? 1 - type.pole : type.pole);
       this.uv.setXYZ(i, flip ? type.u1 : type.u0, flip ? type.u0 : type.u1, type.v1);
       // a light pool on the ground under each bulb; the arm reaches towards the road
@@ -253,11 +269,11 @@ export class StreetLamps {
         const bx = x - rx * side * reach;
         const bz = z - rz * side * reach;
         // the pool lies on the ground under the bulb, tilted with it; the bulb hangs over the pole's foot
-        const foot = this.terrain.height(x, z);
-        const under = this.terrain.height(bx, bz);
-        tilt.setFromUnitVectors(up, normal.set(...this.terrain.normal(bx, bz))).multiply(q);
+        const foot = ground.height(x, z);
+        const under = ground.height(bx, bz);
+        tilt.setFromUnitVectors(up, normal.set(...ground.normal(bx, bz))).multiply(q);
         m.compose(pos.set(bx, under + LAMPS.pool.height, bz), tilt, scale.set(size, 1, size));
-        this.streaks.set(pools, bx, foot + fy * type.height - under, bz, WET.lampColor, 99, under);
+        this.streaks.set(pools, bx, foot + fy * type.height - under, bz, WET.lampColor, 99, under, elevated ? 1 : 0);
         this.bulbs.push(bx, foot + fy * type.height, bz);
         this.pools.setMatrixAt(pools++, m);
       }

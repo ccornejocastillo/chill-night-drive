@@ -1,6 +1,6 @@
 import { MINIMAP } from '../config';
 import type { Route } from '../route/route';
-import type { CityData, Flat } from '../types';
+import { type CityData, ELEVATED, type Flat } from '../types';
 
 /** Polyline (or closed polygon) of a flat coordinate list, in meters. */
 function pathOf(flat: Flat, close = false, into = new Path2D()): Path2D {
@@ -30,7 +30,7 @@ export class Minimap {
   private readonly parks = new Path2D();
   private readonly water = new Path2D();
   /** Roads batched by stroke width (rounded to 1 m), minor and main apart. */
-  private readonly roads: { width: number; main: boolean; path: Path2D }[] = [];
+  private readonly roads: { width: number; main: boolean; over: boolean; path: Path2D }[] = [];
   private readonly rivers: { width: number; path: Path2D }[] = [];
   private routePath = new Path2D();
   private route: Route | null = null;
@@ -90,16 +90,17 @@ export class Minimap {
     for (const [, flat] of city.parks) pathOf(flat, true, this.parks);
     for (const flat of city.water) pathOf(flat, true, this.water);
     for (const [width, flat] of city.rivers) this.rivers.push({ width, path: pathOf(flat) });
-    const batches = new Map<string, { width: number; main: boolean; path: Path2D }>();
-    for (const [width, flat, , , , main] of city.roads) {
+    const batches = new Map<string, { width: number; main: boolean; over: boolean; path: Path2D }>();
+    for (const [width, flat, , , , main, , deck] of city.roads) {
       const w = Math.round(width);
-      const key = `${w}:${main}`;
+      const over = deck === ELEVATED;
+      const key = `${w}:${main}:${over}`;
       let b = batches.get(key);
-      if (!b) batches.set(key, (b = { width: w, main: main === 1, path: new Path2D() }));
+      if (!b) batches.set(key, (b = { width: w, main: main === 1, over, path: new Path2D() }));
       pathOf(flat, false, b.path);
     }
-    // narrow roads first, so wide avenues are drawn on top
-    this.roads = [...batches.values()].sort((a, b) => a.width - b.width);
+    // narrow roads first, so wide avenues are drawn on top; elevated roads over everything
+    this.roads = [...batches.values()].sort((a, b) => Number(a.over) - Number(b.over) || a.width - b.width);
     this.el.hidden = false;
     this.layout();
   }

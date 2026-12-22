@@ -1,5 +1,5 @@
 import { BIGMAP } from '../config';
-import type { CityData, Place } from '../types';
+import { type CityData, ELEVATED, type Place } from '../types';
 
 // The big map (docs/design.md §5.7): the whole city, north up, with its districts, coves and
 // landmarks named and the car on it. Click a name, or any street, to travel there (fast travel).
@@ -18,8 +18,9 @@ export interface Stop {
 export function nearestStreet(city: Pick<CityData, 'roads'>, x: number, z: number, mainOnly: boolean, reach: number): Stop | null {
   let best: Stop | null = null;
   let bestD = reach;
-  for (const [, f, , , , main] of city.roads) {
-    if (mainOnly && !main) continue;
+  for (const [, f, , , , main, , deck] of city.roads) {
+    // never onto an elevated road: the car would land under it, on the street below
+    if ((mainOnly && !main) || deck === ELEVATED) continue;
     for (let i = 0; i + 3 < f.length; i += 2) {
       const [ax, az, bx, bz] = [f[i], f[i + 1], f[i + 2], f[i + 3]];
       const dx = bx - ax;
@@ -183,9 +184,11 @@ export class BigMap {
       ctx.fill();
     }
     ctx.lineCap = ctx.lineJoin = 'round';
-    for (const main of [false, true])
-      for (const [w, f, , , , m] of city.roads) {
-        if (Boolean(m) !== main) continue;
+    // streets, then main roads, then elevated roads over both
+    for (const pass of [0, 1, 2])
+      for (const [w, f, , , , m, , deck] of city.roads) {
+        const main = Boolean(m);
+        if ((deck === ELEVATED ? 2 : Number(main)) !== pass) continue;
         ctx.strokeStyle = main ? c.main : c.street;
         ctx.lineWidth = Math.max(main ? 1.6 : 0.7, w * this.scale);
         this.path(f, false);

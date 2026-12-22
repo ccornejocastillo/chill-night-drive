@@ -18,6 +18,9 @@ export interface District {
   grid?: number;
 }
 
+/** An elevated road with no street under it (a skyway): it leaves the street network altogether and meets it only at its ends. */
+export const isSky = (r: SkeletonRoad) => r.elevated && !r.under;
+
 export interface SkeletonRoad {
   kind: RoadKind;
   name: string;
@@ -26,6 +29,18 @@ export interface SkeletonRoad {
   oneway: boolean;
   maxspeed: number;
   elevated: boolean;
+  /** An elevated road's deck height over the ground, meters (`DECK.height` when absent). */
+  deck?: number;
+  /** The street at grade under an elevated road (its name). */
+  under?: string;
+  /** A roundabout (a closed one-way ring): its junctions get no signals or crossings. */
+  roundabout?: boolean;
+  /** Interchanges along an elevated road: how many, each with four ramps to an avenue meeting the street under it. */
+  ramps?: number;
+  /** A bridge over the sea arches to this height over the water at its middle, meters. */
+  clearance?: number;
+  /** A cable-stayed bridge: towers per stretch over the sea. */
+  towers?: number;
 }
 
 /** A crest (a closed one is a crater rim): an altitude per point, falling off to both sides over `width` meters. */
@@ -76,7 +91,7 @@ export interface Skeleton {
   /** Piers: a line from the shore out over the water (a walkway on piles, boats moored along it). */
   piers: { name: string; pts: P[]; width: number }[];
   /** Where the game starts: a line from where the car stands towards where it faces; the welcome sign stands `sign` meters ahead, on the `side` of the road. */
-  start?: { pts: P[]; sign: number; side: 'left' | 'right' };
+  start?: { pts: P[]; sign: number; side: 'left' | 'right'; on?: string };
 }
 
 interface Feature {
@@ -122,7 +137,7 @@ export function parseSkeleton(json: { properties?: { name?: string }; features: 
       else if (kind === 'rail') sk.rails.push({ name, pts });
       else if (kind === 'beach') sk.beaches.push({ name, pts, width: Number(p.width ?? 30) });
       else if (kind === 'pier') sk.piers.push({ name, pts, width: Number(p.width ?? 3) });
-      else if (kind === 'start') sk.start = { pts, sign: Number(p.sign ?? 150), side: p.side === 'left' ? 'left' : 'right' };
+      else if (kind === 'start') sk.start = { pts, sign: Number(p.sign ?? 150), side: p.side === 'left' ? 'left' : 'right', ...(p.on ? { on: String(p.on) } : {}) };
       else if (ROADS.has(kind))
         sk.roads.push({
           kind: kind as RoadKind,
@@ -132,6 +147,12 @@ export function parseSkeleton(json: { properties?: { name?: string }; features: 
           oneway: p.oneway === true,
           maxspeed: Number(p.maxspeed ?? 50),
           elevated: p.elevated === true,
+          ...(p.deck !== undefined ? { deck: Number(p.deck) } : {}),
+          ...(p.under !== undefined ? { under: String(p.under) } : {}),
+          ...(p.ramps !== undefined ? { ramps: Number(p.ramps) } : {}),
+          ...(p.roundabout === true ? { roundabout: true } : {}),
+          ...(p.clearance !== undefined ? { clearance: Number(p.clearance) } : {}),
+          ...(p.towers !== undefined ? { towers: Number(p.towers) } : {}),
         });
       else throw new Error(`skeleton: unknown line kind "${kind}" (${name})`);
     }

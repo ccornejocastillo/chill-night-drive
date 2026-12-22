@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ROADS, WET } from '../config';
-import type { Road } from '../types';
+import { ELEVATED, type Road, roadMedian } from '../types';
 import { append, drape, roadHeight } from './drape';
 import { offsetLine, ribbon, skirtQuads, toPoints } from './geometry';
 import { Terrain } from './terrain';
@@ -93,11 +93,13 @@ export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (numbe
     const [w, flat, , lanes, oneway, main] = road;
     // where roads overlap (junctions) they share one blended surface, so none steps up onto another
     const own = roadHeight(road, terrain, roadY[r]);
-    const height = own && decks ? (x: number, z: number) => decks.deck(x, z) ?? own(x, z) : own;
+    // (an elevated deck blends only with the decks it meets, up on its own layer)
+    const layer = road[7] === ELEVATED ? 1 : 0;
+    const height = own && decks ? (x: number, z: number) => decks.deck(x, z, layer, layer ? own(x, z) : undefined) ?? own(x, z) : own;
     const surface: number[] = [];
     const whiteHere: number[] = [];
     const yellowHere: number[] = [];
-    build(w, flat, lanes, oneway, main, clearances[r], surface, whiteHere, yellowHere);
+    build(w, flat, lanes, oneway, main, roadMedian(road), clearances[r], surface, whiteHere, yellowHere);
     append(asphalt, drape(surface, height));
     append(white, drape(whiteHere, height));
     append(yellow, drape(yellowHere, height));
@@ -126,6 +128,7 @@ function build(
   lanes: number,
   oneway: Road[4],
   main: Road[5],
+  median: number,
   clearance: Parameters<typeof clearAround>[1],
   asphalt: number[],
   white: number[],
@@ -135,15 +138,18 @@ function build(
     ribbon(pts, w, ROADS.height, asphalt);
     if (lanes < 2 && !main) return;
 
-    const laneW = Math.min(3.6, (w - 0.6) / lanes);
-    const half = (laneW * lanes) / 2;
+    // a median parts the two directions: their lanes start at its edges
+    const laneW = Math.min(3.6, (w - 0.6 - median) / lanes);
+    const half = (laneW * lanes) / 2 + median / 2;
+    const at = (k: number) => (k < lanes / 2 ? -half + k * laneW : half - (lanes - k) * laneW);
     // above the asphalt by more than draping's tolerance, so a marking never sinks into it on a slope
     const y = ROADS.height + 0.05;
     for (const piece of clearAround(pts, clearance)) {
       for (let k = 1; k < lanes; k++) {
-        const line = offsetLine(piece, -half + k * laneW);
+        const line = offsetLine(piece, at(k));
         if (!oneway && k === lanes / 2) {
-          for (const e of [-0.16, 0.16]) ribbon(offsetLine(line, e), 0.11, y, yellow);
+          // the center: a double yellow line, or a yellow line at each edge of the median
+          for (const e of median ? [-median / 2 + 0.2, median / 2 - 0.2] : [-0.16, 0.16]) ribbon(offsetLine(line, e), 0.11, y, yellow);
         } else {
           dashes(line, 0.13, y, 3, 6, white);
         }

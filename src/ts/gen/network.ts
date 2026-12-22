@@ -21,6 +21,13 @@ export interface Way {
   sidewalks: 'all' | 'district' | 'none';
   /** Steepest grade allowed (rise over run, docs/design.md §4.6); local streets when absent. */
   grade?: number;
+  /** Over the sea: the arch's height at its middle, and towers per stretch (a cable-stayed bridge). */
+  clearance?: number;
+  towers?: number;
+  /** A raised median between the two directions, meters (included in `width`). */
+  median?: number;
+  /** A roundabout: no signals or crossings where streets meet it. */
+  roundabout?: boolean;
 }
 
 interface Edge {
@@ -340,6 +347,53 @@ export class Network {
     }
   }
 
+  /**
+   * Removes the streets other than way `keep` that meet at `node` (a junction on that way), back to
+   * the nearest junction along each: a street that met it there now ends at its previous crossing.
+   */
+  cutBranches(node: number, keep: number): void {
+    const gone = new Set<Edge>();
+    const degree = (n: number) => this.edges.filter((e) => !gone.has(e) && (e.a === n || e.b === n)).length;
+    for (const e of this.edges) {
+      if (gone.has(e) || e.way === keep || (e.a !== node && e.b !== node)) continue;
+      gone.add(e);
+      // walk away from the junction while what is left is a dead end
+      for (let n = e.a === node ? e.b : e.a; degree(n) === 1; ) {
+        const next = this.edges.find((x) => !gone.has(x) && (x.a === n || x.b === n))!;
+        gone.add(next);
+        n = next.a === n ? next.b : next.a;
+      }
+    }
+    for (const e of gone) e.alive = false;
+    this.edges = this.liveEdges;
+  }
+
+  /**
+   * Removes the local streets that come within `reach` m of `line` (where a skyway is too low over
+   * them to pass under), then the dead ends that leaves; the streets meeting at the line's first
+   * point (the junction the skyway comes down to) stay. Returns the other ways that come that near,
+   * which it leaves alone.
+   */
+  cutNear(line: P[], reach: number): string[] {
+    const kept = new Set<string>();
+    for (const e of this.edges) {
+      const a = this.nodes[e.a];
+      const b = this.nodes[e.b];
+      if (dist(a, line[0]) < reach + 2 || dist(b, line[0]) < reach + 2) continue;
+      let d = Infinity;
+      for (let i = 1; i < line.length; i++) {
+        d = Math.min(d, segmentDistance(a, b, line[i - 1], line[i]));
+        if (d < reach) break;
+      }
+      if (d >= reach) continue;
+      if (this.ways[e.way].rank === 0) e.alive = false;
+      else kept.add(this.ways[e.way].name);
+    }
+    this.edges = this.liveEdges;
+    this.pruneDeadEnds();
+    return [...kept];
+  }
+
   /** Gives the edges `list` (indices into the edges, as `polylines` lists them) a different way. */
   setWay(list: number[], way: Way): void {
     let w = this.ways.indexOf(way);
@@ -400,4 +454,10 @@ export class Network {
     });
     return out;
   }
+}
+
+/** The shortest distance between segments ab and cd (zero where they cross). */
+function segmentDistance(a: P, b: P, c: P, d: P): number {
+  if (segmentCross(a, b, c, d)) return 0;
+  return Math.min(closestOnSegment(a, c, d).d, closestOnSegment(b, c, d).d, closestOnSegment(c, a, b).d, closestOnSegment(d, a, b).d);
 }

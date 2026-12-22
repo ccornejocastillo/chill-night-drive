@@ -16,6 +16,8 @@ export interface DriveKit {
   names: string[];
   /** What the car drives on: the ground and the bridges' decks. */
   surface: Surface;
+  /** The height of the surface under the car (NaN until known): which layer it is on, for `bounds`. */
+  level: { y: number };
 }
 
 /** The routes the autopilot drives: the next one from where it is, or one from wherever the car is. */
@@ -183,7 +185,7 @@ export class Session {
     const kit = this.deps.drive;
     if (!kit) return;
     this.playerInput ??= this.deps.input();
-    this.manual = new ManualPilot({ x, z, heading }, this.playerInput, kit.bounds, kit.roads, kit.finder, kit.surface);
+    this.manual = new ManualPilot({ x, z, heading }, this.playerInput, kit.bounds, kit.roads, kit.finder, kit.surface, kit.level);
     this.manual.car.speed = speed;
   }
 

@@ -4,7 +4,7 @@ import { Terrain } from '../city/terrain';
 import { DRIVE } from '../config';
 import type { Pilot } from '../drive/pilot';
 import { Ride } from '../drive/ride';
-import type { Road } from '../types';
+import { type Road, roadMedian } from '../types';
 import type { Route } from './route';
 
 /** Smallest signed difference between two angles. */
@@ -19,7 +19,8 @@ export function laneOffset(road: Road | undefined): number {
   if (!road) return 1.4;
   const [w, , , lanes, oneway] = road;
   const ln = Math.max(1, lanes);
-  const laneW = Math.min(3.6, (w - 0.6) / ln);
+  const median = roadMedian(road);
+  const laneW = Math.min(3.6, (w - 0.6 - median) / ln);
   const half = (laneW * ln) / 2;
   if (oneway) {
     const lane = ln >= 3 ? ln - 2 : ln - 1;
@@ -28,7 +29,7 @@ export function laneOffset(road: Road | undefined): number {
   if (ln === 1) return 0.6;
   const perDirection = Math.max(1, Math.floor(ln / 2));
   const j = perDirection >= 3 ? perDirection - 2 : perDirection - 1;
-  return laneW * (j + 0.5) + (ln % 2 ? laneW / 2 : 0);
+  return median / 2 + laneW * (j + 0.5) + (ln % 2 ? laneW / 2 : 0);
 }
 
 /**

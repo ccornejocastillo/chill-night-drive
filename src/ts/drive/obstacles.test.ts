@@ -40,6 +40,9 @@ describe('Obstacles', () => {
     expect(o.free(50, 0, 1)).toBe(true);
     expect(o.free(50, 20, 1)).toBe(false);
     expect(o.free(28, 20, 1)).toBe(true);
+    // a car on the bridge keeps between its edges: half over the water is not allowed
+    expect(o.free(50, 2.9, 1)).toBe(true);
+    expect(o.free(50, 3.5, 1)).toBe(false);
   });
 
   it('takes the end of the map from the streets', () => {
@@ -63,5 +66,30 @@ describe('carBody', () => {
     // turned sideways, the car is only 0.9 m wide there
     expect(body(0, 0, Math.PI / 2)).toBe(true);
     expect(body(-0.5, 0, 0)).toBe(true);
+  });
+});
+
+describe('Obstacles with an elevated deck', () => {
+  // a deck 10 m wide along x (|z| < 5), 8 m over the street, with a pillar under it at (0, 0)
+  const o = new Obstacles([], extent);
+  o.addPoints([0, 0], 1);
+  o.overhead = (_x, z) => (Math.abs(z) < 5 ? { deck: 8, below: 0 } : null);
+
+  it('keeps a car on the deck between its edges, over the pillar', () => {
+    expect(o.free(0, 0, 1, 8)).toBe(true);
+    expect(o.free(0, 3, 1, 8)).toBe(true);
+    expect(o.free(0, 4.5, 1, 8)).toBe(false);
+  });
+
+  it('lets a car under the deck pass, but not through the pillar', () => {
+    expect(o.free(0, 3, 1, 0)).toBe(true);
+    expect(o.free(0, 0, 1, 0)).toBe(false);
+    expect(o.free(0, 0, 1)).toBe(false);
+  });
+
+  it('stops a car under a deck too low to pass', () => {
+    o.overhead = (_x, z) => (Math.abs(z) < 5 ? { deck: 3, below: 0 } : null);
+    expect(o.free(0, 3, 1, 0)).toBe(false);
+    expect(o.free(0, 20, 1, 0)).toBe(true);
   });
 });

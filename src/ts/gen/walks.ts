@@ -11,6 +11,8 @@ export interface WalkStreet {
   sidewalk: number;
   /** Where a sidewalk point may go (inside a built district, not in the water…). */
   allowed: (p: P) => boolean;
+  /** An elevated deck: it cuts no sidewalk under it. */
+  over?: boolean;
 }
 
 const flat = (pts: P[]) => pts.flatMap(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
@@ -60,6 +62,10 @@ export interface ShoreStreet {
   pts: P[];
   width: number;
   bridge: boolean;
+  /** An elevated deck: no seafront of its own, and the seafront of the street under it may run beneath it. */
+  over?: boolean;
+  /** How far past the road's edge the sea must come (default `SEAFRONT.reach`). */
+  reach?: number;
 }
 
 /** The seafront's sidewalk width (m), how far past the road's edge the sea must come to make one, and the sampling step. */
@@ -73,6 +79,7 @@ const SEAFRONT = { walk: 3, reach: 9, step: 3, minRun: 6 };
 export function seafront(streets: ShoreStreet[], sea: (p: P) => boolean): { walks: Walk[]; walls: number[][] } {
   const grid = new Grid<[P, P, number, number]>(20);
   streets.forEach((s, i) => {
+    if (s.over) return;
     for (let k = 1; k < s.pts.length; k++) grid.addSegment(s.pts[k - 1], s.pts[k], [s.pts[k - 1], s.pts[k], s.width, i]);
   });
   const onOther = (p: P, own: number) => {
@@ -82,7 +89,7 @@ export function seafront(streets: ShoreStreet[], sea: (p: P) => boolean): { walk
   const walks: Walk[] = [];
   const walls: number[][] = [];
   streets.forEach((s, i) => {
-    if (s.bridge || s.pts.length < 2) return;
+    if (s.bridge || s.over || s.pts.length < 2) return;
     // the center line every few meters, so the three offset lines below stay side by side
     const center: P[] = [s.pts[0]];
     for (let k = 1; k < s.pts.length; k++) {
@@ -92,7 +99,7 @@ export function seafront(streets: ShoreStreet[], sea: (p: P) => boolean): { walk
     for (const side of [-1, 1]) {
       const walk = offsetLine(center, side * (s.width / 2 + SEAFRONT.walk / 2));
       const wall = offsetLine(center, side * (s.width / 2 + SEAFRONT.walk));
-      const probe = offsetLine(center, side * (s.width / 2 + SEAFRONT.reach));
+      const probe = offsetLine(center, side * (s.width / 2 + (s.reach ?? SEAFRONT.reach)));
       let run: number[] = [];
       const flush = () => {
         if (run.length >= SEAFRONT.minRun) {

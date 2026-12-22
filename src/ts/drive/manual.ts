@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { CAR, DRIVE } from '../config';
 import { Surface } from '../city/surface';
 import { Terrain } from '../city/terrain';
-import type { Road } from '../types';
+import { ELEVATED, type Road } from '../types';
 import { Car, type CarBounds, type CarInput } from './car';
+import { DECKS } from './obstacles';
 import type { Pilot } from './pilot';
 import { Ride } from './ride';
 import type { RoadFinder } from './roads';
@@ -28,10 +29,18 @@ export class ManualPilot implements Pilot {
     private readonly bounds: CarBounds,
     private readonly roads: Road[],
     private readonly finder: RoadFinder,
-    surface = new Surface(Terrain.flat),
+    private readonly surface = new Surface(Terrain.flat),
+    private readonly level: { y: number } = { y: NaN },
   ) {
     this.car = new Car(start.x, start.z, start.heading);
     this.ride = new Ride(surface);
+  }
+
+  /** Whether the car is up on an elevated deck (true), under one (false), or neither (null: where a deck meets the ground). */
+  private get onDeck(): boolean | null {
+    const deck = this.surface.deckNear(this.car.x, this.car.z, this.level.y);
+    if (deck === null || deck - this.surface.height(this.car.x, this.car.z) <= DECKS.off) return null;
+    return this.level.y >= deck - DECKS.on;
   }
 
   get speed(): number {
@@ -50,7 +59,9 @@ export class ManualPilot implements Pilot {
     this.car.step(dt, { ...this.input(), limit: this.limit / 3.6 }, this.bounds);
     // a slope takes or gives a little speed (not at a standstill: the car does not roll away)
     if (Math.abs(this.car.speed) > 0.5) this.car.speed -= 9.8 * DRIVE.gravity * this.ride.grade(this.car.x, this.car.z, this.car.heading) * dt;
-    const found = this.finder.nearest(this.car.x, this.car.z, CAR.roadSearch);
+    // the road for the speed limit and the name: on a deck, the deck, not the street under it
+    const deck = this.onDeck;
+    const found = this.finder.nearest(this.car.x, this.car.z, CAR.roadSearch, (r) => deck === null || (this.roads[r][7] === ELEVATED) === deck);
     if (found >= 0) this.road = found;
     if (this.car.bump > 0) {
       this.jolt = Math.max(this.jolt, Math.min(1, this.car.bump / CAR.joltSpeed));
@@ -67,6 +78,7 @@ export class ManualPilot implements Pilot {
     const sx = x + fz * CAR.seatOffset;
     const sz = z - fx * CAR.seatOffset;
     const { eye, look } = this.ride.place(sx, sz, sx + fx * 16, sz + fz * 16, dt);
+    this.level.y = this.ride.level;
     camera.position.set(sx, eye, sz);
     this.look.set(sx + fx * 16, look, sz + fz * 16);
     camera.lookAt(this.look);
