@@ -307,12 +307,12 @@ export function createStructures(city: CityData, terrain: Terrain): { group: THR
     }
   }
 
-  const concrete = new THREE.MeshStandardMaterial({ color: pillar.color, roughness: 0.92 });
+  const concrete = new THREE.MeshLambertMaterial({ color: pillar.color });
   group.add(columns.mesh(concrete), caps.mesh(concrete));
   const islands = medians(city, lanes);
-  if (islands) group.add(new THREE.Mesh(islands, new THREE.MeshStandardMaterial({ color: STRUCTURES.median.color, roughness: 0.9, side: THREE.DoubleSide })));
+  if (islands) group.add(new THREE.Mesh(islands, new THREE.MeshLambertMaterial({ color: STRUCTURES.median.color, side: THREE.DoubleSide })));
   if (city.towers?.length) {
-    group.add(towerParts.mesh(new THREE.MeshStandardMaterial({ color: tower.color, roughness: 0.8 })));
+    group.add(towerParts.mesh(new THREE.MeshLambertMaterial({ color: tower.color })));
     group.add(lights.mesh(new THREE.MeshBasicMaterial({ color: tower.lightColor })));
     group.add(strips.mesh(new THREE.MeshBasicMaterial({ color: new THREE.Color(tower.stripColor).multiplyScalar(tower.stripGain) })));
     const lines = new THREE.BufferGeometry();

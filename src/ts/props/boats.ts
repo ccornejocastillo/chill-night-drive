@@ -94,7 +94,7 @@ export class Boats {
 
   constructor(boats: Boat[], piers: Foot[], terrain = Terrain.flat) {
     if (boats.length) {
-      const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+      const material = new THREE.MeshLambertMaterial({ vertexColors: true });
       const time = this.time;
       material.onBeforeCompile = (shader) => {
         shader.uniforms.time = time;

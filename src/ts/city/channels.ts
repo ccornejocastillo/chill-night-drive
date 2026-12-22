@@ -84,9 +84,8 @@ export function createChannels(rivers: River[], waterMaterial: THREE.Material, t
   group.add(
     meshFromTriangles(
       drape(walls, ground),
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshLambertMaterial({
         color: CHANNELS.wall,
-        roughness: 0.95,
         emissive: CHANNELS.wallGlow,
         emissiveIntensity: 0.6,
         side: THREE.DoubleSide,

@@ -40,13 +40,12 @@ export function createParksAndWater(city: CityData, mask: ChannelMask, water: TH
   parks.colors.forEach((color, kind) => {
     const list = city.parks.filter(([k]) => k === kind).map(([, flat]) => flat);
     if (!list.length) return;
-    const material = new THREE.MeshStandardMaterial({ color, roughness: 1, emissive: color, emissiveIntensity: parks.glow });
+    const material = new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: parks.glow });
     group.add(meshFromTriangles(flatPolygons(list, parks.height), mask.cut(material)));
   });
   if (city.beach.length) {
-    const material = new THREE.MeshStandardMaterial({
+    const material = new THREE.MeshLambertMaterial({
       color: beach.color,
-      roughness: 1,
       emissive: beach.emissive,
       emissiveIntensity: 0.6,
     });
@@ -89,7 +88,7 @@ export function createSidewalks(city: CityData, mask: ChannelMask, terrain = Ter
   const group = new THREE.Group();
   const side = THREE.DoubleSide;
   // the two biggest meshes of the city, in tiles: only the ones near the camera are drawn
-  group.add(tiledTriangles(top, mask.cut(new THREE.MeshStandardMaterial({ color: sidewalk.color, roughness: 0.85, side }))));
+  group.add(tiledTriangles(top, mask.cut(new THREE.MeshLambertMaterial({ color: sidewalk.color, side }))));
   group.add(
     tiledTriangles(
       curb,
@@ -104,7 +103,7 @@ export function createSidewalks(city: CityData, mask: ChannelMask, terrain = Ter
       ),
     ),
   );
-  const pathMaterial = new THREE.MeshStandardMaterial({ color: footpath.color, roughness: 0.9, side });
+  const pathMaterial = new THREE.MeshLambertMaterial({ color: footpath.color, side });
   group.add(meshFromTriangles(paths, mask.cut(pathMaterial.clone())));
   // footbridges cross the channels, so they are not cut
   group.add(meshFromTriangles(bridgePaths, pathMaterial));
@@ -130,7 +129,7 @@ export function createSeawalls(walls: number[][], terrain = Terrain.flat): THREE
   drapeAll(groundOf(terrain), sides, top, line);
   const group = new THREE.Group();
   const side = THREE.DoubleSide;
-  const concrete = new THREE.MeshStandardMaterial({ color: SEAWALL.color, roughness: 0.9, emissive: SEAWALL.glow, emissiveIntensity: 0.8, side });
+  const concrete = new THREE.MeshLambertMaterial({ color: SEAWALL.color, emissive: SEAWALL.glow, emissiveIntensity: 0.8, side });
   group.add(meshFromTriangles(sides, concrete), meshFromTriangles(top, concrete));
   group.add(meshFromTriangles(line, new THREE.MeshBasicMaterial({ color: SEAWALL.line, side })));
   return group;
@@ -220,10 +219,10 @@ export function createBridges(city: CityData, terrain = Terrain.flat): THREE.Gro
   group.add(
     meshFromTriangles(
       rail,
-      new THREE.MeshStandardMaterial({ color: BRIDGES.rail, roughness: 0.8, emissive: BRIDGES.railGlow, emissiveIntensity: 0.8, side }),
+      new THREE.MeshLambertMaterial({ color: BRIDGES.rail, emissive: BRIDGES.railGlow, emissiveIntensity: 0.8, side }),
     ),
   );
-  group.add(meshFromTriangles(deck, new THREE.MeshStandardMaterial({ color: BRIDGES.deck, roughness: 0.95, side })));
+  group.add(meshFromTriangles(deck, new THREE.MeshLambertMaterial({ color: BRIDGES.deck, side })));
   group.add(meshFromTriangles(neonRoad, new THREE.MeshBasicMaterial({ color: BRIDGES.neonRoad, side })));
   group.add(meshFromTriangles(neonFoot, new THREE.MeshBasicMaterial({ color: BRIDGES.neonFoot, side })));
   return group;
