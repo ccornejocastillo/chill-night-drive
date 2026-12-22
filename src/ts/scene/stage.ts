@@ -53,8 +53,9 @@ export function createStage(container: HTMLElement, scale = 1): Stage {
   const base = Math.min(devicePixelRatio, RENDER.maxPixelRatio);
   const size = viewSize();
   // the scene is anti-aliased in the composer's own multisampled target (post.ts); the canvas only
-  // receives the fullscreen grading quad, so a multisampled canvas would be wasted memory
-  const renderer = new THREE.WebGLRenderer({ antialias: false });
+  // receives the fullscreen grading quad, so a multisampled canvas would be wasted memory. On a
+  // laptop with two GPUs, ask for the faster one (the browser may still pick the integrated one).
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   // `scale` under 1 draws the scene at a lower resolution and stretches it to the window
   renderer.setPixelRatio(base * scale);
   renderer.setSize(size.width, size.height);
