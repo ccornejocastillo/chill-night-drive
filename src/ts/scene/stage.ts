@@ -24,6 +24,8 @@ export interface Stage {
   size: { width: number; height: number };
   /** Recomputes the canvas size from the window and updates renderer and camera. */
   resize(): void;
+  /** Draws the scene at `scale` of the window's resolution from now on (the caller resizes the post-processing). */
+  setScale(scale: number): void;
 }
 
 /** Canvas size: the full window, or a 16:9 letterbox when the window is too narrow (portrait phones). */
@@ -48,12 +50,13 @@ function frameCamera(camera: THREE.PerspectiveCamera, w: number, h: number) {
 
 /** Renderer, scene, camera, sky, fog, lights and the ground: a dark, empty night world, drawn at `scale` of the window's resolution. */
 export function createStage(container: HTMLElement, scale = 1): Stage {
+  const base = Math.min(devicePixelRatio, RENDER.maxPixelRatio);
   const size = viewSize();
   // the scene is anti-aliased in the composer's own multisampled target (post.ts); the canvas only
   // receives the fullscreen grading quad, so a multisampled canvas would be wasted memory
   const renderer = new THREE.WebGLRenderer({ antialias: false });
   // `scale` under 1 draws the scene at a lower resolution and stretches it to the window
-  renderer.setPixelRatio(Math.min(devicePixelRatio, RENDER.maxPixelRatio) * scale);
+  renderer.setPixelRatio(base * scale);
   renderer.setSize(size.width, size.height);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   container.prepend(renderer.domElement);
@@ -89,5 +92,9 @@ export function createStage(container: HTMLElement, scale = 1): Stage {
   };
   frameCamera(camera, size.width, size.height);
 
-  return { renderer, scene, camera, sky, ground, size, resize };
+  const setScale = (s: number) => {
+    renderer.setPixelRatio(base * s);
+    renderer.setSize(size.width, size.height);
+  };
+  return { renderer, scene, camera, sky, ground, size, resize, setScale };
 }

@@ -27,8 +27,11 @@ export function msaaSamples(renderer: string, params: URLSearchParams): number {
 
 /**
  * The frame-rate cap. Starts at `QUALITY.fps`; while it is not forced (`?fps=30|60`), it watches the
- * time between drawn frames and drops to `QUALITY.lowFps` for good once the average over
- * `QUALITY.window` seconds stays under `QUALITY.dropBelow` fps. Pure, so it is tested on its own.
+ * time between drawn frames and drops to `QUALITY.lowFps` once the average over `QUALITY.window`
+ * seconds stays under `QUALITY.dropBelow` fps (where the resolution can still go down, `record`
+ * is not told, so the resolution goes down first). It goes back to 60 once a frame's measured work
+ * would fit in `QUALITY.recover` of a 60 fps frame for `QUALITY.wait` seconds (`work`), so a heavy
+ * stretch of the city does not hold it at 30 for good. Pure, so it is tested on its own.
  */
 export class FrameCap {
   fps: number;
@@ -54,6 +57,21 @@ export class FrameCap {
     if (now < this.next - 1) return false;
     this.next = now - this.next > period ? now + period : this.next + period;
     return true;
+  }
+
+  private light = 0;
+
+  /**
+   * Once a second, with the average work of a frame (ms: the longer of GPU and script time; NaN if
+   * it cannot be measured): back to `QUALITY.fps` once it has fit in `QUALITY.recover` of a frame
+   * at that rate for `QUALITY.wait` seconds running.
+   */
+  work(ms: number): void {
+    if (this.forced || this.fps === QUALITY.fps) return;
+    this.light = ms < (QUALITY.recover * 1000) / QUALITY.fps ? this.light + 1 : 0;
+    if (this.light < QUALITY.wait) return;
+    this.fps = QUALITY.fps;
+    this.light = this.sum = this.count = 0;
   }
 
   /** Records the time since the previous drawn frame (ms); only while the game runs. */
@@ -128,5 +146,51 @@ export class GpuTimer {
       gl.deleteQuery(q);
       this.pending.shift();
     }
+  }
+}
+
+/**
+ * Dynamic resolution: the share of the window's resolution the scene is drawn at, one of
+ * `QUALITY.scales`. Told once a second how long a frame's work takes (`update`), it steps down at
+ * once when that passes `QUALITY.high` of the frame's time, and up again once the step up (whose
+ * work grows with the pixels, the share squared) would stay under `QUALITY.up` of it for
+ * `QUALITY.wait` seconds running. Fixed with `?scale`. Pure, so it is tested on its own.
+ */
+export class DynamicScale {
+  private step = 0;
+  private light = 0;
+  readonly fixed: number | null;
+
+  constructor(params: URLSearchParams) {
+    const asked = Number(params.get('scale'));
+    this.fixed = params.has('scale') && asked > 0 ? Math.min(1, Math.max(0.5, asked)) : null;
+  }
+
+  get scale(): number {
+    return this.fixed ?? QUALITY.scales[this.step];
+  }
+
+  /** Whether it is as low as it goes (or fixed). */
+  get lowest(): boolean {
+    return this.fixed !== null || this.step === QUALITY.scales.length - 1;
+  }
+
+  /** With the average work of a frame (ms; NaN if unknown) at `fps`: whether the scale changed. */
+  update(ms: number, fps: number): boolean {
+    if (this.fixed !== null || Number.isNaN(ms)) return false;
+    const frame = 1000 / fps;
+    if (ms > QUALITY.high * frame && this.step < QUALITY.scales.length - 1) {
+      this.step++;
+      this.light = 0;
+      return true;
+    }
+    if (this.step === 0) return false;
+    const next = QUALITY.scales[this.step - 1];
+    const ahead = ms * (next / this.scale) ** 2;
+    this.light = ahead < QUALITY.up * frame ? this.light + 1 : 0;
+    if (this.light < QUALITY.wait) return false;
+    this.step--;
+    this.light = 0;
+    return true;
   }
 }

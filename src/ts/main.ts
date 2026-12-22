@@ -16,7 +16,7 @@ import { cabinLight } from './cockpit/light';
 import { Distance } from './scene/distance';
 import { Film } from './scene/film';
 import { createPost } from './scene/post';
-import { FrameCap, GpuTimer, gpuName, msaaSamples } from './scene/quality';
+import { DynamicScale, FrameCap, GpuTimer, gpuName, msaaSamples } from './scene/quality';
 import { Rain } from './scene/rain';
 import { createStage } from './scene/stage';
 import { Weather } from './scene/weather';
@@ -32,10 +32,10 @@ const intro = new Intro($('intro'));
 const fade = $('fade');
 
 const params = new URLSearchParams(location.search);
-// `?scale=0.5…1` draws the scene at that share of the window's resolution, and `?bloom=0` drops the
-// glow: to measure what a frame's time goes on, on a given machine
-const scale = Math.min(1, Math.max(0.5, Number(params.get('scale')) || 1));
-const stage = createStage($('app'), scale);
+// dynamic resolution (`?scale=0.5…1` fixes it), and `?bloom=0` drops the glow: the two, with
+// `?stats`, show what a frame's time goes on, on a given machine
+const dynamic = new DynamicScale(params);
+const stage = createStage($('app'), dynamic.scale);
 // ?look=warm shows the original post-processing look (docs/design.md §5.1);
 // own keys only: `in` would also accept names inherited from Object, like toString
 const lookName = new URLSearchParams(location.search).get('look');
@@ -46,9 +46,10 @@ const samples = msaaSamples(gpu, params);
 const cap = new FrameCap(params);
 const stats = params.has('stats') ? $('stats') : null;
 if (stats) stats.hidden = false;
-const gpuTimer = stats ? GpuTimer.create(stage.renderer.getContext()) : null;
+const gpuTimer = GpuTimer.create(stage.renderer.getContext());
 const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height, look, samples, params.get('bloom') !== '0');
 const distance = new Distance();
+distance.setScale(dynamic.scale);
 stage.scene.add(distance.group);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
 // `?overlays=0` drops the layers the browser blends over the whole screen (the grain, the vignette
@@ -228,7 +229,11 @@ function follow(s: Session, w: World, now: number, dt: number) {
 let last = performance.now();
 let shownMode: Mode | null = null;
 
-/** Drawn frames in the last second, for `?stats`, and the time spent in script and the draw calls and triangles over them. */
+/**
+ * Drawn frames in the last second, and the time spent in script over them: once a second the work
+ * of a frame (the longer of script and GPU time) sets the resolution and the frame cap; with
+ * `?stats` it is shown, with the draw calls and triangles.
+ */
 let statFrames = 0;
 let statSince = performance.now();
 let statWork = 0;
@@ -245,23 +250,36 @@ function tick(now: number) {
   }
   const started = performance.now();
   const running = session?.running ?? false;
-  if (running) cap.record(now - last);
+  // the cap drops to 30 only once the resolution cannot go lower (or cannot be adapted: no GPU timer)
+  if (running && (dynamic.lowest || !gpuTimer)) cap.record(now - last);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (stats) {
-    statFrames++;
-    if (now - statSince >= 1000) {
-      const n = Math.max(1, statFrames);
+  statFrames++;
+  if (now - statSince >= 1000) {
+    const n = Math.max(1, statFrames);
+    const script = statWork / n;
+    const gpuMs = gpuTimer ? gpuTimer.take() : NaN;
+    // only while driving: paused, nothing is drawn and nothing is measured
+    if (running) {
+      const work = Math.max(script, gpuMs);
+      if (dynamic.update(work, cap.fps)) {
+        stage.setScale(dynamic.scale);
+        post.setSize(stage.size.width, stage.size.height);
+        distance.setScale(dynamic.scale);
+      }
+      cap.work(work);
+    }
+    if (stats) {
       const buffer = stage.renderer.getDrawingBufferSize(new THREE.Vector2());
       stats.textContent =
-        `${Math.round((statFrames * 1000) / (now - statSince))} fps · cap ${cap.fps} · MSAA ${samples || 'off'} · ${buffer.x}×${buffer.y}\n` +
-        `script ${(statWork / n).toFixed(1)} ms · GPU ${gpuTimer ? gpuTimer.take().toFixed(1) + ' ms' : 'n/a'} · ${Math.round(statCalls / n)} draws · ${Math.round(statTris / n / 1000)}k triangles\n${gpu}`;
-      statFrames = 0;
-      statSince = now;
-      statWork = 0;
-      statCalls = 0;
-      statTris = 0;
+        `${Math.round((statFrames * 1000) / (now - statSince))} fps · cap ${cap.fps} · MSAA ${samples || 'off'} · ${buffer.x}×${buffer.y} (${Math.round(dynamic.scale * 100)}%)\n` +
+        `script ${script.toFixed(1)} ms · GPU ${Number.isNaN(gpuMs) ? 'n/a' : gpuMs.toFixed(1) + ' ms'} · ${Math.round(statCalls / n)} draws · ${Math.round(statTris / n / 1000)}k triangles\n${gpu}`;
     }
+    statFrames = 0;
+    statSince = now;
+    statWork = 0;
+    statCalls = 0;
+    statTris = 0;
   }
   if (running) weather.update(dt);
   hud.setRaining(weather.raining);
@@ -293,7 +311,7 @@ function tick(now: number) {
       stage.renderer.info.reset();
     }
   }
-  if (stats) statWork += performance.now() - started;
+  statWork += performance.now() - started;
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);

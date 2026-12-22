@@ -71,7 +71,8 @@ canvas { display: block; }
 .film { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
 .film[hidden] { display: none; }
 /* the grain tile moves by transform (no repaint), so the layer reaches a tile past every edge */
-#grain { mix-blend-mode: soft-light; inset: -256px; will-change: transform; }
+/* plain alpha blending: a blend mode over the whole screen costs a full read-back every frame (film.ts) */
+#grain { inset: -256px; will-change: transform; }
 /* ?overlays=0 (measuring): no layers blended over the whole screen */
 .no-overlays #cockpit .glint, .no-overlays #cockpit .sweep { display: none; }
 /* ?stats: frame rate, cap, multisampling and GPU, top center */

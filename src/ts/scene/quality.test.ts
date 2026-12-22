@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QUALITY } from '../config';
-import { FrameCap, msaaIsSlow, msaaSamples } from './quality';
+import { DynamicScale, FrameCap, msaaIsSlow, msaaSamples } from './quality';
 
 const HD620 = 'ANGLE (Intel, Mesa Intel(R) HD Graphics 620 (KBL GT2), OpenGL ES 3.2 Mesa 26.2.7)';
 const XE = 'ANGLE (Intel, Mesa Intel(R) Xe Graphics (TGL GT2), OpenGL ES 3.2)';
@@ -60,5 +60,58 @@ describe('FrameCap', () => {
     run(forced, 40, 10);
     expect(forced.fps).toBe(60);
     expect(new FrameCap(new URLSearchParams('fps=30')).fps).toBe(30);
+  });
+});
+
+describe('FrameCap.work', () => {
+  it('goes back to 60 once frames would fit with room to spare for a few seconds', () => {
+    const cap = new FrameCap(new URLSearchParams());
+    for (let t = 0; t < (QUALITY.window + 1) * 1000; t += 24) cap.record(24);
+    expect(cap.fps).toBe(QUALITY.lowFps);
+    cap.work(12);
+    expect(cap.fps).toBe(QUALITY.lowFps);
+    for (let k = 0; k < QUALITY.wait; k++) cap.work(5);
+    expect(cap.fps).toBe(QUALITY.fps);
+  });
+
+  it('never moves a forced cap', () => {
+    const cap = new FrameCap(new URLSearchParams('fps=30'));
+    for (let k = 0; k < 10; k++) cap.work(1);
+    expect(cap.fps).toBe(30);
+  });
+});
+
+describe('DynamicScale', () => {
+  it('steps down at once when a frame takes too long, to its lowest at most', () => {
+    const d = new DynamicScale(new URLSearchParams());
+    expect(d.scale).toBe(1);
+    expect(d.update(14, 60)).toBe(true);
+    expect(d.scale).toBe(QUALITY.scales[1]);
+    for (let k = 0; k < 10; k++) d.update(30, 60);
+    expect(d.scale).toBe(QUALITY.scales[QUALITY.scales.length - 1]);
+    expect(d.lowest).toBe(true);
+  });
+
+  it('steps up only after a few light seconds, and only if the step up would stay light', () => {
+    const d = new DynamicScale(new URLSearchParams());
+    d.update(14, 60);
+    d.update(14, 60);
+    const low = d.scale;
+    // 8 ms at this scale would be over 55% of a frame one step up
+    for (let k = 0; k < 5; k++) d.update(8, 60);
+    expect(d.scale).toBe(low);
+    for (let k = 0; k < QUALITY.wait - 1; k++) d.update(5, 60);
+    expect(d.scale).toBe(low);
+    d.update(5, 60);
+    expect(d.scale).toBeGreaterThan(low);
+  });
+
+  it('is fixed by ?scale and ignores unknown work', () => {
+    const d = new DynamicScale(new URLSearchParams('scale=0.75'));
+    expect(d.update(40, 60)).toBe(false);
+    expect(d.scale).toBe(0.75);
+    const e = new DynamicScale(new URLSearchParams());
+    expect(e.update(NaN, 60)).toBe(false);
+    expect(e.scale).toBe(1);
   });
 });
