@@ -71,7 +71,10 @@ canvas { display: block; }
 .film { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
 .film[hidden] { display: none; }
 /* the grain tile moves by transform (no repaint), so the layer reaches a tile past every edge */
-#grain { mix-blend-mode: soft-light; inset: -256px; will-change: transform; }
+/* plain alpha blending: a blend mode over the whole screen costs a full read-back every frame (film.ts) */
+#grain { inset: -256px; will-change: transform; }
+/* ?overlays=0 (measuring): no layers blended over the whole screen */
+.no-overlays #cockpit .glint, .no-overlays #cockpit .sweep { display: none; }
 /* ?stats: frame rate, cap, multisampling and GPU, top center */
 #stats { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 4; padding: 3px 8px; border-radius: 6px; background: rgb(0 0 0 / 0.6); color: #b8dcef; font: 11px/1.4 ui-monospace, monospace; white-space: pre; text-align: center; pointer-events: none; }
 #stats[hidden] { display: none; }

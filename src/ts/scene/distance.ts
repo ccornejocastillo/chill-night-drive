@@ -114,6 +114,11 @@ export class Distance {
     this.group.add(mountains(), lights.points);
   }
 
+  /** The scene's resolution changed (dynamic resolution): lights keep their size on screen. */
+  setScale(scale: number) {
+    this.material.uniforms.pixelRatio.value = Math.min(devicePixelRatio, 2) * scale;
+  }
+
   /** Keeps the horizon centered on the camera; `time` drives the twinkle. */
   update(camera: THREE.Camera, time: number) {
     this.group.position.set(camera.position.x, 0, camera.position.z);

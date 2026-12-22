@@ -55,7 +55,25 @@ export const TERRAIN = { farStep: 4, farDrop: 1.5, farFrom: 440 };
  * seconds of driving stays under `dropBelow` fps. `?msaa=0|2|4` and `?fps=30|60` override; `?stats`
  * shows the frame rate.
  */
-export const QUALITY = { msaa: 4, fps: 60, lowFps: 30, dropBelow: 50, window: 3 };
+export const QUALITY = {
+  msaa: 4,
+  fps: 60,
+  lowFps: 30,
+  dropBelow: 50,
+  window: 3,
+  /**
+   * Dynamic resolution (scene/quality.ts): the scene is drawn at one of these shares of the window's
+   * resolution. It steps down when a frame's work (GPU or script, whichever is longer) passes `high`
+   * of the frame's time, and back up once the next step up would stay under `up` of it for `wait`
+   * seconds running.
+   */
+  scales: [1, 0.9, 0.8, 0.7, 0.6],
+  high: 0.7,
+  up: 0.55,
+  wait: 3,
+  /** Back from 30 to 60 fps once a frame's work would fit in this share of a 60 fps frame for `wait` seconds. */
+  recover: 0.5,
+};
 
 export const LIGHTS = {
   hemisphere: { sky: 0x4a5c94, ground: 0x06080e, intensity: 0.5 },
