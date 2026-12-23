@@ -5,6 +5,9 @@ import { mergeGeometries } from './geometry';
 import { Terrain } from './terrain';
 import { farCull, tileOf } from './tiles';
 
+/** Facades at least this rough are matte: Lambert shading looks the same at night and costs less than Standard. */
+const MATTE = 0.8;
+
 type Rgba = (alpha: number) => string;
 
 /**
@@ -199,15 +202,12 @@ export function createBuildings(blds: Building[], terrain = Terrain.flat): THREE
     if (!tiles.size) return;
     const style = kind === TOWER ? BUILDINGS.tower : BUILDINGS.kinds[kind];
     const tex = facadeTexture(kind === TOWER ? 'tower' : (kind as BuildingKind));
-    const material = new THREE.MeshStandardMaterial({
-      color: style.color,
-      map: tex,
-      emissive: 0xffffff,
-      emissiveMap: tex,
-      emissiveIntensity: style.emissive,
-      roughness: style.roughness,
-      metalness: style.roughness < 0.5 ? 0.4 : 0,
-    });
+    const look = { color: style.color, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: style.emissive };
+    // matte facades get the cheaper Lambert shading; glass offices and towers keep their sheen
+    const material =
+      style.roughness >= MATTE
+        ? new THREE.MeshLambertMaterial(look)
+        : new THREE.MeshStandardMaterial({ ...look, roughness: style.roughness, metalness: style.roughness < 0.5 ? 0.4 : 0 });
     for (const list of tiles.values()) {
       const mesh = new THREE.Mesh(mergeGeometries(list), material);
       farCull.add(mesh);

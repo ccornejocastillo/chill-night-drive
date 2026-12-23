@@ -115,7 +115,7 @@ export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (numbe
   wet.onBeforeCompile = (shader) => addSheen(shader, 'outgoingLight');
   // in tiles, so only the ones near the camera are drawn
   group.add(tiledTriangles(asphalt, wet));
-  if (edges.length) group.add(tiledTriangles(edges, new THREE.MeshStandardMaterial({ color: ROADS.asphalt, roughness: 0.9, side: THREE.DoubleSide })));
+  if (edges.length) group.add(tiledTriangles(edges, new THREE.MeshLambertMaterial({ color: ROADS.asphalt, side: THREE.DoubleSide })));
   group.add(tiledTriangles(white, paint(ROADS.white)));
   group.add(tiledTriangles(yellow, paint(ROADS.yellow)));
   return group;

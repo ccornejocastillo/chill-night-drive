@@ -19,7 +19,7 @@ export interface Stage {
   camera: THREE.PerspectiveCamera;
   sky: THREE.Mesh;
   /** The ground plane; its material is cut by the channel mask. */
-  ground: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+  ground: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>;
   /** Current canvas size in CSS pixels. */
   size: { width: number; height: number };
   /** Recomputes the canvas size from the window and updates renderer and camera. */
@@ -81,7 +81,7 @@ export function createStage(container: HTMLElement, scale = 1): Stage {
 
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(GROUND.size, GROUND.size),
-    new THREE.MeshStandardMaterial({ color: GROUND.color, roughness: 1 }),
+    new THREE.MeshLambertMaterial({ color: GROUND.color }),
   );
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
