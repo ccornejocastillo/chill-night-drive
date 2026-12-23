@@ -435,7 +435,7 @@ export const STATUE = {
   /** Light that falls on it from above (the night sky), as a share of the bronze. */
   sky: 0.18,
   /** Uplights at the plinth's edge: how many, their color (linear RGB) and strength, and how fast they fade (m²). */
-  uplights: { count: 4, color: [0.35, 0.85, 1] as [number, number, number], strength: 1.5, falloff: 30 },
+  uplights: { count: 4, color: [0.35, 0.85, 1] as [number, number, number], strength: 2.4, falloff: 60 },
   /** A soft cyan pool on the lawn round the plinth. */
   glow: { size: 16, color: 'rgba(90,216,255,0.28)' },
 };
