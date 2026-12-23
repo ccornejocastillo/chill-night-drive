@@ -1,3 +1,4 @@
+import type { StatueKind } from '../types';
 import type { P } from './geom';
 
 // The hand-drawn part of our own city: data/<city>/skeleton.geojson (docs/design.md §4.5).
@@ -35,6 +36,8 @@ export interface SkeletonRoad {
   under?: string;
   /** A roundabout (a closed one-way ring): its junctions get no signals or crossings. */
   roundabout?: boolean;
+  /** A roundabout's statue, in the middle of its island. */
+  statue?: StatueKind;
   /** Interchanges along an elevated road: how many, each with four ramps to an avenue meeting the street under it. */
   ramps?: number;
   /** A bridge over the sea arches to this height over the water at its middle, meters. */
@@ -138,7 +141,8 @@ export function parseSkeleton(json: { properties?: { name?: string }; features: 
       else if (kind === 'beach') sk.beaches.push({ name, pts, width: Number(p.width ?? 30) });
       else if (kind === 'pier') sk.piers.push({ name, pts, width: Number(p.width ?? 3) });
       else if (kind === 'start') sk.start = { pts, sign: Number(p.sign ?? 150), side: p.side === 'left' ? 'left' : 'right', ...(p.on ? { on: String(p.on) } : {}) };
-      else if (ROADS.has(kind))
+      else if (ROADS.has(kind)) {
+        if (p.statue !== undefined && p.statue !== 'dinosaur') throw new Error(`skeleton: unknown statue "${String(p.statue)}" (${name})`);
         sk.roads.push({
           kind: kind as RoadKind,
           name,
@@ -151,10 +155,11 @@ export function parseSkeleton(json: { properties?: { name?: string }; features: 
           ...(p.under !== undefined ? { under: String(p.under) } : {}),
           ...(p.ramps !== undefined ? { ramps: Number(p.ramps) } : {}),
           ...(p.roundabout === true ? { roundabout: true } : {}),
+          ...(p.statue === 'dinosaur' ? { statue: 'dinosaur' as const } : {}),
           ...(p.clearance !== undefined ? { clearance: Number(p.clearance) } : {}),
           ...(p.towers !== undefined ? { towers: Number(p.towers) } : {}),
         });
-      else throw new Error(`skeleton: unknown line kind "${kind}" (${name})`);
+      } else throw new Error(`skeleton: unknown line kind "${kind}" (${name})`);
     }
   }
   return sk;
