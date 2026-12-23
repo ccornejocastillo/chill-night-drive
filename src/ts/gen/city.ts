@@ -12,6 +12,7 @@ import { junctionControls } from './traffic';
 import { startOn } from './start';
 import { seafront, sidewalks } from './walks';
 import { Water } from './water';
+import { roundaboutIslands } from './islands';
 
 // The city generator (docs/design.md §7, Phase C): from a hand-drawn skeleton to a city.json the
 // game reads like any other city. The same skeleton and seed always give the same city.
@@ -409,6 +410,11 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
   const entry = found ? { ...found, start: [found.start[0], found.start[1], found.start[2], startable[found.start[3]]] as typeof found.start } : null;
   if (sk.start && !entry) throw new Error('skeleton: the start is on no road');
   const sea = water.seaPolygons();
+  // the roundabouts' islands: a lawn, palms and (if asked for) a statue
+  const islandParts = roundaboutIslands(
+    sk.roads.filter((r) => r.roundabout).map((r) => ({ pts: r.pts, width: roads.find(([, , n]) => streetNames[n] === r.name)?.[0] ?? 7, ...(r.statue ? { statue: r.statue } : {}) })),
+    roads,
+  );
   return {
     roads,
     streetNames,
@@ -416,12 +422,12 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     foot: sk.piers.map((pier) => [pier.width, flat(pier.pts), 1, 0]),
     walks,
     blds: filled.blds.map(([h, c, k]) => [h, flat(c), k]),
-    parks: sk.districts.filter((d) => d.kind === 'park').map((d) => [0, flat(d.ring)]),
+    parks: [...sk.districts.filter((d) => d.kind === 'park').map((d): [number, number[]] => [0, flat(d.ring)]), ...islandParts.parks],
     water: [...sea, ...sk.lakes].map(flat),
     beach: beaches.map(flat),
     rivers,
-    trees: filled.trees.flat(),
-    treeKind: filled.treeKind,
+    trees: [...filled.trees, ...islandParts.trees].flat(),
+    treeKind: [...filled.treeKind, ...islandParts.treeKind],
     signals,
     cross,
     pois: filled.pois,
@@ -432,6 +438,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     places,
     ...(entry ?? {}),
     ...(towers.length ? { towers } : {}),
+    ...(islandParts.statues.length ? { statues: islandParts.statues } : {}),
     land: sk.sea.slice(1).map(flat),
     // the built districts and Hot Springs: parks are not places one drives through by name
     districts: sk.districts.filter((d) => d.kind !== 'park').map((d): [string, number[]] => [d.name, flat(d.ring)]),

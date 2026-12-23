@@ -19,6 +19,7 @@ import { NeonLights } from '../props/neon';
 import { createShopSigns } from '../props/shops';
 import { TrafficSignals } from '../props/signals';
 import { createTrees } from '../props/trees';
+import { createStatue } from '../props/statue';
 import { createWelcome } from '../props/welcome';
 import { laneOffset } from '../drive/lanes';
 import { type CityData, ELEVATED, type Road } from '../types';
@@ -141,6 +142,8 @@ export async function buildWorld(
   scene.add(boats.group);
   const welcome = city.welcome ? createWelcome(city.welcome, surface) : null;
   if (welcome) scene.add(welcome.group);
+  const statues = (city.statues ?? []).map((s) => createStatue(s, surface));
+  for (const s of statues) scene.add(s.group);
   await progress('Raising the buildings', 0.75);
   scene.add(createBuildings(city.blds, terrain));
 
@@ -171,6 +174,7 @@ export async function buildWorld(
   obstacles.addPoints(structures.posts, STRUCTURES.pillar.size * 0.75);
   obstacles.addPoints(structures.legs, STRUCTURES.tower.leg * 0.75);
   if (welcome) obstacles.addPoints(welcome.posts, CAR.poleRadius);
+  for (const { plinth } of statues) obstacles.addPoints([plinth.x, plinth.z], plinth.radius);
   lamps.onPlace = (poles) => obstacles.setMoving(poles, CAR.poleRadius);
   // the elevated decks: a car up on one keeps to it, one under it passes only where it is high enough
   obstacles.overhead = (x, z, y) => {

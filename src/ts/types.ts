@@ -73,6 +73,11 @@ export type Place = [name: string, x: number, z: number, kind: 'district' | 'cov
  * and the heading the car faces along it (radians, atan2(dz, dx)).
  */
 export type Start = [x: number, z: number, heading: number, road: number];
+/** What a statue shows. */
+export type StatueKind = 'dinosaur';
+/** A statue in the middle of a roundabout: its center, the way it faces (radians) and what it shows. */
+export type Statue = [x: number, z: number, angle: number, kind: StatueKind];
+
 /** The "Welcome to Lowlight" sign by the road ahead of the start: its foot and the way its face looks (radians). */
 export type Welcome = [x: number, z: number, angle: number];
 /** A boat on the water: center, heading of the bow (radians, as a road's direction) and length in meters. */
@@ -109,6 +114,8 @@ export interface CityData {
   start?: Start;
   /** The welcome sign ahead of the start (with `start`). */
   welcome?: Welcome;
+  /** Statues on the roundabouts' islands (generated cities). */
+  statues?: Statue[];
   /** The towers of cable-stayed bridges (generated cities). */
   towers?: Tower[];
   /** The districts by name and outline (generated cities), so the minimap can say where the car is. */
