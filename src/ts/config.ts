@@ -428,14 +428,14 @@ export const WELCOME = {
 export const STATUE = {
   /** The plinth: radius and height, meters; dark stone with a cyan light line round its top edge. */
   plinth: { radius: 3.6, height: 1.2, color: 0x141820, line: 0x5ad8ff },
-  /** The dinosaur is drawn this many times its modeled size (about 18 m long, its head 8 m up). */
+  /** The dinosaur is drawn this many times its modeled size (about 21 m long, its head 7.8 m up). */
   scale: 1,
   /** Bronze with a green patina, linear RGB. */
   bronze: [0.3, 0.24, 0.17] as [number, number, number],
   /** Light that falls on it from above (the night sky), as a share of the bronze. */
   sky: 0.18,
   /** Uplights at the plinth's edge: how many, their color (linear RGB) and strength, and how fast they fade (m²). */
-  uplights: { count: 4, color: [0.35, 0.85, 1] as [number, number, number], strength: 0.95, falloff: 26 },
+  uplights: { count: 4, color: [0.35, 0.85, 1] as [number, number, number], strength: 1.5, falloff: 30 },
   /** A soft cyan pool on the lawn round the plinth. */
   glow: { size: 16, color: 'rgba(90,216,255,0.28)' },
 };

@@ -397,8 +397,9 @@ It then carves the ground along every road (below), lakes and rivers.
   - The pedestrian head sits under the vehicle head, rotated 90°.
   - The cycle is 30 s: green 12, amber 3, red 15. Signals within 45 m form one intersection, and the cross street runs half a cycle out of phase.
   - The lights keep their own cycle: the car can meet a red. (Until 2026-12-22 the autopilot never ran one: signals ahead on its route skipped to green in time.)
-- **Statue** (`props/statue.ts`, Bridge Circle's island): a bronze brontosaurus about 18 m long, its head 8 m up, on a round stone plinth (3.6 m across the middle, 1.2 m high) with a cyan light line round its top.
-  - Modeled in code: the body is one tube along a curved spine (tail, back, neck, head) with a radius at each point, plus four legs; one geometry, one draw.
+- **Statue** (`props/statue.ts`, Bridge Circle's island): a bronze brontosaurus about 21 m long, its head 7.8 m up, on a round stone plinth (3.6 m in radius, 1.2 m high) with a cyan light line round its top.
+  - Modeled in code: tubes with oval cross-sections (taller than wide) along curved spines, one for the body from the tail to the neck, one for the head and one per leg; one geometry, one draw.
+  - Shaped after skeletal reconstructions: the hips are the highest point and the back slopes down to the shoulders; the chest is deep, so the belly hangs below the backbone; the forelegs are shorter and slimmer than the hind legs; the neck is deep at its base, rises at the shoulders and runs on straight at about 30°, with the head tilted down and turned a little to its right; the tail sweeps to one side and ends in a thin whip. It is walking: the left hind leg and the right foreleg are forward.
   - Lit with no lights: four cyan uplights on the plinth's edge and the night sky are baked into its vertex colors, so it glows teal from below and fades into the dark towards the head. A soft cyan pool lies on the lawn round it.
   - It walks with the traffic past the Long Bridge, so a car coming off the bridge sees it side on. The plinth stops the car; the tail and neck reach over the lawn, out of the car's way.
   - A Goku statue was asked for first; it is a copyrighted character, so the statue is a dinosaur of our own.

@@ -4,92 +4,120 @@ import { STATUE } from '../config';
 import type { Statue } from '../types';
 import { radialTexture } from './textures';
 
-/** A point of a tube's spine and its radius there. */
-type Knot = [x: number, y: number, z: number, r: number];
+/** A point of a tube's spine (the middle of its cross-section) and the cross-section's half height and half width there. */
+type Knot = [x: number, y: number, z: number, high: number, wide: number];
 
 /**
- * The long-necked dinosaur (a brontosaurus), modeled facing +x with its feet at y = 0: the tail
- * sweeping down to its tip, the hips, the back, the shoulders, the neck reaching forward and up at
- * about 40°, the head and the snout. Its radius along the way is the fourth number; the body is a
- * little narrower than it is tall (`BODY_WIDTH`). About 18 m long, its head 8 m up.
+ * The brontosaurus, modeled facing +x with its feet at y = 0 and its right side towards +z, after
+ * skeletal reconstructions: the hips are the highest point and the back slopes down to the
+ * shoulders; the chest is deep, so the belly hangs well below the backbone; the neck is deep at its
+ * base, rises at the shoulders and runs on straight at about 30°; the tail sweeps a little to one
+ * side and ends in a thin whip. About 21 m long, its head 7.8 m up. Cross-sections are ovals,
+ * taller than wide.
  */
-const SPINE: Knot[] = [
-  [-10.2, 1.3, 0, 0.08],
-  [-8.4, 1.9, 0, 0.3],
-  [-6.3, 2.7, 0, 0.62],
-  [-4.2, 3.5, 0, 1.15],
-  [-2.2, 4.0, 0, 1.75],
-  [0, 4.15, 0, 2.0],
-  [2.0, 3.95, 0, 1.75],
-  [3.6, 4.4, 0, 1.0],
-  [5.0, 5.6, 0, 0.66],
-  [6.3, 6.8, 0, 0.52],
-  [7.5, 7.7, 0, 0.46],
-  [8.4, 8.0, 0, 0.6],
-  [9.3, 7.75, 0, 0.42],
-  [9.8, 7.55, 0, 0.12],
+const BODY: Knot[] = [
+  [-11.6, 2.55, 0.85, 0.06, 0.06],
+  [-9.8, 2.9, 0.6, 0.16, 0.14],
+  [-8.0, 3.3, 0.35, 0.32, 0.27],
+  [-6.2, 3.75, 0.15, 0.56, 0.46],
+  [-4.4, 4.05, 0, 0.96, 0.78],
+  [-2.5, 4.0, 0, 1.55, 1.2],
+  [-0.6, 3.75, 0, 1.85, 1.36],
+  [1.2, 3.65, 0, 1.7, 1.3],
+  [2.6, 3.95, 0, 1.15, 0.95],
+  [3.9, 4.75, 0, 0.8, 0.62],
+  [5.3, 5.7, 0.1, 0.6, 0.45],
+  [6.7, 6.55, 0.35, 0.48, 0.36],
+  [7.9, 7.2, 0.7, 0.4, 0.31],
+  [8.8, 7.5, 1.05, 0.36, 0.28],
 ];
-const BODY_WIDTH = 0.82;
-/** The legs: where each meets the body (x, z), and its radius at the top and at the foot. */
-const LEGS: [x: number, z: number][] = [
-  [-2.0, 1.0],
-  [-2.0, -1.0],
-  [1.7, 1.05],
-  [1.7, -1.05],
+/** The head, at the end of the neck: tilted 25° down and turned 25° to its right. */
+const HEAD = { pitch: -0.44, yaw: 0.44, knots: [[-0.1, 0.44, 0.36], [0.5, 0.47, 0.38], [1.0, 0.36, 0.3], [1.45, 0.22, 0.2], [1.62, 0.05, 0.05]] as [number, number, number][] };
+/**
+ * The legs, walking: where each meets the body, how far its foot is ahead (+) or behind, and its
+ * radius from the top down to the foot. The hind legs are longer and thicker than the forelegs; the
+ * left hind leg and the right foreleg are forward.
+ */
+const LEGS: { x: number; y: number; z: number; stride: number; r: number[] }[] = [
+  { x: -2.5, y: 3.6, z: -0.85, stride: 0.55, r: [1.0, 0.74, 0.57, 0.49, 0.6] },
+  { x: -2.5, y: 3.6, z: 0.85, stride: -0.4, r: [1.0, 0.74, 0.57, 0.49, 0.6] },
+  { x: 1.6, y: 3.2, z: 0.9, stride: 0.5, r: [0.8, 0.6, 0.51, 0.46, 0.55] },
+  { x: 1.6, y: 3.2, z: -0.9, stride: -0.3, r: [0.8, 0.6, 0.51, 0.46, 0.55] },
 ];
-const LEG = { top: 0.7, ankle: 0.5, foot: 0.62, reach: 3.4 };
 
 /**
- * Positions and triangles of a tube along `knots` (a smooth curve through them), `rings` × `sides`,
- * closed at both ends; `wide` stretches its cross-section sideways (under 1: narrower than tall).
+ * Positions and triangles of a tube along `knots` (a smooth curve through them, its oval
+ * cross-section smoothly following theirs), `rings` × `sides`, closed at both ends. The ovals stand
+ * upright: their height is along the world's up, square to the spine.
  */
-function tube(knots: Knot[], rings: number, sides: number, wide = 1): { pos: number[]; index: number[] } {
-  // every spine here lies in a plane of constant z, so the curve carries (x, y, radius) instead
-  const z0 = knots[0][2];
-  const curve = new THREE.CatmullRomCurve3(knots.map(([x, y, , r]) => new THREE.Vector3(x, y, r)));
-  const raw = curve.getPoints(rings - 1);
-  const spine = raw.map((p) => new THREE.Vector3(p.x, p.y, z0));
-  const radius = raw.map((p) => Math.max(0.02, p.z));
+function tube(knots: Knot[], rings: number, sides: number): { pos: number[]; index: number[] } {
+  // the same index-uniform parameter on both curves keeps each size with its point
+  const path = new THREE.CatmullRomCurve3(knots.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  const size = new THREE.CatmullRomCurve3(knots.map(([, , , h, w]) => new THREE.Vector3(h, w, 0)));
+  const spine: THREE.Vector3[] = [];
+  const sizes: THREE.Vector3[] = [];
+  for (let i = 0; i < rings; i++) {
+    spine.push(path.getPoint(i / (rings - 1)));
+    sizes.push(size.getPoint(i / (rings - 1)));
+  }
   const pos: number[] = [];
   const index: number[] = [];
   const t = new THREE.Vector3();
-  const n = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  const side = new THREE.Vector3(0, 0, 1);
+  const up = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  const worldUp = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < rings; i++) {
     t.subVectors(spine[Math.min(rings - 1, i + 1)], spine[Math.max(0, i - 1)]).normalize();
-    b.crossVectors(t, Math.abs(t.z) < 0.9 ? side : new THREE.Vector3(1, 0, 0)).normalize();
-    n.crossVectors(b, t);
+    // "up" across the spine: the world's up, less its part along the spine; on a steep stretch (a
+    // leg) that is too short to trust, so the way the model faces stands in for it there, or the
+    // rings would twist where the leg bends
+    if (Math.abs(t.y) < 0.7) up.copy(worldUp).addScaledVector(t, -t.y);
+    else up.set(1, 0, 0).addScaledVector(t, -t.x);
+    up.normalize();
+    side.crossVectors(t, up).normalize();
+    const high = Math.max(0.02, sizes[i].x);
+    const wide = Math.max(0.02, sizes[i].y);
     for (let j = 0; j < sides; j++) {
       const a = (j / sides) * Math.PI * 2;
-      const r = radius[i];
-      pos.push(
-        spine[i].x + r * (Math.cos(a) * n.x + Math.sin(a) * b.x * wide),
-        spine[i].y + r * (Math.cos(a) * n.y + Math.sin(a) * b.y * wide),
-        spine[i].z + r * (Math.cos(a) * n.z + Math.sin(a) * b.z * wide),
-      );
+      const c = Math.cos(a) * high;
+      const s = Math.sin(a) * wide;
+      pos.push(spine[i].x + up.x * c + side.x * s, spine[i].y + up.y * c + side.y * s, spine[i].z + up.z * c + side.z * s);
     }
   }
   for (let i = 0; i + 1 < rings; i++)
     for (let j = 0; j < sides; j++) {
       const a = i * sides + j;
       const c = i * sides + ((j + 1) % sides);
-      index.push(a, a + sides, c, c, a + sides, c + sides);
+      index.push(a, c, a + sides, c, c + sides, a + sides);
     }
   // the ends: a fan to the end of the spine
   for (const [ring, end, flip] of [
-    [0, spine[0], true],
-    [rings - 1, spine[rings - 1], false],
+    [0, spine[0], false],
+    [rings - 1, spine[rings - 1], true],
   ] as [number, THREE.Vector3, boolean][]) {
     const center = pos.length / 3;
     pos.push(end.x, end.y, end.z);
     for (let j = 0; j < sides; j++) {
       const a = ring * sides + j;
       const c = ring * sides + ((j + 1) % sides);
-      index.push(...(flip ? [center, c, a] : [center, a, c]));
+      index.push(...(flip ? [center, a, c] : [center, c, a]));
     }
   }
   return { pos, index };
+}
+
+/** The head's knots: from the end of the neck, along the way the head points. */
+function headKnots(): Knot[] {
+  const [nx, ny, nz] = BODY[BODY.length - 1];
+  const dir = new THREE.Vector3(Math.cos(HEAD.pitch) * Math.cos(HEAD.yaw), Math.sin(HEAD.pitch), Math.cos(HEAD.pitch) * Math.sin(HEAD.yaw));
+  return HEAD.knots.map(([d, h, w]) => [nx + dir.x * d, ny + dir.y * d, nz + dir.z * d, h, w * 0.85]);
+}
+
+/** A leg's knots: from inside the body down to the foot, which is `stride` ahead. */
+function legKnots({ x, y, z, stride, r }: (typeof LEGS)[number]): Knot[] {
+  const at = [0, 0.28, 0.55, 0.88, 1];
+  const ys = [y, y * 0.72, y * 0.45, 0.5, 0.03];
+  return at.map((f, i) => [x + stride * f, ys[i], z, r[i], r[i]]);
 }
 
 /**
@@ -98,20 +126,7 @@ function tube(knots: Knot[], rings: number, sides: number, wide = 1): { pos: num
  * model's frame), so the statue costs one draw and no lights.
  */
 export function dinosaurGeometry(lights: THREE.Vector3[]): THREE.BufferGeometry {
-  const parts = [tube(SPINE, 72, 18, BODY_WIDTH)];
-  for (const [x, z] of LEGS)
-    parts.push(
-      tube(
-        [
-          [x, LEG.reach, z, LEG.top],
-          [x, LEG.reach * 0.5, z, LEG.ankle * 1.08],
-          [x, 0.45, z, LEG.ankle],
-          [x, 0.02, z, LEG.foot],
-        ],
-        10,
-        12,
-      ),
-    );
+  const parts = [tube(BODY, 110, 20), tube(headKnots(), 14, 14), ...LEGS.map((leg) => tube(legKnots(leg), 14, 14))];
   const pos: number[] = [];
   const index: number[] = [];
   for (const p of parts) {
