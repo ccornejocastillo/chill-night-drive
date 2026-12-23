@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { dinosaurGeometry } from './statue';
+import { BODY, LEGS, dinosaurGeometry, legKnots } from './statue';
 
 describe('dinosaurGeometry', () => {
   const lights = [new THREE.Vector3(2.5, 0.1, 2.5), new THREE.Vector3(-2.5, 0.1, -2.5)];
@@ -48,5 +48,18 @@ describe('dinosaurGeometry', () => {
       if (y > 7) (high += g), highN++;
     }
     expect(low / lowN).toBeGreaterThan(high / highN);
+  });
+
+  it('keeps the top of each leg inside the body, so no leg shows through the flank', () => {
+    // the body's oval where a leg starts, from the body knot nearest it
+    for (const leg of LEGS) {
+      const [, cy, , high, wide] = BODY.reduce((a, b) => (Math.abs(b[0] - leg.x) < Math.abs(a[0] - leg.x) ? b : a));
+      for (const [, y, z, r] of legKnots(leg)) {
+        // above the lowest third of the oval, the leg's ring must fit inside it (a little bulge allowed)
+        if (y < cy - high * 0.65) continue;
+        const half = wide * Math.sqrt(Math.max(0, 1 - ((y - cy) / high) ** 2));
+        expect(Math.abs(z) + r).toBeLessThan(half + 0.15);
+      }
+    }
   });
 });

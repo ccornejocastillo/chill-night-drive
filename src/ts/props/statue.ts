@@ -15,16 +15,16 @@ type Knot = [x: number, y: number, z: number, high: number, wide: number];
  * side and ends in a thin whip. About 21 m long, its head 7.8 m up. Cross-sections are ovals,
  * taller than wide.
  */
-const BODY: Knot[] = [
+export const BODY: Knot[] = [
   [-11.6, 2.55, 0.85, 0.06, 0.06],
   [-9.8, 2.9, 0.6, 0.16, 0.14],
   [-8.0, 3.3, 0.35, 0.32, 0.27],
   [-6.2, 3.75, 0.15, 0.56, 0.46],
-  [-4.4, 4.05, 0, 0.96, 0.78],
-  [-2.5, 4.0, 0, 1.55, 1.2],
-  [-0.6, 3.75, 0, 1.85, 1.36],
-  [1.2, 3.65, 0, 1.7, 1.3],
-  [2.6, 3.95, 0, 1.15, 0.95],
+  [-4.4, 4.05, 0, 0.96, 0.9],
+  [-2.5, 4.0, 0, 1.55, 1.42],
+  [-0.6, 3.75, 0, 1.85, 1.55],
+  [1.2, 3.65, 0, 1.7, 1.45],
+  [2.6, 3.95, 0, 1.15, 1.05],
   [3.9, 4.75, 0, 0.8, 0.62],
   [5.3, 5.7, 0.1, 0.6, 0.45],
   [6.7, 6.55, 0.35, 0.48, 0.36],
@@ -34,15 +34,17 @@ const BODY: Knot[] = [
 /** The head, at the end of the neck: tilted 25° down and turned 25° to its right. */
 const HEAD = { pitch: -0.44, yaw: 0.44, knots: [[-0.1, 0.44, 0.36], [0.5, 0.47, 0.38], [1.0, 0.36, 0.3], [1.45, 0.22, 0.2], [1.62, 0.05, 0.05]] as [number, number, number][] };
 /**
- * The legs, walking: where each meets the body, how far its foot is ahead (+) or behind, and its
- * radius from the top down to the foot. The hind legs are longer and thicker than the forelegs; the
- * left hind leg and the right foreleg are forward.
+ * The legs, walking: where each starts (inside the body, at the height of its middle), how far its
+ * foot is ahead (+) or behind, and its radius from the top down to the foot. Each leg starts thin
+ * inside the body and is thickest at the thigh, where it comes out under the belly, so it never
+ * shows through the flank. The hind legs are longer and thicker than the forelegs; the left hind leg
+ * and the right foreleg are forward.
  */
-const LEGS: { x: number; y: number; z: number; stride: number; r: number[] }[] = [
-  { x: -2.5, y: 3.6, z: -0.85, stride: 0.55, r: [1.0, 0.74, 0.57, 0.49, 0.6] },
-  { x: -2.5, y: 3.6, z: 0.85, stride: -0.4, r: [1.0, 0.74, 0.57, 0.49, 0.6] },
-  { x: 1.6, y: 3.2, z: 0.9, stride: 0.5, r: [0.8, 0.6, 0.51, 0.46, 0.55] },
-  { x: 1.6, y: 3.2, z: -0.9, stride: -0.3, r: [0.8, 0.6, 0.51, 0.46, 0.55] },
+export const LEGS: { x: number; y: number; z: number; stride: number; r: number[] }[] = [
+  { x: -2.5, y: 4.0, z: -0.72, stride: 0.55, r: [0.55, 0.72, 0.57, 0.49, 0.6] },
+  { x: -2.5, y: 4.0, z: 0.72, stride: -0.4, r: [0.55, 0.72, 0.57, 0.49, 0.6] },
+  { x: 1.6, y: 3.7, z: 0.7, stride: 0.5, r: [0.45, 0.6, 0.51, 0.46, 0.55] },
+  { x: 1.6, y: 3.7, z: -0.7, stride: -0.3, r: [0.45, 0.6, 0.51, 0.46, 0.55] },
 ];
 
 /**
@@ -114,7 +116,7 @@ function headKnots(): Knot[] {
 }
 
 /** A leg's knots: from inside the body down to the foot, which is `stride` ahead. */
-function legKnots({ x, y, z, stride, r }: (typeof LEGS)[number]): Knot[] {
+export function legKnots({ x, y, z, stride, r }: (typeof LEGS)[number]): Knot[] {
   const at = [0, 0.28, 0.55, 0.88, 1];
   const ys = [y, y * 0.72, y * 0.45, 0.5, 0.03];
   return at.map((f, i) => [x + stride * f, ys[i], z, r[i], r[i]]);
