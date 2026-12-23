@@ -85,16 +85,10 @@ canvas { display: block; }
 #bigmap .hint { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; font-size: 13px; color: #a9c7e0; pointer-events: none; }
 #minimap .map { cursor: pointer; }
 #rot { position: fixed; left: 0; right: 0; bottom: 28px; text-align: center; font-size: 14px; color: #a9c7e0; display: none; z-index: 3; }
-@media (orientation: portrait) { /* ?stats: frame rate, cap, multisampling and GPU, top center */
-#stats { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 4; padding: 3px 8px; border-radius: 6px; background: rgb(0 0 0 / 0.6); color: #b8dcef; font: 11px/1.4 ui-monospace, monospace; white-space: pre; text-align: center; pointer-events: none; }
-#stats[hidden] { display: none; }
-/* the big map (N, the Map button or a click on the minimap): the whole city, over everything */
-#bigmap { position: fixed; inset: 0; z-index: 6; background: #141a24; }
-#bigmap[hidden] { display: none; }
-#bigmap canvas { display: block; cursor: pointer; outline: none; }
-#bigmap .hint { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; font-size: 13px; color: #a9c7e0; pointer-events: none; }
-#minimap .map { cursor: pointer; }
-#rot { display: block; } }
+/* in portrait the cockpit is cut off at the sides: ask for the phone sideways */
+@media (orientation: portrait) { #rot { display: block; } }
+/* on a phone, above the driving buttons (two 64 px buttons stacked on the right, and their gaps) */
+@media (orientation: portrait) and (pointer: coarse) { #rot { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 156px); padding: 0 16px; } }
 #hud input {
   flex: 1;
   min-width: 0;

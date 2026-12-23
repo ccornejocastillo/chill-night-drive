@@ -9,9 +9,21 @@
   pointer-events: none;
 }
 #minimap[hidden] { display: none; }
-/* on a touchscreen, the accelerate and brake buttons take the corner: move left of them */
-#arrows:not([hidden]) ~ #minimap { right: calc(max(14px, env(safe-area-inset-right)) + 64px + 18px); }
-#minimap .map { position: relative; width: var(--size); height: var(--size); }
+/* only the round map takes a click or a tap: it opens the big map (ui/hud.ts) */
+#minimap .map { position: relative; width: var(--size); height: var(--size); pointer-events: auto; }
+/* on a touchscreen the thumbs hold both bottom corners (steering on the left, the pedals on the
+   right), so the map goes to the top right, smaller: about a fifth of the screen's width in
+   portrait, a quarter of its height sideways */
+@media (pointer: coarse) {
+  #minimap {
+    --size: clamp(78px, min(24vh, 20vw), 140px);
+    top: max(12px, env(safe-area-inset-top));
+    bottom: auto;
+  }
+  #minimap .limit { width: 24px; height: 24px; border-width: 3px; font-size: 10px; }
+  /* the street's name may be wider than the small map: it grows to the left, under it */
+  #minimap .street { position: absolute; right: 0; top: calc(var(--size) + 6px); width: max-content; max-width: 45vw; margin-top: 0; font-size: 11px; }
+}
 #minimap canvas {
   display: block;
   width: 100%;
