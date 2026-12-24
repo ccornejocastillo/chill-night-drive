@@ -10,13 +10,19 @@ const VERTEX = /* glsl */ `
 attribute vec3 aOffset;
 attribute vec3 aSize;
 attribute vec3 aUv;
+attribute vec2 aToward;
 varying vec2 vUv;
 #include <fog_pars_vertex>
 void main() {
   // cylindrical billboard pivoting on the pole (aSize.z = pole x as a fraction of the width)
   vec3 right = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
-  vec3 world = aOffset + right * ((position.x + 0.5 - aSize.z) * aSize.x) + vec3(0.0, position.y * aSize.y, 0.0);
-  vUv = vec2(mix(aUv.x, aUv.y, position.x + 0.5), uv.y * aUv.z);
+  // the picture's arm points right; where the road (aToward, from the pole) is on the screen's
+  // left, as seen from here, mirror it, so the arm points at the road whichever way the car goes
+  bool flip = dot(right.xz, aToward) < 0.0;
+  float pole = flip ? 1.0 - aSize.z : aSize.z;
+  vec2 u = flip ? aUv.yx : aUv.xy;
+  vec3 world = aOffset + right * ((position.x + 0.5 - pole) * aSize.x) + vec3(0.0, position.y * aSize.y, 0.0);
+  vUv = vec2(mix(u.x, u.y, position.x + 0.5), uv.y * aUv.z);
   vec4 mvPosition = viewMatrix * vec4(world, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -90,8 +96,8 @@ function lampType(road: Road | undefined, i: number): number {
 }
 
 /**
- * Street lamps (docs/design.md §5.3): painted sprites from `lamps.webp`, mirrored by side so the
- * arm points at the road, with an amber light pool under each bulb. They stand at the edge of the
+ * Street lamps (docs/design.md §5.3): painted sprites from `lamps.webp`, mirrored as seen from the
+ * camera so the arm points at the road whichever way the car drives, with an amber light pool under each bulb. They stand at the edge of the
  * real road (half its width plus the sidewalk), never on a carriageway or over a channel. They light
  * every street near the car.
  */
@@ -101,6 +107,8 @@ export class StreetLamps {
   private readonly offset: THREE.InstancedBufferAttribute;
   private readonly size: THREE.InstancedBufferAttribute;
   private readonly uv: THREE.InstancedBufferAttribute;
+  /** From each pole towards its road (x, z): the shader mirrors the picture so its arm points there. */
+  private readonly toward: THREE.InstancedBufferAttribute;
   private readonly pools: THREE.InstancedMesh;
   /** Their reflections on the wet road, one per bulb. */
   readonly streaks = new Streaks(LAMPS.max * 2, WET.lamps);
@@ -132,7 +140,9 @@ export class StreetLamps {
     this.offset = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     this.size = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     this.uv = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    this.toward = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
     this.geometry.setAttribute('aOffset', this.offset);
+    this.geometry.setAttribute('aToward', this.toward);
     this.geometry.setAttribute('aSize', this.size);
     this.geometry.setAttribute('aUv', this.uv);
     this.geometry.instanceCount = 0;
@@ -209,8 +219,6 @@ export class StreetLamps {
       const road = this.roads[r];
       const type = LAMPS.atlas[lampType(road, seed)];
       const w = type.height * type.aspect;
-      // on the right, mirror the picture so the arm points back at the road
-      const flip = side > 0;
       // at the edge of the real road (half its width plus the sidewalk); if that lands on another
       // carriageway or over a channel, step outwards, or leave this lamp out
       let d = (road ? road[0] : 12) / 2 + (type.height < 6 ? 2 : 1.3);
@@ -240,8 +248,10 @@ export class StreetLamps {
       this.offset.setXYZ(i, x, ground.height(x, z), z);
       // a lamp on a deck stops nothing: a car on the deck keeps between its edges, and one under it never reaches it
       if (!elevated) poles.push(x, z);
-      this.size.setXYZ(i, w, type.height, flip ? 1 - type.pole : type.pole);
-      this.uv.setXYZ(i, flip ? type.u1 : type.u0, flip ? type.u0 : type.u1, type.v1);
+      this.size.setXYZ(i, w, type.height, type.pole);
+      this.uv.setXYZ(i, type.u0, type.u1, type.v1);
+      // the road is back across from the side the lamp stands on
+      this.toward.setXY(i, -rx * side, -rz * side);
       // a light pool on the ground under each bulb; the arm reaches towards the road
       for (const [fx, fy] of type.lights) {
         if (pools >= LAMPS.max * 2) break;
@@ -259,7 +269,7 @@ export class StreetLamps {
         this.pools.setMatrixAt(pools++, m);
       }
     });
-    for (const a of [this.offset, this.size, this.uv]) a.needsUpdate = true;
+    for (const a of [this.offset, this.size, this.uv, this.toward]) a.needsUpdate = true;
     this.geometry.instanceCount = sites.length;
     this.pools.count = pools;
     this.streaks.commit(pools);

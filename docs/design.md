@@ -387,7 +387,7 @@ It then carves the ground along every road (below), lakes and rivers.
   - Type depends on the street:
     - double-arm on wide two-way avenues
     - heritage or short post on narrow streets
-  - Mirrored by side so the arm points at the road.
+  - Mirrored as seen from the camera, so the arm points at the road whichever way the car drives along it. (Until 2026-12-24 each lamp was mirrored once by its side of the road's drawn direction, so driving against that direction showed the arms pointing away from the road, over their light pools.)
   - Placed at half the road width plus the sidewalk; never on a carriageway or over a channel.
   - They light every street within 240 m of the car (one lamp every 26 m, alternating sides, at most 500); each lamp has a fixed spot on its street, so moving on only adds lamps ahead and drops far ones in the fog. They are re-placed every 40 m.
   - Amber sodium bulb with a light pool on the ground.
