@@ -201,6 +201,8 @@ function follow(s: Session, w: World, now: number, dt: number) {
   // traffic lights keep their own cycle: nothing turns green for the player
   w.signals.update(now, s.clock);
   w.lamps.around(car.x, car.z);
+  // after the camera, which finds the level the car is on
+  w.headlights.update(car.x, car.z, car.heading, w.drive.level.y);
 }
 
 let last = performance.now();
