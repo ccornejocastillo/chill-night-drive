@@ -192,6 +192,7 @@ function follow(s: Session, w: World, now: number, dt: number) {
   cam.getWorldDirection(forward);
   const light = cabinLight(w.lamps.bulbs, cam.position.x, cam.position.z, forward.x, forward.z);
   w.neon.update(s.clock);
+  w.rooftops.update(s.clock);
   w.boats.update(s.clock);
   const { car } = pilot;
   const road = w.drive.roads[pilot.road];

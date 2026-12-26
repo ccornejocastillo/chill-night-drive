@@ -17,6 +17,7 @@ import { Headlights } from '../props/headlights';
 import { StreetLamps } from '../props/lamps';
 import { Boats } from '../props/boats';
 import { NeonLights } from '../props/neon';
+import { Rooftops } from '../props/rooftops';
 import { createShopSigns } from '../props/shops';
 import { TrafficSignals } from '../props/signals';
 import { createTrees } from '../props/trees';
@@ -37,6 +38,8 @@ export interface World {
   signals: TrafficSignals;
   /** The neon district's signs and garlands (empty for a city without them). */
   neon: NeonLights;
+  /** The equipment, beacons and brand signs on the roofs. */
+  rooftops: Rooftops;
   /** Boats in the coves and lanterns on the piers. */
   boats: Boats;
   /** The light of the car's headlights on the street. */
@@ -150,7 +153,14 @@ export async function buildWorld(
   const statues = (city.statues ?? []).map((s) => createStatue(s, surface));
   for (const s of statues) scene.add(s.group);
   await progress('Raising the buildings', 0.75);
-  scene.add(createBuildings(city.blds, terrain));
+  const signs = city.signs ?? [];
+  const buildings = createBuildings(city.blds, terrain, signs);
+  scene.add(buildings.group);
+  const rooftops = new Rooftops(
+    buildings.roofs,
+    signs.filter((s) => s[8] === 1).map((s) => [s[0], s[1]]),
+  );
+  scene.add(rooftops.group);
 
   // the car goes anywhere but through buildings, water, trunks, poles, steep ground, channels (bridges
   // span the channels; any road or bridge spans the water, as a shore road may run a little over
@@ -195,5 +205,5 @@ export async function buildWorld(
     names: city.streetNames,
     surface,
   };
-  return { lamps, signals, neon, boats, headlights, start: startOf(city), drive };
+  return { lamps, signals, neon, rooftops, boats, headlights, start: startOf(city), drive };
 }

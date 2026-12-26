@@ -168,8 +168,66 @@ export const BUILDINGS = {
   tower: { minHeight: 28, color: 0x060a14, emissive: 2.4, roughness: 0.5 },
   crownMinHeight: 35,
   crownColor: 0x6fd8ff,
-  beaconMinHeight: 55,
-  beaconColor: 0xff2a3d,
+};
+
+/** Setbacks of the tall buildings (city/massing.ts): which ones step back, where and by how much. */
+export const MASSING = {
+  /** Buildings at least this tall may step back, except this share of them; from `twoSteps` m up, most do it twice. */
+  minHeight: 28,
+  plain: 0.25,
+  twoSteps: 45,
+  /** Where the steps are, as shares of the height: a single one, or the first and the second of two. */
+  oneStep: [0.58, 0.86] as [number, number],
+  step: [[0.42, 0.6], [0.7, 0.88]] as [number, number][],
+  /** Each step takes this share of the width off each side, at least `minInset` m, leaving a tower at least `minWidth` m wide. */
+  inset: [0.1, 0.2] as [number, number],
+  minInset: 0.9,
+  minWidth: 5.5,
+  /** Share of steps that are not even all round: twice as deep on two sides, flush on the other two. */
+  offset: 0.4,
+};
+
+/** What stands on the roofs (props/rooftops.ts). Heights and sizes in meters. */
+export const ROOFTOPS = {
+  /** Roofs of buildings under this height, or with a side shorter than this, stay bare. */
+  minHeight: 9,
+  minSide: 5,
+  /** Painted metal and concrete, a little lighter than the facades, so it reads against them and dark against the sky. */
+  color: 0x36425c,
+  /** Not drawn past this distance (the fog leaves under 5% of it). */
+  far: 270,
+  /** Water tanks on legs, on this share of the buildings between two heights. */
+  tank: { from: 11, to: 40, share: 0.4 },
+  /** Masts with a beacon: on `share` of the buildings from `minHeight` up, on all from `always` up. */
+  mast: { minHeight: 32, share: 0.45, always: 50, height: [8, 15] as [number, number] },
+  aerial: { share: 0.4, height: [2.5, 4.5] as [number, number] },
+  /** The red light on a mast: it swells and fades every `period` s or so, down to `low` of its light. */
+  beacon: { color: 0xff2a3d, size: 0.75, period: 2.8, low: 0.12 },
+  /**
+   * Lit signs on a few roofs, `apart` m from each other and `clear` m from the city's own roof signs, on two sides of the roof. The brands are
+   * invented (docs/design.md §10), in the look's cyan and red: the name's color, then the emblem's.
+   */
+  sign: {
+    minHeight: 18,
+    maxHeight: 75,
+    minSide: 11,
+    apart: 110,
+    clear: 45,
+    max: 44,
+    height: 5,
+    aspect: 5,
+    lift: 1.1,
+    brightness: 1.5,
+    brands: [
+      { name: 'NOKTAVOX', colors: ['#5ad8ff', '#ff3a4e'], emblem: 'ring' },
+      { name: 'CRATER LAGER', colors: ['#ff3a4e', '#ff3a4e'], emblem: 'peak' },
+      { name: 'ORBIZENT', colors: ['#5ad8ff', '#5ad8ff'], emblem: 'ring' },
+      { name: 'TIDEGLOW FM', colors: ['#5ad8ff', '#ff3a4e'], emblem: 'waves' },
+      { name: 'DRIVOLUX', colors: ['#ff3a4e', '#5ad8ff'], emblem: 'bars' },
+      { name: 'LOWLIGHT COLA', colors: ['#ff3a4e', '#5ad8ff'], emblem: 'waves' },
+      { name: 'VELQUORA', colors: ['#5ad8ff', '#5ad8ff'], emblem: 'peak' },
+    ] as { name: string; colors: [string, string]; emblem: 'ring' | 'peak' | 'bars' | 'waves' }[],
+  },
 };
 
 export const ROADS = {
