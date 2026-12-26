@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { RAIN } from '../config';
+import { CAMERA, RAIN } from '../config';
 
 const VERTEX = /* glsl */ `
 attribute vec3 aSeed;
 attribute float aTop;
 uniform float time;
 uniform vec3 box;
+// the middle of the box's floor
 uniform vec3 center;
 uniform float speed;
 uniform float len;
@@ -25,13 +26,13 @@ void main() {
   vec3 lo = center - box * 0.5;
   vec3 p;
   p.xz = lo.xz + mod(aSeed.xz * box.xz - lo.xz - wind * time, box.xz);
-  p.y = mod(aSeed.y * box.y - time * speed, box.y);
+  p.y = center.y + mod(aSeed.y * box.y - time * speed - center.y, box.y);
   // the top end of the streak trails up and against the wind
   p += vec3(-wind.x, speed, -wind.y) * (len / speed) * aTop;
   vTop = aTop;
   // fade the drops near the edges of the box, so none pop in or out
   vec3 q = abs(p - center) / (box * 0.5);
-  vFade = (1.0 - smoothstep(0.7, 1.0, max(q.x, q.z))) * (1.0 - smoothstep(0.8, 1.0, p.y / box.y));
+  vFade = (1.0 - smoothstep(0.7, 1.0, max(q.x, q.z))) * (1.0 - smoothstep(0.8, 1.0, (p.y - center.y) / box.y));
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -111,6 +112,8 @@ export class Rain {
     const c = this.material.uniforms.center.value as THREE.Vector3;
     camera.getWorldDirection(c);
     c.multiplyScalar(RAIN.box[0] * 0.3).add(camera.position);
-    c.y = 0;
+    // its floor goes up and down with the road (it used to stay at sea level, so from 18 m up, on the
+    // Long Bridge or the volcano, it never rained), and a little under it, for a road that falls away
+    c.y = camera.position.y - CAMERA.eyeHeight - RAIN.below;
   }
 }

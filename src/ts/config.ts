@@ -367,6 +367,8 @@ export const RAIN = {
   /** Falling streaks in a box around the camera, meters: width, height, depth. */
   drops: 4500,
   box: [60, 18, 60] as [number, number, number],
+  /** The box starts this far under the road the car is on, meters, so the rain reaches the ground where the road ahead goes down. */
+  below: 3,
   /** Fall speed, m/s, streak length, m, and wind drift (x, z), m/s. */
   speed: 9,
   length: 0.7,
