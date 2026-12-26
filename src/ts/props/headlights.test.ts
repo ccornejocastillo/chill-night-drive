@@ -58,13 +58,19 @@ test("it does not spill over a bridge's edge", () => {
   for (let i = 0; i < rows; i++)
     for (let j = 0; j < columns; j++) {
       const p = point(h, i, j);
-      // the deck counts 0.5 m past its edge (the railing)
-      if (p.z > 4.5) expect(p.lit).toBe(0);
+      // the deck counts 0.5 m past its edge (the railing); one row on, the light is gone
+      if (i > 0 && point(h, i - 1, j).z > 4.5) expect(p.lit).toBe(0);
+      // and the sheet does not dive off the deck, which would pull its lit part under the road
+      expect(p.y).toBeCloseTo(12 + height, 3);
     }
 });
 
 test('a ray that ended stays dark where the ground comes back level; a curb does not end it', () => {
-  const out = new Float32Array(4);
-  rayReach([0, 0.15, -5, -5], [0, 1, 2, 3], out);
-  expect([...out]).toEqual([1, 1, 0, 0]);
+  const out = new Float32Array(5);
+  const heights = [0, 0.1, 0.2, -5, 0.4];
+  rayReach(heights, [0, 1, 2, 3, 4], out);
+  // the first point past the edge is lit still, and the rest goes straight on at the street's grade
+  expect([...out]).toEqual([1, 1, 1, 1, 0]);
+  expect(heights[3]).toBeCloseTo(0.3);
+  expect(heights[4]).toBeCloseTo(0.4);
 });

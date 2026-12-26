@@ -221,7 +221,7 @@ export function createBuildings(blds: Building[], terrain = Terrain.flat, signs:
       add(bucket, tile, geo);
     });
     const last = parts[parts.length - 1].flat;
-    roofs.push({ flat: last, y: top, h, kind, signed: signed.has(b) });
+    roofs.push({ flat: last, y: top, h, kind, signed: signed.has(b), tile });
 
     if (kind === 2 && h > BUILDINGS.crownMinHeight) {
       const crown = extrude(last, 0.7);

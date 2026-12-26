@@ -196,6 +196,8 @@ export const ROOFTOPS = {
   color: 0x36425c,
   /** Not drawn past this distance (the fog leaves under 5% of it). */
   far: 270,
+  /** Beacons and brand signs are few and small, so they go in larger tiles (m) than the buildings: fewer draws downtown. */
+  lightTile: 900,
   /** Water tanks on legs, on this share of the buildings between two heights. */
   tank: { from: 11, to: 40, share: 0.4 },
   /** Masts with a beacon: on `share` of the buildings from `minHeight` up, on all from `always` up. */
