@@ -346,7 +346,7 @@ export const TRAFFIC = {
   streaks: { head: 0.75, tail: 0.75, brake: 1.4 },
   /** The glare round a lamp (m) and the light a car throws on the road ahead of it (length and width, m, and strength). */
   glare: { head: 1.5, tail: 0.8 },
-  pool: { length: 17, width: 5, gain: 0.16 },
+  pool: { length: 17, width: 5, gain: 0.4 },
 };
 
 /** Random weather (Phase 5.2), seconds of game time: about a third of the time it rains. */

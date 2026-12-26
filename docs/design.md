@@ -610,6 +610,8 @@ Lowlight has no elevated road for now: the three versions tried in §4.6 step 2 
 
 ## 9. Known issues
 - Relief: the ground has slopes and the Long Bridge arches (§4.6 steps 1–2), but there is no tunnel yet.
+- Traffic does not overtake: cars queue behind the player's car if it stops on their lane. Overtaking needs lane changes and a look at the oncoming traffic (§5.4).
+- On a very short street between two junctions, a car asks for both at once without looking at the second one's light, so it can wait at that light with its tail in the first junction. Nobody hits it, as it keeps the junction reserved. Rare: 35 times in 300 simulated minutes next to those junctions, about 9 s each. Asking for green at both was tried and is worse (queues of up to 4 minutes): it needs the two lights timed together.
 - Road widths without `lanes` are approximate, so some sidewalks or trees can look slightly off.
 - YouTube is blocked in the Claude preview.
 - Music is hidden while the cockpit changes (§5.6). When it comes back, its player must meet YouTube's 200×200 px minimum, which the old car screen did not.
