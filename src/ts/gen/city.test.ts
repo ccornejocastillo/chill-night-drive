@@ -66,9 +66,17 @@ describe('generateCity', () => {
 
   it('keeps buildings off the streets', () => {
     // no building corner within half a road width of any road's vertices
+    // (collected and checked once: an expect for each of the pairs took seconds, close to the time limit)
+    const onStreet: string[] = [];
+    let pairs = 0;
     for (const [w, f] of city.roads)
       for (let i = 0; i + 1 < f.length; i += 2)
         for (const [, b] of city.blds)
-          for (let k = 0; k + 1 < b.length; k += 2) expect(Math.hypot(b[k] - f[i], b[k + 1] - f[i + 1]) > w / 2).toBe(true);
+          for (let k = 0; k + 1 < b.length; k += 2) {
+            pairs++;
+            if (!(Math.hypot(b[k] - f[i], b[k + 1] - f[i + 1]) > w / 2)) onStreet.push(`corner ${b[k]}, ${b[k + 1]} by the road at ${f[i]}, ${f[i + 1]}`);
+          }
+    expect(pairs).toBeGreaterThan(0);
+    expect(onStreet).toEqual([]);
   });
 });
