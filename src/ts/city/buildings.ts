@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { BUILDINGS } from '../config';
-import type { Building, BuildingKind } from '../types';
+import type { Building, BuildingKind, Flat, NeonSign } from '../types';
+import type { Roof } from '../props/rooftops';
 import { mergeGeometries } from './geometry';
+import { type Tier, tiers, underSigns } from './massing';
 import { Terrain } from './terrain';
 import { farCull, tileOf } from './tiles';
 
@@ -126,13 +128,54 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
   return t;
 }
 
+/** The middle of a footprint's corners. */
+function middle(flat: Flat): [number, number] {
+  let [x, z] = [0, 0];
+  const n = flat.length / 2;
+  for (let i = 0; i + 1 < flat.length; i += 2) {
+    x += flat[i] / n;
+    z += flat[i + 1] / n;
+  }
+  return [x, z];
+}
+
+/** A footprint extruded `depth` m (still lying in shape space, x and -z), or null if it is degenerate. */
+function extrude(flat: Flat, depth: number): THREE.ExtrudeGeometry | null {
+  const shape = new THREE.Shape();
+  for (let i = 0; i + 1 < flat.length; i += 2) {
+    // shape space is (x, -z); rotating by -90° around X maps it back onto the ground
+    if (i === 0) shape.moveTo(flat[i], -flat[i + 1]);
+    else shape.lineTo(flat[i], -flat[i + 1]);
+  }
+  try {
+    return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fits an extruded part's texture: its walls go on with the floors of the part below (it starts
+ * `from` m over the building's foot), and its roof takes one dark point of the wall between windows
+ * instead of lit windows lying flat on it.
+ */
+function wallUvs(geo: THREE.ExtrudeGeometry, from: number) {
+  const uv = geo.getAttribute('uv');
+  const caps = geo.groups[0];
+  for (let i = 0; i < uv.count; i++) {
+    if (i >= caps.start && i < caps.start + caps.count) uv.setXY(i, 0.1, 0.1);
+    else if (from) uv.setY(i, uv.getY(i) - from);
+  }
+}
+
 /**
  * Buildings extruded from their OSM footprints, merged into one mesh per kind and tile (so only the
  * tiles near and in front of the camera are drawn, see tiles.ts). Apartment and office
  * buildings from `BUILDINGS.tower.minHeight` up are towers, with many small windows. Office towers
- * over 35 m get a cyan light crown; anything over 55 m gets a red aviation beacon.
+ * over 35 m get a cyan light crown. Tall buildings step back on their way up (massing.ts), except those
+ * with one of the city's roof `signs` on their edge. Returns the roofs too, for what stands on them.
  */
-export function createBuildings(blds: Building[], terrain = Terrain.flat): THREE.Group {
+export function createBuildings(blds: Building[], terrain = Terrain.flat, signs: NeonSign[] = []): { group: THREE.Group; roofs: Roof[] } {
   const group = new THREE.Group();
   // one bucket per kind (towers last), each split by tile
   const buckets: Map<string, THREE.BufferGeometry[]>[] = [0, 1, 2, 3, 4, 5].map(() => new Map());
@@ -143,20 +186,11 @@ export function createBuildings(blds: Building[], terrain = Terrain.flat): THREE
     else buckets[kind].set(tile, [geo]);
   };
   const crowns: THREE.BufferGeometry[] = [];
-  const beacons: THREE.Vector3[] = [];
+  const roofs: Roof[] = [];
+  const signed = underSigns(blds, signs);
 
-  for (const [h, flat, kind] of blds) {
-    const shape = new THREE.Shape();
-    let cx = 0;
-    let cz = 0;
-    const n = flat.length / 2;
-    for (let i = 0; i + 1 < flat.length; i += 2) {
-      // shape space is (x, -z); rotating by -90° around X maps it back onto the ground
-      if (i === 0) shape.moveTo(flat[i], -flat[i + 1]);
-      else shape.lineTo(flat[i], -flat[i + 1]);
-      cx += flat[i] / n;
-      cz += flat[i + 1] / n;
-    }
+  blds.forEach(([h, flat, kind], b) => {
+    const [cx, cz] = middle(flat);
     // on a slope a building stands on the lowest ground under it, its walls starting a little below
     // (so the uphill side is buried, not floating), and its height counts from the highest corner
     let low = 0;
@@ -172,31 +206,36 @@ export function createBuildings(blds: Building[], terrain = Terrain.flat): THREE
       low -= BUILDINGS.sink;
       rise = high - low;
     }
-    let geo: THREE.ExtrudeGeometry;
-    try {
-      geo = new THREE.ExtrudeGeometry(shape, { depth: h + rise, bevelEnabled: false });
-    } catch {
-      continue; // degenerate footprint
-    }
-    geo.rotateX(-Math.PI / 2);
-    geo.translate(0, low, 0);
     const top = low + rise + h;
-    add((kind === 1 || kind === 2) && h >= BUILDINGS.tower.minHeight ? TOWER : kind, tileOf(cx, cz), geo);
+    const parts: Tier[] = signed.has(b) ? [{ flat, from: 0, to: h }] : tiers(h, flat);
+    const bucket = (kind === 1 || kind === 2) && h >= BUILDINGS.tower.minHeight ? TOWER : kind;
+    const tile = tileOf(cx, cz);
+    parts.forEach((part, k) => {
+      // the first part starts at the foot of the walls, the ones over it on the roof below
+      const from = k === 0 ? 0 : rise + part.from;
+      const geo = extrude(part.flat, rise + part.to - from);
+      if (!geo) return; // degenerate footprint
+      wallUvs(geo, from);
+      geo.rotateX(-Math.PI / 2);
+      geo.translate(0, low + from, 0);
+      add(bucket, tile, geo);
+    });
+    const last = parts[parts.length - 1].flat;
+    roofs.push({ flat: last, y: top, h, kind, signed: signed.has(b) });
 
     if (kind === 2 && h > BUILDINGS.crownMinHeight) {
-      try {
-        const crown = new THREE.ExtrudeGeometry(shape, { depth: 0.7, bevelEnabled: false });
+      const crown = extrude(last, 0.7);
+      if (crown) {
+        // round the middle of the part it crowns
+        const [mx, mz] = middle(last);
         crown.rotateX(-Math.PI / 2);
-        crown.translate(-cx, 0, -cz);
+        crown.translate(-mx, 0, -mz);
         crown.scale(1.02, 1, 1.02);
-        crown.translate(cx, top - 1.6, cz);
+        crown.translate(mx, top - 1.6, mz);
         crowns.push(crown);
-      } catch {
-        // degenerate footprint: no crown
       }
     }
-    if (h > BUILDINGS.beaconMinHeight) beacons.push(new THREE.Vector3(cx, top + 0.8, cz));
-  }
+  });
 
   buckets.forEach((tiles, kind) => {
     if (!tiles.size) return;
@@ -217,15 +256,5 @@ export function createBuildings(blds: Building[], terrain = Terrain.flat): THREE
 
   if (crowns.length) group.add(new THREE.Mesh(mergeGeometries(crowns), new THREE.MeshBasicMaterial({ color: BUILDINGS.crownColor })));
 
-  if (beacons.length) {
-    const mesh = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.7, 8, 6),
-      new THREE.MeshBasicMaterial({ color: BUILDINGS.beaconColor }),
-      beacons.length,
-    );
-    const m = new THREE.Matrix4();
-    beacons.forEach((p, i) => mesh.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)));
-    group.add(mesh);
-  }
-  return group;
+  return { group, roofs };
 }

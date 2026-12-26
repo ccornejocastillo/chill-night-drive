@@ -364,7 +364,10 @@ It then carves the ground along every road (below), lakes and rivers.
   - Extruded and merged per kind.
   - Each kind has a procedural facade texture with randomly lit warm windows. The windows are emissive and bright enough to trigger bloom.
   - Apartment and office buildings 28 m or taller are towers: their own texture with many small windows (about 1.6 m apart on 3.3 m floors), lit in runs on busy floors, mostly cool white, with anisotropic filtering so they stay crisp far away.
-  - Offices over 35 m get a cyan crown; buildings over 55 m get red beacons.
+  - Offices over 35 m get a cyan crown.
+  - **Setbacks** (`city/massing.ts`, 2026-12-26): about three quarters of the buildings from 28 m up that are wide enough step back once or twice on their way up, evenly or pushed to a corner. The shape is worked out at load from the building's own position, so `city.json` keeps only a footprint and a height, and a building always looks the same. A building with one of the city's roof signs on its edge keeps its full footprint. Roofs are dark (until then they had the facade's lit windows lying on them).
+  - **Rooftops** (`props/rooftops.ts`): stair heads and machine rooms, air conditioning units, water tanks on legs, aerials, and masts whose red beacons swell and fade each on its own beat (on every building from 50 m up and some from 32 m). Boxes and cylinders, instanced by tile and drawn within 270 m.
+  - **Brand signs:** up to 44 roofs carry a lit sign on two sides, in cyan and red, at least 110 m apart, offices first. The brands are invented (NOKTAVOX, CRATER LAGER, ORBIZENT, TIDEGLOW FM, DRIVOLUX, LOWLIGHT COLA, VELQUORA) and are drawn into a canvas atlas at load.
 - **Roads:** one ribbon per segment, with lane markings:
   - white dashes
   - double yellow center line on two-way roads

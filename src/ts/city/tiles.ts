@@ -25,20 +25,23 @@ export function splitTriangles(positions: number[]): number[][] {
  * `TILES.far` meters of its bounding sphere (on the ground plane). Cheap: a few hundred objects.
  */
 export class FarCull {
-  private readonly items: { obj: THREE.Object3D; x: number; z: number; r: number }[] = [];
+  private readonly items: { obj: THREE.Object3D; x: number; z: number; r: number; far: number }[] = [];
 
-  /** Registers a mesh (its geometry's bounding sphere is computed if missing). */
-  add(mesh: THREE.Mesh | THREE.Points | THREE.LineSegments): void {
+  /**
+   * Registers a mesh (its geometry's bounding sphere is computed if missing; an instanced mesh brings
+   * its own, over all its instances), hidden past `far` meters.
+   */
+  add(mesh: THREE.Mesh | THREE.Points | THREE.LineSegments, far = TILES.far): void {
     const g = mesh.geometry;
     if (!g.boundingSphere) g.computeBoundingSphere();
-    const s = g.boundingSphere;
+    const s = (mesh instanceof THREE.InstancedMesh && mesh.boundingSphere) || g.boundingSphere;
     if (!s) return;
-    this.items.push({ obj: mesh, x: s.center.x, z: s.center.z, r: s.radius });
+    this.items.push({ obj: mesh, x: s.center.x, z: s.center.z, r: s.radius, far });
   }
 
   update(camera: THREE.Camera): void {
     const { x, z } = camera.position;
-    for (const it of this.items) it.obj.visible = Math.hypot(it.x - x, it.z - z) - it.r < TILES.far;
+    for (const it of this.items) it.obj.visible = Math.hypot(it.x - x, it.z - z) - it.r < it.far;
   }
 }
 
