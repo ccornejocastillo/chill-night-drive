@@ -1,0 +1,194 @@
+import * as THREE from 'three';
+import { HEADLIGHTS } from '../config';
+import { SIDEWALK_REACH, type Surface } from '../city/surface';
+
+// The car's headlights (docs/design.md §5.3): no real light, only a fan-shaped sheet of additive
+// light lying on the street ahead of the car. Its rays start at the car's nose, and every point of
+// them takes the height of what is under it, so the light climbs and dips with the road.
+
+/** Distances of the sheet's rows from the car's nose, meters: closer together near the car. */
+export function rowDistances(): number[] {
+  const { rows, near, range } = HEADLIGHTS;
+  return Array.from({ length: rows }, (_, i) => near + (range - near) * (i / (rows - 1)) ** 1.5);
+}
+
+/**
+ * How much of the light gets to each point of one ray (1 all, 0 none), from the street's height at
+ * each of its points, `dist` meters along it. Where the ground drops or rises steeper than
+ * `HEADLIGHTS.steep` (a bridge's edge, a sea wall, a cutting) the ray ends: the light does not pour
+ * down the side of a bridge. `out[at + i * stride]` gets the result for point i.
+ */
+export function rayReach(heights: readonly number[], dist: readonly number[], out: Float32Array, at = 0, stride = 1) {
+  let lit = 1;
+  for (let i = 0; i < heights.length; i++) {
+    if (i > 0 && Math.abs(heights[i] - heights[i - 1]) > HEADLIGHTS.steep * (dist[i] - dist[i - 1]) + HEADLIGHTS.curb) lit = 0;
+    out[at + i * stride] = lit;
+  }
+}
+
+const VERTEX = /* glsl */ `
+attribute vec2 aBeam;
+attribute float aLit;
+varying vec2 vBeam;
+varying vec2 vWorld;
+varying float vLit;
+#include <fog_pars_vertex>
+void main() {
+  vBeam = aBeam;
+  vLit = aLit;
+  vWorld = position.xz;
+  // the positions are already in the world: the sheet is laid on the street every frame
+  vec4 mvPosition = viewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+
+const FRAGMENT = /* glsl */ `
+uniform vec3 color;
+uniform float gain;
+uniform float range;
+uniform float lampSide;
+uniform vec2 spread;
+varying vec2 vBeam;
+varying vec2 vWorld;
+varying float vLit;
+#include <fog_pars_fragment>
+/** One lamp's light at s meters to the side of its axis, d meters ahead: a bright core in a wide, dim skirt. */
+float lamp(float s, float d) {
+  float w = spread.x + spread.y * d;
+  float x = s / w;
+  return exp(-x * x * 2.0) + 0.3 * exp(-x * x * 0.55);
+}
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void main() {
+  float s = vBeam.x;
+  float d = vBeam.y;
+  float beam = lamp(s - lampSide, d) + lamp(s + lampSide, d);
+  // it comes up over the first meters, weakens with the distance and is gone at the end of its range
+  beam *= smoothstep(0.0, 5.0, d) / (1.0 + d * d / 260.0) * (1.0 - smoothstep(0.45, 1.0, d / range));
+  // the wet asphalt takes the light unevenly; the pattern stays put in the world, and blurs out far away
+  float wet = mix(0.72 + 0.56 * noise(vWorld * 2.6), 1.0, smoothstep(8.0, 30.0, d));
+  gl_FragColor = vec4(color * gain * beam * wet * vLit, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  // additive: the fog fades the light to nothing, not to the fog color (FogExp2)
+  #ifdef FOG_EXP2
+    gl_FragColor.rgb *= exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+  #endif
+}`;
+
+/** The light of the car's headlights on the street ahead: one additive draw, laid on the street each time the car moves. */
+export class Headlights {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly dist = rowDistances();
+  private readonly position: THREE.BufferAttribute;
+  private readonly lit: THREE.BufferAttribute;
+  private readonly heights: number[] = [];
+  /** Where the sheet was last laid: x, z, heading and the level of the car. */
+  private laid = [NaN, NaN, NaN, NaN];
+
+  constructor(private readonly surface: Surface) {
+    const { rows, columns, halfWidth, flare, range } = HEADLIGHTS;
+    const n = rows * columns;
+    const beam = new Float32Array(n * 2);
+    for (let i = 0; i < rows; i++)
+      for (let j = 0; j < columns; j++) {
+        const u = (j / (columns - 1)) * 2 - 1;
+        beam.set([u * (halfWidth + flare * this.dist[i]), this.dist[i]], (i * columns + j) * 2);
+      }
+    const index: number[] = [];
+    for (let i = 0; i + 1 < rows; i++)
+      for (let j = 0; j + 1 < columns; j++) {
+        const a = i * columns + j;
+        const b = a + columns;
+        // counterclockwise from above (j grows to the right of travel, i ahead)
+        index.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    const geometry = new THREE.BufferGeometry();
+    this.position = new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.lit = new THREE.BufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage);
+    geometry.setIndex(index);
+    geometry.setAttribute('position', this.position);
+    geometry.setAttribute('aBeam', new THREE.BufferAttribute(beam, 2));
+    geometry.setAttribute('aLit', this.lit);
+    const material = new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.merge([
+        THREE.UniformsLib.fog,
+        {
+          color: { value: new THREE.Vector3(...HEADLIGHTS.color) },
+          gain: { value: HEADLIGHTS.gain },
+          range: { value: range },
+          lampSide: { value: HEADLIGHTS.lampSide },
+          spread: { value: new THREE.Vector2(...HEADLIGHTS.spread) },
+        },
+      ]),
+      vertexShader: VERTEX,
+      fragmentShader: FRAGMENT,
+      fog: true,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.mesh = new THREE.Mesh(geometry, material);
+    // it is always right ahead of the camera, and its bounds change every frame
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+  }
+
+  /**
+   * Lays the light ahead of a car at (x, z) facing `heading`; `level` is the height of the surface
+   * under it (NaN if not known yet), which tells a deck from the street below it.
+   */
+  update(x: number, z: number, heading: number, level: number) {
+    const [lx, lz, lh, ll] = this.laid;
+    if (x === lx && z === lz && heading === lh && Object.is(level, ll)) return;
+    this.laid = [x, z, heading, level];
+    const { rows, columns, nose, height } = HEADLIGHTS;
+    const fx = Math.cos(heading);
+    const fz = Math.sin(heading);
+    const beam = this.mesh.geometry.getAttribute('aBeam');
+    const pos = this.position.array as Float32Array;
+    for (let j = 0; j < columns; j++) {
+      // each ray follows the layer it is on, from the car's own level outwards
+      let y = level;
+      for (let i = 0; i < rows; i++) {
+        const k = i * columns + j;
+        const s = beam.getX(k);
+        const d = beam.getY(k) + nose;
+        const px = x + fx * d - fz * s;
+        const pz = z + fz * d + fx * s;
+        y = this.street(px, pz, y);
+        this.heights[i] = y;
+        pos[k * 3] = px;
+        pos[k * 3 + 1] = y + height;
+        pos[k * 3 + 2] = pz;
+      }
+      rayReach(this.heights, this.dist, this.lit.array as Float32Array, j, columns);
+    }
+    this.position.needsUpdate = true;
+    this.lit.needsUpdate = true;
+  }
+
+  /**
+   * The street's height at (x, z), for a ray at height `y`: a road or deck, else the level of the
+   * sidewalk beside it. Past a bridge's edge, where the ground is far below that level, or on a bank
+   * above it, it is the ground.
+   */
+  private street(x: number, z: number, y: number): number {
+    const deck = this.surface.deckNear(x, z, y);
+    if (deck !== null) return this.surface.under(x, z, y);
+    const road = this.surface.deck(x, z);
+    if (road !== null) return road;
+    const ground = this.surface.height(x, z);
+    const walk = this.surface.street(x, z, SIDEWALK_REACH);
+    return walk - ground > HEADLIGHTS.drop ? ground : Math.max(walk, ground);
+  }
+}

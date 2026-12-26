@@ -391,6 +391,10 @@ It then carves the ground along every road (below), lakes and rivers.
   - Placed at half the road width plus the sidewalk; never on a carriageway or over a channel.
   - They light every street within 240 m of the car (one lamp every 26 m, alternating sides, at most 500); each lamp has a fixed spot on its street, so moving on only adds lamps ahead and drops far ones in the fog. They are re-placed every 40 m.
   - Amber sodium bulb with a light pool on the ground.
+- **Headlights** (`props/headlights.ts`, 2026-12-26): the light of the car's headlights on the street ahead, so the car lights its own way where there are no lamps.
+  - Not a real light (a `SpotLight` would add its cost to every lit pixel of the city): one fan-shaped sheet of additive light, 24 × 13 points, from the car's nose to 46 m ahead, in one draw call.
+  - It follows the relief: each time the car moves, every point takes the height of the road, deck or sidewalk under it (`Surface`), 17 cm above it like the wet streaks, on the car's own layer. A ray ends where the ground drops or rises steeply, so the light does not spill over a bridge's edge.
+  - Two soft beams of halogen white, cooled by the look, dim enough not to bloom or wash out the neon's reflections; the wet asphalt takes them unevenly, in a pattern that stays put in the world. The fog fades them out.
 - **Traffic lights:** 3D heads with painted faces from the `signals.webp` atlas (front, back, profile, pedestrian head and its profile).
   - One head per traffic direction, mounted in front of the pole.
   - A mast arm over the lanes on roads 10 m or wider.
