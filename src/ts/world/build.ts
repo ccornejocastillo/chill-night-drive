@@ -13,6 +13,7 @@ import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, DECKS, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
 import { createCrossings } from '../props/crossings';
+import { Headlights } from '../props/headlights';
 import { StreetLamps } from '../props/lamps';
 import { Boats } from '../props/boats';
 import { NeonLights } from '../props/neon';
@@ -38,6 +39,8 @@ export interface World {
   neon: NeonLights;
   /** Boats in the coves and lanterns on the piers. */
   boats: Boats;
+  /** The light of the car's headlights on the street. */
+  headlights: Headlights;
   /** Where the car starts: the city's start, in the right-hand lane. */
   start: { x: number; z: number; heading: number };
   /** What driving needs. */
@@ -140,6 +143,8 @@ export async function buildWorld(
   scene.add(neon.group);
   const boats = new Boats(city.boats ?? [], city.foot, terrain);
   scene.add(boats.group);
+  const headlights = new Headlights(surface);
+  scene.add(headlights.mesh);
   const welcome = city.welcome ? createWelcome(city.welcome, surface) : null;
   if (welcome) scene.add(welcome.group);
   const statues = (city.statues ?? []).map((s) => createStatue(s, surface));
@@ -190,5 +195,5 @@ export async function buildWorld(
     names: city.streetNames,
     surface,
   };
-  return { lamps, signals, neon, boats, start: startOf(city), drive };
+  return { lamps, signals, neon, boats, headlights, start: startOf(city), drive };
 }

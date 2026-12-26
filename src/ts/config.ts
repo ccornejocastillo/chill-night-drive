@@ -211,6 +211,33 @@ export const WET = {
   sheenPower: 6,
 };
 
+/** The light of the car's headlights on the street ahead (props/headlights.ts): a fan of additive light, no real light source. */
+export const HEADLIGHTS = {
+  /** From the car's center to its nose, where the fan starts, and from there to its first row and its end, meters. */
+  nose: 2.2,
+  near: 0.5,
+  range: 46,
+  /** The sheet's points: rows along the light (closer together near the car) by columns across it. */
+  rows: 24,
+  columns: 13,
+  /** Half the sheet's width at the nose, and how much wider it gets per meter ahead (each side). */
+  halfWidth: 2.4,
+  flare: 0.42,
+  /** Just above the sidewalks (0.15 m), like the streaks, so a curb does not cut it. */
+  height: 0.17,
+  /** Each lamp's distance from the car's middle line, and the width of its beam at the nose and per meter ahead. */
+  lampSide: 0.65,
+  spread: [0.9, 0.16] as [number, number],
+  /** Halogen white (linear RGB) and its strength; the look's grading cools it. */
+  color: [1, 0.97, 0.9] as [number, number, number],
+  gain: 0.13,
+  /** A ray ends where the ground changes height by more than this grade, plus a curb's height (m), between two points. */
+  steep: 0.35,
+  curb: 0.3,
+  /** Beside a road, ground this far below it (m) is past a bridge's edge, not under a sidewalk. */
+  drop: 1,
+};
+
 /** Random weather (Phase 5.2), seconds of game time: about a third of the time it rains. */
 export const WEATHER = {
   firstRain: [60, 420] as [number, number],
