@@ -5,7 +5,7 @@ import { Terrain } from '../city/terrain';
 import type { Flat, Signal } from '../types';
 import { seeded } from './random';
 import { radialTexture } from './textures';
-import { CYCLE, SignalTiming } from './timing';
+import { CYCLE, type Placed, SignalTiming } from './timing';
 import { Streaks } from './wet';
 
 type Face = keyof typeof SIGNALS.atlas;
@@ -110,6 +110,8 @@ export class TrafficSignals {
   readonly group = new THREE.Group();
   /** Where the poles stand, for collisions. */
   readonly poles: Flat = [];
+  /** The signals kept (OSM can map one twice): where each stands and the way its traffic heads, as `phase` numbers them. */
+  readonly lights: Placed[];
   /** When each kept signal is green, amber or red. */
   private readonly timing: SignalTiming;
   private readonly vehicleHeads: Head[] = [];
@@ -137,10 +139,8 @@ export class TrafficSignals {
       if (kept.some(([kx, kz, ka]) => Math.hypot(kx - x, kz - z) < 14 && Math.abs(Math.sin(ka - a)) < 0.5)) continue;
       kept.push(sg);
     }
-    this.timing = new SignalTiming(
-      kept.map(([x, z, a]) => [x, z, a]),
-      random,
-    );
+    this.lights = kept.map(([x, z, a]) => [x, z, a]);
+    this.timing = new SignalTiming(this.lights, random);
     const posts: [number, number, number][] = [];
     const arms: [number, number, number, number][] = [];
     kept.forEach(([cx, cz, a, w, oneway], si) => {
@@ -246,6 +246,11 @@ export class TrafficSignals {
       atHead(h, (0.5 - 0.747) * 0.915, 0.03),
     );
     this.paint(0);
+  }
+
+  /** Where light `i` is in its cycle at time `t`: seconds from the start of its green. */
+  phase(i: number, t: number): number {
+    return this.timing.phase(i, t);
   }
 
   /** Lights every lens and pedestrian figure for time `t`. */

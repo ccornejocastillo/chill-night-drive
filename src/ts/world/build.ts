@@ -24,6 +24,7 @@ import { createTrees } from '../props/trees';
 import { createStatue } from '../props/statue';
 import { createWelcome } from '../props/welcome';
 import { laneOffset } from '../drive/lanes';
+import { Traffic } from '../traffic/traffic';
 import { type CityData, ELEVATED, type Road } from '../types';
 
 /**
@@ -36,6 +37,8 @@ export type Progress = (label: string, done: number) => Promise<void>;
 export interface World {
   lamps: StreetLamps;
   signals: TrafficSignals;
+  /** The other cars. */
+  traffic: Traffic;
   /** The neon district's signs and garlands (empty for a city without them). */
   neon: NeonLights;
   /** The equipment, beacons and brand signs on the roofs. */
@@ -190,6 +193,10 @@ export async function buildWorld(
   obstacles.addPoints(structures.legs, STRUCTURES.tower.leg * 0.75);
   if (welcome) obstacles.addPoints(welcome.posts, CAR.poleRadius);
   for (const { plinth } of statues) obstacles.addPoints([plinth.x, plinth.z], plinth.radius);
+  // the other cars, which the car does not go through either
+  const traffic = new Traffic(city.roads, signals, surface);
+  scene.add(traffic.group);
+  obstacles.cars = (x, z, r) => traffic.sim.touches(x, z, r);
   lamps.onPlace = (poles) => obstacles.setMoving(poles, CAR.poleRadius);
   // the elevated decks: a car up on one keeps to it, one under it passes only where it is high enough
   obstacles.overhead = (x, z, y) => {
@@ -205,5 +212,5 @@ export async function buildWorld(
     names: city.streetNames,
     surface,
   };
-  return { lamps, signals, neon, rooftops, boats, headlights, start: startOf(city), drive };
+  return { lamps, signals, traffic, neon, rooftops, boats, headlights, start: startOf(city), drive };
 }

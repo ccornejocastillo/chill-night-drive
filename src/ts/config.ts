@@ -298,6 +298,59 @@ export const HEADLIGHTS = {
   drop: 1,
 };
 
+/** Other cars on the streets (src/ts/traffic). Distances in meters, speeds in m/s, accelerations in m/s². */
+export const TRAFFIC = {
+  /**
+   * How many: `perKm` cars for each kilometer of street within `spawn[1]` of the player (a main road
+   * counts `mainShare` times), at least `min` and at most `max`.
+   */
+  perKm: 2.3,
+  mainShare: 5,
+  min: 4,
+  max: 30,
+  /** New cars appear this far away, where the fog hides them, most of them ahead; past `gone` they are taken away. */
+  spawn: [285, 320] as [number, number],
+  gone: 340,
+  ahead: 0.75,
+  /** When the game starts (or after a trip) the streets are filled from this distance on, and cars are never put closer than `apart` to each other. */
+  first: 45,
+  apart: 22,
+  /** Each driver holds this share of the speed limit, turns with at most `lateral` of sideways push, and drives like this (the Intelligent Driver Model). */
+  pace: [0.72, 0.95] as [number, number],
+  lateral: 1.9,
+  accel: 1.5,
+  brake: 2.2,
+  hardBrake: 7,
+  headway: 1.5,
+  gap: 2.2,
+  /** How far a driver looks ahead. */
+  look: 90,
+  /** A car stuck this long (s) out of the player's sight (this far away) is taken away. */
+  stuck: { after: 40, beyond: 130 },
+  /** Kinds and their shares; length and width of the body. */
+  kinds: {
+    sedan: { share: 0.62, length: 4.3, width: 1.7 },
+    van: { share: 0.2, length: 4.5, width: 1.78 },
+    taxi: { share: 0.18, length: 4.3, width: 1.7 },
+  },
+  /** Paints, mostly sober ones, as the era's cars; the taxis' own. */
+  paints: [0x9aa6b8, 0x5d6b80, 0x2f3a4c, 0xc9d2de, 0x7a2530, 0x2b5566, 0x6b6f78, 0x39465c],
+  taxiPaint: 0x2f8f9c,
+  /** How much brighter than a matte surface the bodies are, so they read in the dark. */
+  shine: 2,
+  /** How much more the player's headlights add to a car right ahead. */
+  lit: 0.6,
+  /** Lights: head, tail and brake colors, the taxi's roof sign, and how strongly each streaks on the wet road. */
+  head: 0xf2f6ff,
+  tail: 0xc01622,
+  brakeLight: 0xff3346,
+  sign: 0x9be9ff,
+  streaks: { head: 0.75, tail: 0.75, brake: 1.4 },
+  /** The glare round a lamp (m) and the light a car throws on the road ahead of it (length and width, m, and strength). */
+  glare: { head: 1.5, tail: 0.8 },
+  pool: { length: 17, width: 5, gain: 0.4 },
+};
+
 /** Random weather (Phase 5.2), seconds of game time: about a third of the time it rains. */
 export const WEATHER = {
   firstRain: [60, 420] as [number, number],
