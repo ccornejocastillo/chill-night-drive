@@ -18,6 +18,8 @@ export interface Roof {
   kind: BuildingKind;
   /** Whether a sign of `city.json` stands on its edge already. */
   signed: boolean;
+  /** The tile of its building (tiles.ts), by the middle of the whole footprint: what is on a roof is drawn with the building. */
+  tile: string;
 }
 
 /** A box or a cylinder: center of its foot, size (width, height, depth) and the angle of its width on the ground. */
@@ -106,6 +108,8 @@ export interface RoofSign {
   width: number;
   height: number;
   brand: number;
+  /** The tile of its building. */
+  tile: string;
 }
 
 /**
@@ -142,7 +146,7 @@ export function brandSigns(roofs: Roof[], taken: [number, number][]): RoofSign[]
       const h = Math.min(height, (len * 1.05) / aspect);
       const angle = Math.atan2(bz - az, bx - ax);
       const [x, z] = [(ax + bx) / 2 + Math.sin(angle) * 0.4, (az + bz) / 2 - Math.cos(angle) * 0.4];
-      out.push({ x, y: roof.y + ROOFTOPS.sign.lift + h / 2, z, angle, width: h * aspect, height: h, brand });
+      out.push({ x, y: roof.y + ROOFTOPS.sign.lift + h / 2, z, angle, width: h * aspect, height: h, brand, tile: roof.tile });
     }
   }
   return out;
@@ -216,22 +220,24 @@ export class Rooftops {
   constructor(roofs: Roof[], taken: [number, number][] = []) {
     const metal = new THREE.MeshLambertMaterial({ color: ROOFTOPS.color });
     const tiles = new Map<string, { boxes: Part[]; cylinders: Part[] }>();
-    const beacons: [number, number, number][] = [];
-    const tile = (x: number, z: number) => {
-      const key = tileOf(x, z);
-      let t = tiles.get(key);
-      if (!t) tiles.set(key, (t = { boxes: [], cylinders: [] }));
-      return t;
+    const tile = (key: string) => tiles.get(key) ?? tiles.set(key, { boxes: [], cylinders: [] }).get(key)!;
+    const lights = new Map<string, { beacons: [number, number, number][]; signs: RoofSign[] }>();
+    const lightTile = (x: number, z: number) => {
+      const key = tileOf(x, z, ROOFTOPS.lightTile);
+      return lights.get(key) ?? lights.set(key, { beacons: [], signs: [] }).get(key)!;
     };
     for (const roof of roofs) {
       const { boxes, cylinders, beacon } = fit(roof);
-      const t = tile(roof.flat[0], roof.flat[1]);
+      if (!boxes.length && !cylinders.length) continue;
+      const t = tile(roof.tile);
       t.boxes.push(...boxes);
       t.cylinders.push(...cylinders);
-      if (beacon) beacons.push(beacon);
+      if (beacon) lightTile(beacon[0], beacon[2]).beacons.push(beacon);
     }
-    const signs = brandSigns(roofs, taken);
-    for (const s of signs) tile(s.x, s.z).boxes.push(...frame(s));
+    for (const s of brandSigns(roofs, taken)) {
+      tile(s.tile).boxes.push(...frame(s));
+      lightTile(s.x, s.z).signs.push(s);
+    }
 
     // foot at y = 0, so a part's height grows upwards
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
@@ -239,8 +245,14 @@ export class Rooftops {
     for (const { boxes, cylinders } of tiles.values())
       for (const [geometry, parts] of [[box, boxes], [cylinder, cylinders]] as [THREE.BufferGeometry, Part[]][])
         if (parts.length) this.group.add(instances(geometry, metal, parts));
-    if (beacons.length) this.group.add(this.beacons(beacons));
-    if (signs.length) this.group.add(signMesh(signs));
+    // the lights are culled too, but drawn as far as the buildings are (`TILES.far`), not just as far
+    // as the equipment: they show through the fog long after the metal under them is gone
+    const red = this.beaconMaterial();
+    const letters = signMaterial();
+    for (const { beacons, signs } of lights.values()) {
+      if (beacons.length) this.group.add(beaconMesh(beacons, red));
+      if (signs.length) this.group.add(signMesh(signs, letters));
+    }
   }
 
   /** Advances the beacons (seconds). */
@@ -249,8 +261,8 @@ export class Rooftops {
   }
 
   /** The red lights on the masts: each one swells and fades on its own beat. */
-  private beacons(at: [number, number, number][]): THREE.InstancedMesh {
-    const { color, size, period, low } = ROOFTOPS.beacon;
+  private beaconMaterial(): THREE.Material {
+    const { color, period, low } = ROOFTOPS.beacon;
     const material = new THREE.MeshBasicMaterial({ color });
     material.onBeforeCompile = (shader) => {
       shader.uniforms.time = this.time;
@@ -266,13 +278,20 @@ export class Rooftops {
         .replace('#include <common>', '#include <common>\nvarying float vOn;')
         .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= vOn;');
     };
-    const geometry = new THREE.SphereGeometry(size, 8, 6);
-    geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(Float32Array.from(at, ([x, , z]) => seeded(buildingSeed([x, z]))()), 1));
-    const mesh = new THREE.InstancedMesh(geometry, material, at.length);
-    const m = new THREE.Matrix4();
-    at.forEach((p, i) => mesh.setMatrixAt(i, m.makeTranslation(...p)));
-    return mesh;
+    return material;
   }
+}
+
+/** The beacons of one (larger) tile, drawn only near the camera. */
+function beaconMesh(at: [number, number, number][], material: THREE.Material): THREE.InstancedMesh {
+  const geometry = new THREE.SphereGeometry(ROOFTOPS.beacon.size, 8, 6);
+  geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(Float32Array.from(at, ([x, , z]) => seeded(buildingSeed([x, z]))()), 1));
+  const mesh = new THREE.InstancedMesh(geometry, material, at.length);
+  const m = new THREE.Matrix4();
+  at.forEach((p, i) => mesh.setMatrixAt(i, m.makeTranslation(...p)));
+  mesh.computeBoundingSphere();
+  farCull.add(mesh);
+  return mesh;
 }
 
 /** The steel frame behind a sign: two rails and a post every few meters, down to the roof. */
@@ -304,10 +323,9 @@ function instances(geometry: THREE.BufferGeometry, material: THREE.Material, par
   return mesh;
 }
 
-function signMesh(signs: RoofSign[]): THREE.InstancedMesh {
+/** The brand signs' letters: each sign shows its own row of the atlas. */
+function signMaterial(): THREE.Material {
   const n = ROOFTOPS.sign.brands.length;
-  const geometry = new THREE.PlaneGeometry(1, 1);
-  geometry.setAttribute('aBrand', new THREE.InstancedBufferAttribute(Float32Array.from(signs, (s) => s.brand), 1));
   const material = new THREE.MeshBasicMaterial({ map: brandAtlas(), transparent: true, depthWrite: false });
   material.color.setScalar(ROOFTOPS.sign.brightness);
   material.onBeforeCompile = (shader) => {
@@ -315,6 +333,13 @@ function signMesh(signs: RoofSign[]): THREE.InstancedMesh {
       .replace('#include <common>', '#include <common>\nattribute float aBrand;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = vec2(uv.x, 1.0 - (aBrand + 1.0 - uv.y) / ${n.toFixed(1)});`);
   };
+  return material;
+}
+
+/** The brand signs of one (larger) tile, drawn only near the camera. */
+function signMesh(signs: RoofSign[], material: THREE.Material): THREE.InstancedMesh {
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  geometry.setAttribute('aBrand', new THREE.InstancedBufferAttribute(Float32Array.from(signs, (s) => s.brand), 1));
   const mesh = new THREE.InstancedMesh(geometry, material, signs.length);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -322,5 +347,7 @@ function signMesh(signs: RoofSign[]): THREE.InstancedMesh {
   signs.forEach((s, i) =>
     mesh.setMatrixAt(i, m.compose(new THREE.Vector3(s.x, s.y, s.z), q.setFromAxisAngle(up, -s.angle), new THREE.Vector3(s.width, s.height, 1))),
   );
+  mesh.computeBoundingSphere();
+  farCull.add(mesh);
   return mesh;
 }

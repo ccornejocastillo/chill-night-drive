@@ -16,13 +16,23 @@ export function rowDistances(): number[] {
  * How much of the light gets to each point of one ray (1 all, 0 none), from the street's height at
  * each of its points, `dist` meters along it. Where the ground drops or rises steeper than
  * `HEADLIGHTS.steep` (a bridge's edge, a sea wall, a cutting) the ray ends: the light does not pour
- * down the side of a bridge. `out[at + i * stride]` gets the result for point i.
+ * down the side of a bridge. From there on `heights` is rewritten to go straight on at the street's
+ * own grade, and the first point past the edge is still lit: the sheet then reaches the edge whole and
+ * fades out beyond it, behind the railing. (Points left on the ground below dragged the sheet under
+ * the road between them, and its edge showed as teeth.) `out[at + i * stride]` gets the result for point i.
  */
-export function rayReach(heights: readonly number[], dist: readonly number[], out: Float32Array, at = 0, stride = 1) {
-  let lit = 1;
+export function rayReach(heights: number[], dist: readonly number[], out: Float32Array, at = 0, stride = 1) {
+  let end = heights.length;
+  for (let i = 1; i < heights.length; i++)
+    if (Math.abs(heights[i] - heights[i - 1]) > HEADLIGHTS.steep * (dist[i] - dist[i - 1]) + HEADLIGHTS.curb) {
+      end = i;
+      break;
+    }
+  const last = end - 1;
+  const grade = last > 0 ? (heights[last] - heights[last - 1]) / (dist[last] - dist[last - 1]) : 0;
   for (let i = 0; i < heights.length; i++) {
-    if (i > 0 && Math.abs(heights[i] - heights[i - 1]) > HEADLIGHTS.steep * (dist[i] - dist[i - 1]) + HEADLIGHTS.curb) lit = 0;
-    out[at + i * stride] = lit;
+    if (i >= end) heights[i] = heights[last] + grade * (dist[i] - dist[last]);
+    out[at + i * stride] = i <= end ? 1 : 0;
   }
 }
 
@@ -168,10 +178,10 @@ export class Headlights {
         y = this.street(px, pz, y);
         this.heights[i] = y;
         pos[k * 3] = px;
-        pos[k * 3 + 1] = y + height;
         pos[k * 3 + 2] = pz;
       }
       rayReach(this.heights, this.dist, this.lit.array as Float32Array, j, columns);
+      for (let i = 0; i < rows; i++) pos[(i * columns + j) * 3 + 1] = this.heights[i] + height;
     }
     this.position.needsUpdate = true;
     this.lit.needsUpdate = true;
@@ -187,7 +197,7 @@ export class Headlights {
     if (deck !== null) return this.surface.under(x, z, y);
     const road = this.surface.deck(x, z);
     if (road !== null) return road;
-    const ground = this.surface.height(x, z);
+    const ground = this.surface.ground(x, z);
     const walk = this.surface.street(x, z, SIDEWALK_REACH);
     return walk - ground > HEADLIGHTS.drop ? ground : Math.max(walk, ground);
   }

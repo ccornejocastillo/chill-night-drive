@@ -6,7 +6,7 @@ import { brandSigns, fit, type Roof } from './rooftops';
 const { mast, sign } = ROOFTOPS;
 const roof = (x: number, h: number, kind: BuildingKind = 2, size = 20): Roof => {
   const flat: Flat = [x, 0, x + size, 0, x + size, size, x, size];
-  return { flat, y: h + 3, h, kind, signed: false };
+  return { flat, y: h + 3, h, kind, signed: false, tile: '0,0' };
 };
 
 test('everything stands on its roof, over the roof and inside its edges', () => {
@@ -39,6 +39,7 @@ test('brand signs keep apart, off signed roofs, and face away from their buildin
   const roofs = Array.from({ length: 60 }, (_, i) => roof(i * 30, 40));
   roofs[5].signed = true;
   const signs = brandSigns(roofs, [[900, 10]]);
+  for (const s of signs) expect(s.tile).toBe('0,0');
   expect(signs.length).toBeGreaterThan(4);
   // two sides of each roof
   const at = signs.filter((_, i) => i % 2 === 0).map((s) => Math.floor(s.x / 30) * 30 + 10);

@@ -366,7 +366,7 @@ It then carves the ground along every road (below), lakes and rivers.
   - Apartment and office buildings 28 m or taller are towers: their own texture with many small windows (about 1.6 m apart on 3.3 m floors), lit in runs on busy floors, mostly cool white, with anisotropic filtering so they stay crisp far away.
   - Offices over 35 m get a cyan crown.
   - **Setbacks** (`city/massing.ts`, 2026-12-26): about three quarters of the buildings from 28 m up that are wide enough step back once or twice on their way up, evenly or pushed to a corner. The shape is worked out at load from the building's own position, so `city.json` keeps only a footprint and a height, and a building always looks the same. A building with one of the city's roof signs on its edge keeps its full footprint. Roofs are dark (until then they had the facade's lit windows lying on them).
-  - **Rooftops** (`props/rooftops.ts`): stair heads and machine rooms, air conditioning units, water tanks on legs, aerials, and masts whose red beacons swell and fade each on its own beat (on every building from 50 m up and some from 32 m). Boxes and cylinders, instanced by tile and drawn within 270 m.
+  - **Rooftops** (`props/rooftops.ts`): stair heads and machine rooms, air conditioning units, water tanks on legs, aerials, and masts whose red beacons swell and fade each on its own beat (on every building from 50 m up and some from 32 m). Boxes and cylinders, instanced by the tile of their building and drawn within 270 m; the beacons and brand signs, whose light shows farther through the fog, as far as the buildings (450 m).
   - **Brand signs:** up to 44 roofs carry a lit sign on two sides, in cyan and red, at least 110 m apart, offices first. The brands are invented (NOKTAVOX, CRATER LAGER, ORBIZENT, TIDEGLOW FM, DRIVOLUX, LOWLIGHT COLA, VELQUORA) and are drawn into a canvas atlas at load.
 - **Roads:** one ribbon per segment, with lane markings:
   - white dashes
@@ -396,7 +396,7 @@ It then carves the ground along every road (below), lakes and rivers.
   - Amber sodium bulb with a light pool on the ground.
 - **Headlights** (`props/headlights.ts`, 2026-12-26): the light of the car's headlights on the street ahead, so the car lights its own way where there are no lamps.
   - Not a real light (a `SpotLight` would add its cost to every lit pixel of the city): one fan-shaped sheet of additive light, 24 × 13 points, from the car's nose to 46 m ahead, in one draw call.
-  - It follows the relief: each time the car moves, every point takes the height of the road, deck or sidewalk under it (`Surface`), 17 cm above it like the wet streaks, on the car's own layer. A ray ends where the ground drops or rises steeply, so the light does not spill over a bridge's edge.
+  - It follows the relief: each time the car moves, every point takes the height of the road, deck or sidewalk under it (`Surface`), 17 cm above it like the wet streaks, on the car's own layer. A ray ends where the ground drops or rises steeply, so the light does not spill over a bridge's edge; the sheet itself goes straight on past it, so its lit part ends clean along the edge.
   - Two soft beams of halogen white, cooled by the look, dim enough not to bloom or wash out the neon's reflections; the wet asphalt takes them unevenly, in a pattern that stays put in the world. The fog fades them out.
 - **Traffic lights:** 3D heads with painted faces from the `signals.webp` atlas (front, back, profile, pedestrian head and its profile).
   - One head per traffic direction, mounted in front of the pole.

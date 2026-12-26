@@ -5,8 +5,8 @@ import { TILES } from '../config';
 // draws the tiles in front of the camera (frustum culling, per mesh) and near it: past the fog
 // (`TILES.far`) nothing shows anyway (docs/design.md §5.1, performance).
 
-/** Tile key of a point. */
-export const tileOf = (x: number, z: number) => `${Math.floor(x / TILES.size)},${Math.floor(z / TILES.size)}`;
+/** Tile key of a point (`size`: for larger tiles than usual, meters). */
+export const tileOf = (x: number, z: number, size = TILES.size) => `${Math.floor(x / size)},${Math.floor(z / size)}`;
 
 /** Splits a flat triangle list (x, y, z per vertex, 9 numbers per triangle) by the tile of each triangle's first vertex. */
 export function splitTriangles(positions: number[]): number[][] {
