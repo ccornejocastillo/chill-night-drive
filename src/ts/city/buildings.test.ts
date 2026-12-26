@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
-import { wallUvs } from './buildings';
+import { seeded } from '../props/random';
+import { litBays, wallUvs } from './buildings';
 
 /** A 10 × 10 m block, `depth` m high, as buildings.ts extrudes it. */
 function block(depth: number) {
@@ -25,4 +26,14 @@ test('a roof takes one point of the texture, so no lit windows lie on it', () =>
   const caps = geo.groups[0];
   const points = new Set(Array.from({ length: caps.count }, (_, i) => `${uv.getX(caps.start + i)},${uv.getY(caps.start + i)}`));
   expect(points.size).toBe(1);
+});
+
+test('a ground floor never has two dark bays side by side, and is not all lit', () => {
+  let dark = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const bays = litBays(8, seeded(seed));
+    bays.forEach((lit, i) => expect(lit || bays[(i + 1) % 8]).toBe(true));
+    dark += bays.filter((lit) => !lit).length;
+  }
+  expect(dark / 1600).toBeGreaterThan(0.2);
 });

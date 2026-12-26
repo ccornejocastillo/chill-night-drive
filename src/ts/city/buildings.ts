@@ -71,6 +71,39 @@ function shopFront(g: CanvasRenderingContext2D, x0: number, R: () => number) {
 }
 
 /**
+ * Which of `n` bays of a ground floor are lit: about two in three, and never two dark ones side by side
+ * (nor the last and the first, as the texture repeats), so no building stands on a dark street front.
+ */
+export function litBays(n: number, R: () => number): boolean[] {
+  const lit = Array.from({ length: n }, () => R() < 0.6);
+  for (let i = 0; i < n; i++) if (!lit[i] && !lit[(i + n - 1) % n]) lit[i] = true;
+  return lit;
+}
+
+/**
+ * The ground floor of the towers and offices, in the bottom `floor` pixels of the texture: glass bays
+ * `bay` pixels wide, the lit ones softly, as lobbies are at night. Every building of a kind shares its
+ * texture, so when chance alone lit this floor whole streets of downtown came out dark on some loads.
+ */
+function lobby(g: CanvasRenderingContext2D, bay: number, floor: number, R: () => number) {
+  const { width, height } = g.canvas;
+  const panes = 4;
+  const [top, tall] = [height - floor * 0.86, floor * 0.76];
+  litBays(width / bay, R).forEach((lit, i) => {
+    const light = R() < 0.6 ? '255,214,160' : '205,230,255';
+    const strength = 0.24 + R() * 0.14;
+    const glow = g.createLinearGradient(0, top, 0, top + tall);
+    glow.addColorStop(0, `rgba(${light},${strength * 1.4})`);
+    glow.addColorStop(1, `rgba(${light},${strength * 0.7})`);
+    for (let p = 0; p < panes; p++) {
+      const w = bay / panes;
+      g.fillStyle = lit ? glow : '#0a1222';
+      g.fillRect(i * bay + p * w + w * 0.08, top, w * 0.84, tall);
+    }
+  });
+}
+
+/**
  * Procedural facade texture for a building kind: a dark wall with a few lit windows.
  * The same texture is used as color and emissive map, so lit windows glow (and bloom) at night.
  */
@@ -94,10 +127,12 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
     // the floors still in use, mostly cool white
     g.fillStyle = '#05080f';
     g.fillRect(0, 0, 512, 1024);
-    for (let y = 0; y < 33; y++) {
-      const busy = R() < 0.55;
+    // the bottom row is the lobby; one of the three floors over it is always in use
+    const inUse = 29 + ((R() * 3) | 0);
+    for (let y = 0; y < 32; y++) {
+      const busy = R() < 0.55 || y === inUse;
       const coolFloor = R() < 0.7;
-      let on = R() < 0.5;
+      let on = R() < 0.5 || y === inUse;
       for (let x = 0; x < 32; x++) {
         // runs: a lit window tends to have lit neighbours
         if (R() < 0.18) on = R() < (busy ? 0.75 : 0.15);
@@ -106,6 +141,7 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
         g.fillRect(x * 16 + 3, y * 31 + 7, 10, 17);
       }
     }
+    lobby(g, 64, 31, R);
   } else if (kind === 0) {
     // houses: few, large, warm windows
     g.fillStyle = '#0c0a10';
@@ -134,8 +170,9 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
     // offices: glass curtain wall, whole floors lit at once
     g.fillStyle = '#050b16';
     g.fillRect(0, 0, 256, 512);
-    for (let y = 0; y < 32; y++) {
-      const floorOn = R() < 0.28;
+    const inUse = 28 + ((R() * 3) | 0);
+    for (let y = 0; y < 31; y++) {
+      const floorOn = R() < 0.28 || y === inUse;
       const warmFloor = R() < 0.35;
       for (let x = 0; x < 32; x++) {
         const on = floorOn ? R() < 0.75 : R() < 0.04;
@@ -145,6 +182,7 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
     }
     g.fillStyle = 'rgba(120,180,255,0.08)';
     for (let x = 0; x < 256; x += 8) g.fillRect(x, 0, 1, 512);
+    lobby(g, 32, 16, R);
   } else if (kind === 4) {
     // shophouses (the neon district): shop fronts at street level, some of them shuttered, and
     // only a few small, dim windows above
