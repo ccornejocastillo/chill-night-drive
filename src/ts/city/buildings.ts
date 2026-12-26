@@ -12,14 +12,73 @@ const MATTE = 0.8;
 
 type Rgba = (alpha: number) => string;
 
+/** A shop front's width on the shophouses' texture, pixels (6.4 m): 8 of them side by side. */
+const SHOP_BAY = 128;
+
+/** Light inside the shops, RGB: mostly warm white (cyan in the retro look), with a few colored ones. */
+const SHOP_LIGHTS = ['255,214,160', '255,214,160', '255,190,120', '255,80,130', '150,110,255', '90,216,255'];
+
+/**
+ * One shop front at the foot of the shophouses' texture (about 20 pixels per meter, the ground at the
+ * bottom edge), from pixel `x0`: a window lit from its ceiling, with its frames, a door and the goods
+ * dark against the light, under an awning; or a rolled-down shutter. Dim enough that the glass keeps
+ * its detail up close and the signs still carry the light.
+ */
+function shopFront(g: CanvasRenderingContext2D, x0: number, R: () => number) {
+  const ground = g.canvas.height;
+  const [left, width] = [x0 + 6, SHOP_BAY - 12];
+  // a window from 0.5 to 2.7 m, the awning over it
+  const [top, height] = [ground - 51, 42];
+  if (R() < 0.4) {
+    g.fillStyle = '#11131c';
+    g.fillRect(left, top, width, ground - top);
+    g.fillStyle = '#1b1f2c';
+    for (let y = top; y < ground - 2; y += 4) g.fillRect(left, y, width, 1);
+    return;
+  }
+  const light = SHOP_LIGHTS[(R() * SHOP_LIGHTS.length) | 0];
+  const inside = g.createLinearGradient(0, top, 0, top + height);
+  inside.addColorStop(0, `rgba(${light},0.85)`);
+  inside.addColorStop(0.35, `rgba(${light},0.52)`);
+  inside.addColorStop(1, `rgba(${light},0.26)`);
+  g.fillStyle = inside;
+  g.fillRect(left, top, width, height);
+  // goods on two shelves: dark shapes against the light
+  const door = left + 6 + R() * (width - 36);
+  g.fillStyle = 'rgba(8,8,16,0.72)';
+  for (const shelf of [top + 25, top + height]) {
+    g.fillRect(left, shelf - 1, width, 1);
+    for (let x = left + 2; x < left + width - 6; ) {
+      const w = 3 + R() * 7;
+      const h = 4 + R() * 9;
+      if (R() < 0.7) g.fillRect(x, shelf - h, w, h);
+      x += w + 1 + R() * 4;
+    }
+  }
+  // the door: clear glass down to the ground
+  g.fillStyle = '#0a0810';
+  g.fillRect(door - 2, top, 24, ground - top);
+  g.fillStyle = `rgba(${light},0.5)`;
+  g.fillRect(door, top + 2, 20, ground - top - 6);
+  // window frames
+  g.fillStyle = '#0a0810';
+  for (let x = left + 28; x < left + width - 8; x += 29) if (x < door - 4 || x > door + 24) g.fillRect(x, top, 2, height);
+  // the awning, with a thin line of light along its edge
+  g.fillStyle = '#1a1826';
+  g.fillRect(left - 3, top - 9, width + 6, 9);
+  g.fillStyle = `rgba(${light},0.75)`;
+  g.fillRect(left - 3, top - 1, width + 6, 1.5);
+}
+
 /**
  * Procedural facade texture for a building kind: a dark wall with a few lit windows.
  * The same texture is used as color and emissive map, so lit windows glow (and bloom) at night.
  */
 function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = kind === 'tower' ? 512 : 256;
-  c.height = kind === 'tower' ? 1024 : 512;
+  // the shophouses' is finer: their shop fronts are seen from the sidewalk
+  c.width = kind === 4 ? 1024 : kind === 'tower' ? 512 : 256;
+  c.height = kind === 4 ? 2048 : kind === 'tower' ? 1024 : 512;
   const g = c.getContext('2d');
   if (!g) throw new Error('2D canvas not available');
   const R = Math.random;
@@ -87,21 +146,16 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
     g.fillStyle = 'rgba(120,180,255,0.08)';
     for (let x = 0; x < 256; x += 8) g.fillRect(x, 0, 1, 512);
   } else if (kind === 4) {
-    // shophouses (the neon district): a lit shop front at street level, half of them shuttered,
-    // and only a few small windows above. Texture v runs up from the ground at ~4.7 px per meter,
-    // so the shop front is the bottom 3.2 m of the canvas.
+    // shophouses (the neon district): shop fronts at street level, some of them shuttered, and
+    // only a few small, dim windows above
     g.fillStyle = '#0a0810';
-    g.fillRect(0, 0, 256, 512);
-    for (let x = 0; x < 256; x += 32) {
-      if (R() < 0.45) continue;
-      g.fillStyle = R() < 0.75 ? warm(0.75 + R() * 0.25) : vivid(0.7);
-      g.fillRect(x + 2, 512 - 13, 28, 10);
-    }
+    g.fillRect(0, 0, c.width, c.height);
+    for (let x = 0; x < c.width; x += SHOP_BAY) shopFront(g, x, R);
     for (let y = 0; y < 30; y++)
       for (let x = 0; x < 16; x++)
         if (R() < 0.07) {
           g.fillStyle = R() < 0.8 ? warm(0.35 + R() * 0.3) : vivid(0.5);
-          g.fillRect(x * 16 + 4, y * 16 + 4, 7, 6);
+          g.fillRect(x * 64 + 16, y * 64 + 16, 28, 24);
         }
   } else {
     // civic (universities, churches, public buildings): facade lit from below
@@ -155,16 +209,19 @@ function extrude(flat: Flat, depth: number): THREE.ExtrudeGeometry | null {
 }
 
 /**
- * Fits an extruded part's texture: its walls go on with the floors of the part below (it starts
- * `from` m over the building's foot), and its roof takes one dark point of the wall between windows
- * instead of lit windows lying flat on it.
+ * Fits an extruded part's texture (before it is stood up). On its walls the texture runs up from the
+ * ground, which is its bottom edge: the part starts `from` m over the foot of the walls, and the foot
+ * `sunk` m under the ground, so a shop front stands on the sidewalk and the parts over a setback go on
+ * with the floors below. Its roof takes one dark point of the wall between windows instead of lit
+ * windows lying flat on it.
  */
-function wallUvs(geo: THREE.ExtrudeGeometry, from: number) {
+export function wallUvs(geo: THREE.ExtrudeGeometry, from: number, sunk: number) {
   const uv = geo.getAttribute('uv');
   const caps = geo.groups[0];
   for (let i = 0; i < uv.count; i++) {
     if (i >= caps.start && i < caps.start + caps.count) uv.setXY(i, 0.1, 0.1);
-    else if (from) uv.setY(i, uv.getY(i) - from);
+    // three.js gives walls 1 − height: read as it is, the texture hangs upside down
+    else uv.setY(i, from - sunk + 1 - uv.getY(i));
   }
 }
 
@@ -215,7 +272,7 @@ export function createBuildings(blds: Building[], terrain = Terrain.flat, signs:
       const from = k === 0 ? 0 : rise + part.from;
       const geo = extrude(part.flat, rise + part.to - from);
       if (!geo) return; // degenerate footprint
-      wallUvs(geo, from);
+      wallUvs(geo, from, terrain.isFlat ? 0 : BUILDINGS.sink);
       geo.rotateX(-Math.PI / 2);
       geo.translate(0, low + from, 0);
       add(bucket, tile, geo);
