@@ -10,7 +10,7 @@ This document describes what the game is, how it is built, and the order in whic
 
 ## 1. Vision
 
-- **Chill, not competitive.** No score, crashes, traffic or goals. You drive, look at the city and listen to music.
+- **Chill, not competitive.** No score, crashes or goals. You drive, look at the city and listen to music. (Until 2026-12-26 there was no traffic either; now a few quiet cars keep you company, §5.4.)
 - **Our own city.** Lowlight is designed for the game (Phase C): a hand-drawn skeleton of coast, roads and districts, filled in by a generator. Santiago, from OpenStreetMap, was the city until then and stays in `data/santiago/` as a reference.
 - **Look.** An 80s city-pop night photo (since 2026-12; before, a warm amber night):
   - dark blue base
@@ -418,6 +418,12 @@ It then carves the ground along every road (below), lakes and rivers.
 ### 5.4 Driving
 - **The player drives** (Phase D): arrows, WASD, the on-screen arrows or a gamepad (§5.7), on any street. The road's speed limit is a guide shown on the minimap, not a cap.
 - **Camera:** at 1.15 m height, with slight body roll, looking about 8° down at a point 16 m ahead (it looked slightly up until 2026-12, then level; the 80s cockpit's high dashboard hid the road). The steering wheel follows the steering.
+- **Traffic** (`src/ts/traffic/`, 2026-12-26): a few other cars, for company and not as a challenge. Driving, one meets some 3 to 7 a minute.
+  - **Network** (`network.ts`): the streets as lanes between junctions, and a curve across each junction from one lane to the next, worked out the first time a car needs them. A lane ends short of the streets it meets, farther back where they cross at a slant.
+  - **Driving** (`sim.ts`, no three.js, tested for hours of traffic on Lowlight: no car touches another or runs a red). Each driver keeps the right-hand lane, holds 72–95% of the limit, slows for bends, picks a way out at random at each junction (main roads and straight on more often, never back) and keeps its distance with the Intelligent Driver Model (Treiber, 2000). They obey the traffic lights' own cycle. A junction is asked for when it is time to brake for it and granted if no car crossing it is in the way and the street after it has room, so there is no gridlock, with or without lights.
+  - **The player:** a car brakes behind the player's car when it is on its lane, and waits for it at junctions. The player's car does not go through others: it bumps softly, as into any obstacle.
+  - **How many:** by the length of street around the player, avenues counting more, at most 30. They appear 285–320 m away, where the fog hides them, mostly ahead, and are taken away past 340 m. The streets are filled at the start and after a fast travel.
+  - **Look** (`models.ts`, `traffic.ts`): three low-poly models made in code, a saloon, a van and a taxi with a lit roof sign, one instanced draw per kind, painted per car. White headlights with a soft pool of light on the road ahead, red tail lights, brighter when braking, and all of them streak on the wet asphalt (`Streaks`). The player's headlights light the cars ahead.
 - **No autopilot** (since 2026-12-22). Until then the game also had **Relaxed** mode: an autopilot that drove endless routes over the main roads (a road graph, a turn-limited search, routes picked by their trees and chained with no seams), with "New route" and a switch between modes. It was removed once the player could drive anywhere: the game is about driving, and the planned routes did not follow the city's changes (an elevated road it marked and drove under, §8.2).
 
 ### 5.5 Cockpit (SVG 1376×768 coordinates)

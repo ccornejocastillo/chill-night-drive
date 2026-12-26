@@ -109,6 +109,8 @@ export const DECKS = { on: 0.6, off: 1.5, headroom: 4.5 };
 export class Obstacles {
   /** The elevated decks, for a car whose height is known (`free` with `y`). */
   overhead: Overhead | null = null;
+  /** Whether a circle touches one of the other cars on the streets. */
+  cars: ((x: number, z: number, r: number) => boolean) | null = null;
   private readonly polygons: Flat[] = [];
   private readonly boxes: number[] = [];
   private readonly polyGrid = new Map<string, number[]>();
@@ -165,6 +167,7 @@ export class Obstacles {
    * nothing below it counts; under one, a deck lower than `DECKS.headroom` m stops it.
    */
   free(x: number, z: number, r: number, y = NaN): boolean {
+    if (this.cars?.(x, z, r)) return false;
     const deck = this.overhead && !Number.isNaN(y) ? this.overhead(x, z, y) : null;
     if (deck && deck.deck - deck.below > DECKS.off) {
       if (y >= deck.deck - DECKS.on) {
