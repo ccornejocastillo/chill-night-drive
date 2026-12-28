@@ -428,7 +428,7 @@ export const RAIN = {
   speed: 9,
   length: 0.7,
   wind: [0.8, 0.3] as [number, number],
-  /** The car's own headlights light the drops in front of them: how many times brighter, and how far it reaches, meters. */
+  /** The car's own headlights light the drops in front of them: how much brightness they add at most, in times the drop's own (5: six times as bright), and how far it reaches, meters. */
   lit: 5,
   reach: 14,
   color: 0x3c4858,
