@@ -403,6 +403,10 @@ It then carves the ground along every road (below), lakes and rivers.
   - Not a real light (a `SpotLight` would add its cost to every lit pixel of the city): one fan-shaped sheet of additive light, 24 × 13 points, from the car's nose to 46 m ahead, in one draw call.
   - It follows the relief: each time the car moves, every point takes the height of the road, deck or sidewalk under it (`Surface`), 17 cm above it like the wet streaks, on the car's own layer. A ray ends where the ground drops or rises steeply, so the light does not spill over a bridge's edge; the sheet itself goes straight on past it, so its lit part ends clean along the edge.
   - Two soft beams of halogen white, cooled by the look, dim enough not to bloom or wash out the neon's reflections; the wet asphalt takes them unevenly, in a pattern that stays put in the world. The fog fades them out.
+- **Light in the air** (`props/beams.ts`, 2026-12-28): a soft cone hangs from each street lamp, faint on a clear night and three times stronger in the heaviest rain, and a thin one ahead of the other cars' headlights.
+  - No real volume: one flat additive sheet per lamp, turned on its axis to face the viewer and shaded like a cone; one draw call for the lamps and one for the cars. A cone fades out as the viewer comes under it.
+  - Its color is the look's `lampAir`: mixed with the blue of the night, the grading could not tell amber light from it, and left it brown.
+  - The player's own headlights have no cone: they light the raindrops in front of them instead (`RAIN.lit`).
 - **Traffic lights:** 3D heads with painted faces from the `signals.webp` atlas (front, back, profile, pedestrian head and its profile).
   - One head per traffic direction, mounted in front of the pole.
   - A mast arm over the lanes on roads 10 m or wider.
