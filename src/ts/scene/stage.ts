@@ -59,7 +59,6 @@ export function createStage(container: HTMLElement, scale = 1): Stage {
   // `scale` under 1 draws the scene at a lower resolution and stretches it to the window
   renderer.setPixelRatio(base * scale);
   renderer.setSize(size.width, size.height);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
   container.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
