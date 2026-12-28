@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { BEAMS, FOG, ROADS, TRAFFIC, WET } from '../config';
+import { BEAMS, FOG, RELIEF, ROADS, TRAFFIC, WET } from '../config';
 import type { Surface } from '../city/surface';
 import { seeded } from '../props/random';
 import type { TrafficSignals } from '../props/signals';
 import { radialTexture } from '../props/textures';
+import { toned } from '../city/relief';
 import { Beams } from '../props/beams';
 import { Streaks } from '../props/wet';
 import type { Road } from '../types';
@@ -109,7 +110,7 @@ export class Traffic {
     const { length, width } = TRAFFIC.pool;
     // lying flat, from the nose on, its bottom edge at the car
     const sheet = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).translate(0.5, 0, 0).scale(length, 1, width);
-    const pool = new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    const pool = toned(new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), RELIEF.pools);
     this.pools = dynamic(new THREE.InstancedMesh(sheet, pool, TRAFFIC.max));
     this.pools.setColorAt(0, new THREE.Color(1, 1, 1));
     this.pools.renderOrder = 1;

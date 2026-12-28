@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { CAMERA, WET } from '../config';
+import { CAMERA, RELIEF, WET } from '../config';
+import { RELIEF_GLSL, reliefUniform } from '../city/relief';
 import { WETNESS, wetness } from '../city/wetness';
 
 const VERTEX = /* glsl */ `
@@ -60,6 +61,7 @@ void main() {
 
 const FRAGMENT = /* glsl */ `
 ${WETNESS}
+${RELIEF_GLSL}
 uniform float follow;
 varying vec2 vWorld;
 varying vec2 vQuad;
@@ -74,7 +76,11 @@ void main() {
   // the wet asphalt breaks the streak into uneven bands (fixed in the world, by meters along it)
   float ripple = 0.6 + 0.4 * sin(vAlong * 2.3) * sin(vAlong * 0.9 + 1.7);
   // the sea (follow = 0) is as wet as ever
-  float wet = follow > 0.5 ? gloss(vWorld) : 1.0;
+  float wet = 1.0;
+  if (follow > 0.5) {
+    vec3 street = reliefAt(vWorld);
+    wet = gloss(vWorld) * max(0.0, 1.0 + ${RELIEF.streaks.toFixed(2)} * mix(1.0, ${RELIEF.soaked.toFixed(2)}, wetness) * (street.z + street.x));
+  }
   gl_FragColor = vec4(vColor * across * along * ripple * wet, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -146,6 +152,7 @@ export class Streaks {
     });
     // shared, not copied: set once a frame for every street (city/wetness.ts)
     material.uniforms.wetness = wetness;
+    material.uniforms.relief = reliefUniform();
     this.mesh = new THREE.Mesh(this.geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;

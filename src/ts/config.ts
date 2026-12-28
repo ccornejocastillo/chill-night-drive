@@ -308,6 +308,24 @@ export const WET = {
   sheenPower: 6,
 };
 
+/** The fine relief of the streets (city/relief.ts): one tile of grains, bumps and cracks, read by every light on them. */
+export const RELIEF = {
+  /** The tile's side, meters and texels (1.6 cm each). */
+  tile: 8,
+  texels: 512,
+  /** How much lighter and darker it makes the asphalt, its sheen, the lane paint, the sidewalks and the pools of light. */
+  asphalt: 0.8,
+  sheen: 0.8,
+  paint: 0.35,
+  sidewalk: 0.5,
+  pools: 0.65,
+  /** The headlights come in low: the side of a bump that faces them lights up and the other goes dark; and its tone. */
+  headlights: { slope: 0.9, tone: 0.75 },
+  /** It breaks up the reflections of the lights; a soaked street, under its film of water, keeps this share of it. */
+  streaks: 0.9,
+  soaked: 0.6,
+};
+
 /** Light seen in the air (props/beams.ts): soft cones under the street lamps and ahead of the other cars. */
 export const BEAMS = {
   /** How bright, on a clear night and in the heaviest rain. */

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { HEADLIGHTS } from '../config';
+import { HEADLIGHTS, RELIEF } from '../config';
+import { RELIEF_GLSL, reliefUniform } from '../city/relief';
+import { wetness } from '../city/wetness';
 import { SIDEWALK_REACH, type Surface } from '../city/surface';
 
 // The car's headlights (docs/design.md §5.3): no real light, only a fan-shaped sheet of additive
@@ -54,6 +56,9 @@ void main() {
 }`;
 
 const FRAGMENT = /* glsl */ `
+${RELIEF_GLSL}
+uniform float wetness;
+uniform vec2 nose;
 uniform vec3 color;
 uniform float gain;
 uniform float range;
@@ -69,24 +74,17 @@ float lamp(float s, float d) {
   float x = s / w;
   return exp(-x * x * 2.0) + 0.3 * exp(-x * x * 0.55);
 }
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
 void main() {
   float s = vBeam.x;
   float d = vBeam.y;
   float beam = lamp(s - lampSide, d) + lamp(s + lampSide, d);
   // it comes up over the first meters, weakens with the distance and is gone at the end of its range
   beam *= smoothstep(0.0, 5.0, d) / (1.0 + d * d / 260.0) * (1.0 - smoothstep(0.45, 1.0, d / range));
-  // the wet asphalt takes the light unevenly; the pattern stays put in the world, and blurs out far away
-  float wet = mix(0.72 + 0.56 * noise(vWorld * 2.6), 1.0, smoothstep(8.0, 30.0, d));
-  gl_FragColor = vec4(color * gain * beam * wet * vLit, 1.0);
+  // the light skims the street, so its relief shows: what climbs away from the car faces the lamps;
+  // it stays put in the world, and averages out far away
+  vec3 street = reliefAt(vWorld);
+  float face = 1.0 + (dot(street.xy, normalize(vWorld - nose)) * ${RELIEF.headlights.slope.toFixed(2)} + street.z * ${RELIEF.headlights.tone.toFixed(2)}) * mix(1.0, ${RELIEF.soaked.toFixed(2)}, wetness);
+  gl_FragColor = vec4(color * gain * beam * max(face, 0.0) * vLit, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   // additive: the fog fades the light to nothing, not to the fog color (FogExp2)
@@ -133,6 +131,7 @@ export class Headlights {
       uniforms: THREE.UniformsUtils.merge([
         THREE.UniformsLib.fog,
         {
+          nose: { value: new THREE.Vector2() },
           color: { value: new THREE.Vector3(...HEADLIGHTS.color) },
           gain: { value: HEADLIGHTS.gain },
           range: { value: range },
@@ -147,6 +146,9 @@ export class Headlights {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    // shared, not copied
+    material.uniforms.relief = reliefUniform();
+    material.uniforms.wetness = wetness;
     this.mesh = new THREE.Mesh(geometry, material);
     // it is always right ahead of the camera, and its bounds change every frame
     this.mesh.frustumCulled = false;
@@ -164,6 +166,7 @@ export class Headlights {
     const { rows, columns, nose, height } = HEADLIGHTS;
     const fx = Math.cos(heading);
     const fz = Math.sin(heading);
+    (this.mesh.material.uniforms.nose.value as THREE.Vector2).set(x + fx * nose, z + fz * nose);
     const beam = this.mesh.geometry.getAttribute('aBeam');
     const pos = this.position.array as Float32Array;
     for (let j = 0; j < columns; j++) {

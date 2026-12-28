@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { BRIDGES, ROADS, SEAWALL, STREETSCAPE } from '../config';
+import { BRIDGES, RELIEF, ROADS, SEAWALL, STREETSCAPE } from '../config';
 import { type CityData, ELEVATED } from '../types';
 import type { ChannelMask } from './channels';
 import { append, drape, footHeight, groundOf, type Height, roadHeight } from './drape';
 import { flatPolygons, meshFromTriangles, ribbon, skirtQuads, toPoints, wallQuads } from './geometry';
+import { toned } from './relief';
 import { Terrain } from './terrain';
 import { tiledTriangles } from './tiles';
 
@@ -88,7 +89,7 @@ export function createSidewalks(city: CityData, mask: ChannelMask, terrain = Ter
   const group = new THREE.Group();
   const side = THREE.DoubleSide;
   // the two biggest meshes of the city, in tiles: only the ones near the camera are drawn
-  group.add(tiledTriangles(top, mask.cut(new THREE.MeshLambertMaterial({ color: sidewalk.color, side }))));
+  group.add(tiledTriangles(top, mask.cut(toned(new THREE.MeshLambertMaterial({ color: sidewalk.color, side }), RELIEF.sidewalk))));
   group.add(
     tiledTriangles(
       curb,
