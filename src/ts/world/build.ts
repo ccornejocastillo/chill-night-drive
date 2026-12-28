@@ -8,7 +8,7 @@ import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { type Ground, SIDEWALK_REACH, Surface } from '../city/surface';
 import { createTerrain } from '../city/terrainMesh';
-import { CAMERA, CAR, DRIVE, SHOPHOUSES, STRUCTURES } from '../config';
+import { CAMERA, CAR, DRIVE, STRUCTURES, WET } from '../config';
 import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, DECKS, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
@@ -160,9 +160,12 @@ export async function buildWorld(
   await progress('Raising the buildings', 0.75);
   const signs = city.signs ?? [];
   const anyRoad = new RoadFinder(city.roads);
-  const buildings = createBuildings(city.blds, terrain, signs, (x, z) => anyRoad.onRoad(x, z, SHOPHOUSES.street));
+  const buildings = createBuildings(city.blds, terrain, signs, (x, z, reach) => anyRoad.onRoad(x, z, reach));
   scene.add(buildings.group);
-  scene.add(createWindowStreaks(buildings.windows, sidewalk));
+  scene.add(createWindowStreaks(buildings.windows, WET.windows, sidewalk));
+  const { lobby, floors } = WET.lobbies;
+  scene.add(createWindowStreaks(buildings.bays.map((b) => ({ ...b, light: b.lobby })), lobby, sidewalk));
+  scene.add(createWindowStreaks(buildings.bays.map((b) => ({ ...b, light: b.floors })), floors, sidewalk));
   const rooftops = new Rooftops(
     buildings.roofs,
     signs.filter((s) => s[8] === 1).map((s) => [s[0], s[1]]),

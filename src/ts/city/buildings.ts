@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { BUILDINGS } from '../config';
+import { BUILDINGS, SHOPHOUSES, WET } from '../config';
 import { SOFT_CLIP } from '../scene/softClip';
 import type { Building, BuildingKind, Flat, NeonSign } from '../types';
 import type { Roof } from '../props/rooftops';
+import { type Bay, bayLights, streetBays } from './bays';
 import { mergeGeometries } from './geometry';
 import { type Tier, tiers, underSigns } from './massing';
 import { ShophouseFacades, type ShopWindow, shophouseGeometry, shophouseTexture, shopWindows } from './shophouse';
@@ -11,6 +12,9 @@ import { farCull, tileOf } from './tiles';
 
 /** Facades at least this rough are matte: Lambert shading looks the same at night and costs less than Standard. */
 const MATTE = 0.8;
+
+/** A bay of a tower or an office by a street, with the light of its lobby and of the floors over it. */
+export type LitBay = Bay & { lobby: THREE.Color; floors: THREE.Color };
 
 type Rgba = (alpha: number) => string;
 
@@ -85,7 +89,7 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
         g.fillRect(x * 16 + 3, y * 31 + 7, 10, 17);
       }
     }
-    lobby(g, 64, 31, R);
+    lobby(g, c.width / BUILDINGS.facade.bays, 31, R);
   } else if (kind === 0) {
     // houses: few, large, warm windows
     g.fillStyle = '#0c0a10';
@@ -126,7 +130,7 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
     }
     g.fillStyle = 'rgba(120,180,255,0.08)';
     for (let x = 0; x < 256; x += 8) g.fillRect(x, 0, 1, 512);
-    lobby(g, 32, 16, R);
+    lobby(g, c.width / BUILDINGS.facade.bays, 16, R);
   } else {
     // civic (universities, churches, public buildings): facade lit from below
     const gr = g.createLinearGradient(0, 512, 0, 0);
@@ -146,7 +150,7 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   // extrude UVs are in meters: one texture tile covers ~51 m wide and ~100 m tall
-  t.repeat.set(1 / 51, kind === 0 ? 1 / 100 : 1 / 109);
+  t.repeat.set(1 / BUILDINGS.facade.width, kind === 0 ? 1 / 100 : 1 / 109);
   // small windows far away: mipmaps alone would blur them into a gray wall
   t.anisotropy = 8;
   return t;
@@ -201,15 +205,16 @@ export function wallUvs(geo: THREE.ExtrudeGeometry, from: number, sunk: number) 
  * buildings from `BUILDINGS.tower.minHeight` up are towers, with many small windows. Office towers
  * over 35 m get a cyan light crown. Tall buildings step back on their way up (massing.ts), except those
  * with one of the city's roof `signs` on their edge. The neon district's shophouses open onto the
- * streets: `onStreet` tells which points are by one. Returns the roofs too, for what stands on them, and the
- * windows of the open shops with their light, for their reflections on the street.
+ * streets: `onStreet` tells which points are within `reach` m of one. Returns the roofs too, for what stands
+ * on them, and, for their reflections on the street, the windows of the open shops and the bays of the towers
+ * and offices, with their light.
  */
 export function createBuildings(
   blds: Building[],
   terrain = Terrain.flat,
   signs: NeonSign[] = [],
-  onStreet: (x: number, z: number) => boolean = () => true,
-): { group: THREE.Group; roofs: Roof[]; windows: (ShopWindow & { light: THREE.Color })[] } {
+  onStreet: (x: number, z: number, reach: number) => boolean = () => true,
+): { group: THREE.Group; roofs: Roof[]; windows: (ShopWindow & { light: THREE.Color })[]; bays: LitBay[] } {
   const group = new THREE.Group();
   // one bucket per kind (towers last), each split by tile
   const buckets: Map<string, THREE.BufferGeometry[]>[] = [0, 1, 2, 3, 4, 5].map(() => new Map());
@@ -222,9 +227,12 @@ export function createBuildings(
   const crowns: THREE.BufferGeometry[] = [];
   const roofs: Roof[] = [];
   const open: ShopWindow[] = [];
+  const bays: LitBay[] = [];
+  /** The bays by a street, by bucket, until their facade is drawn. */
+  const byStreet = new Map<number, Bay[]>();
   const { map: shopMap, lights } = shophouseTexture();
   const signed = underSigns(blds, signs);
-  const shophouses = new ShophouseFacades(onStreet, (x, z) => terrain.height(x, z));
+  const shophouses = new ShophouseFacades((x, z) => onStreet(x, z, SHOPHOUSES.street), (x, z) => terrain.height(x, z));
 
   blds.forEach(([h, flat, kind], b) => {
     const [cx, cz] = middle(flat);
@@ -247,6 +255,10 @@ export function createBuildings(
     const parts: Tier[] = signed.has(b) ? [{ flat, from: 0, to: h }] : tiers(h, flat);
     const bucket = (kind === 1 || kind === 2) && h >= BUILDINGS.tower.minHeight ? TOWER : kind;
     const tile = tileOf(cx, cz);
+    if (bucket === TOWER || bucket === 2) {
+      const here = streetBays(flat, (x, z) => onStreet(x, z, WET.lobbies.street));
+      byStreet.set(bucket, [...(byStreet.get(bucket) ?? []), ...here]);
+    }
     if (kind === 4) {
       const panels = shophouses.layout(parts, low, low + rise);
       open.push(...shopWindows(panels));
@@ -282,6 +294,12 @@ export function createBuildings(
     if (!tiles.size) return;
     const style = kind === TOWER ? BUILDINGS.tower : BUILDINGS.kinds[kind];
     const tex = kind === 4 ? shopMap : facadeTexture(kind === TOWER ? 'tower' : (kind as BuildingKind));
+    const walls = byStreet.get(kind);
+    if (walls) {
+      // (a floor is one of 32 or so in the texture: the lobby, then the three over it)
+      const [lobbies, floors] = [bayLights(tex.image, 0, 1 / 32), bayLights(tex.image, 1 / 32, 4 / 32)].map((lights) => lights.map((c) => c.multiplyScalar(style.emissive)));
+      for (const b of walls) bays.push({ ...b, lobby: lobbies[b.bay], floors: floors[b.bay] });
+    }
     const look = { color: style.color, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: style.emissive };
     // matte facades get the cheaper Lambert shading; glass offices and towers keep their sheen
     const material =
@@ -303,5 +321,5 @@ export function createBuildings(
 
   if (crowns.length) group.add(new THREE.Mesh(mergeGeometries(crowns), new THREE.MeshBasicMaterial({ color: BUILDINGS.crownColor })));
 
-  return { group, roofs, windows: open.map((w) => ({ ...w, light: lights[w.front] })) };
+  return { group, roofs, windows: open.map((w) => ({ ...w, light: lights[w.front] })), bays };
 }

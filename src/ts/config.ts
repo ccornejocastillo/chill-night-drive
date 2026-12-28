@@ -174,6 +174,8 @@ export const BUILDINGS = {
   ],
   /** Apartment and office buildings this tall or taller are towers: many small windows, mostly cool. */
   tower: { minHeight: 28, color: 0x060a14, emissive: 2.4, roughness: 0.5 },
+  /** The facade textures of towers and offices repeat every `width` m along a wall, with `bays` ground-floor bays to a repeat. */
+  facade: { width: 51, bays: 8 },
   crownMinHeight: 35,
   crownColor: 0x6fd8ff,
 };
@@ -303,6 +305,11 @@ export const WET = {
   puddles: { size: 2.4, gain: 0.7 },
   /** Light from an open shop on the street: its strength, how wide a streak it leaves, meters, and the height of the window's middle. */
   windows: { gain: 0.7, width: 2.6, height: 1.6 },
+  /**
+   * The same for each bay of the towers and offices by a street (within `street` m of a carriageway): its
+   * lobby and the floors over it, each with its strength, width and height, meters.
+   */
+  lobbies: { street: 10, lobby: { gain: 2, width: 3.4, height: 1.7 }, floors: { gain: 1.9, width: 3, height: 7 } },
   /** The sheen of the wet asphalt: the color it reflects when looked at flat (towards the horizon), and how fast it fades looking down. */
   sheen: [0.09, 0.11, 0.17] as [number, number, number],
   sheenPower: 6,

@@ -57,9 +57,15 @@ export function createShopSigns(pois: Poi[], terrain: Ground = Terrain.flat): TH
   return group;
 }
 
-/** The reflections of the open shops' windows on the street (their light is part of the facades): wide, soft streaks. */
-export function createWindowStreaks(windows: { x: number; z: number; out: [number, number]; light: THREE.Color }[], ground: Ground): THREE.Mesh {
-  const { gain, width, height } = WET.windows;
+/**
+ * The reflections on the street of lit windows (their light is part of the facades): wide, soft streaks,
+ * `gain` strong and `width` m wide, of windows whose middle is `height` m up.
+ */
+export function createWindowStreaks(
+  windows: { x: number; z: number; out: [number, number]; light: THREE.Color }[],
+  { gain, width, height }: { gain: number; width: number; height: number },
+  ground: Ground,
+): THREE.Mesh {
   const streaks = new Streaks(windows.length, gain, false, width);
   windows.forEach(({ x, z, out, light }, i) => streaks.set(i, x, height, z, light, Math.atan2(out[0], out[1]), ground.height(x + out[0], z + out[1])));
   streaks.commit(windows.length);
