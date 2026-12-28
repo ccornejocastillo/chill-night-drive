@@ -4,6 +4,7 @@ import type { Building, BuildingKind, Flat, NeonSign } from '../types';
 import type { Roof } from '../props/rooftops';
 import { mergeGeometries } from './geometry';
 import { type Tier, tiers, underSigns } from './massing';
+import { ShophouseFacades, shophouseGeometry, shophouseTexture } from './shophouse';
 import { Terrain } from './terrain';
 import { farCull, tileOf } from './tiles';
 
@@ -11,64 +12,6 @@ import { farCull, tileOf } from './tiles';
 const MATTE = 0.8;
 
 type Rgba = (alpha: number) => string;
-
-/** A shop front's width on the shophouses' texture, pixels (6.4 m): 8 of them side by side. */
-const SHOP_BAY = 128;
-
-/** Light inside the shops, RGB: mostly warm white (cyan in the retro look), with a few colored ones. */
-const SHOP_LIGHTS = ['255,214,160', '255,214,160', '255,190,120', '255,80,130', '150,110,255', '90,216,255'];
-
-/**
- * One shop front at the foot of the shophouses' texture (about 20 pixels per meter, the ground at the
- * bottom edge), from pixel `x0`: a window lit from its ceiling, with its frames, a door and the goods
- * dark against the light, under an awning; or a rolled-down shutter. Dim enough that the glass keeps
- * its detail up close and the signs still carry the light.
- */
-function shopFront(g: CanvasRenderingContext2D, x0: number, R: () => number) {
-  const ground = g.canvas.height;
-  const [left, width] = [x0 + 6, SHOP_BAY - 12];
-  // a window from 0.5 to 2.7 m, the awning over it
-  const [top, height] = [ground - 51, 42];
-  if (R() < 0.4) {
-    g.fillStyle = '#11131c';
-    g.fillRect(left, top, width, ground - top);
-    g.fillStyle = '#1b1f2c';
-    for (let y = top; y < ground - 2; y += 4) g.fillRect(left, y, width, 1);
-    return;
-  }
-  const light = SHOP_LIGHTS[(R() * SHOP_LIGHTS.length) | 0];
-  const inside = g.createLinearGradient(0, top, 0, top + height);
-  inside.addColorStop(0, `rgba(${light},0.85)`);
-  inside.addColorStop(0.35, `rgba(${light},0.52)`);
-  inside.addColorStop(1, `rgba(${light},0.26)`);
-  g.fillStyle = inside;
-  g.fillRect(left, top, width, height);
-  // goods on two shelves: dark shapes against the light
-  const door = left + 6 + R() * (width - 36);
-  g.fillStyle = 'rgba(8,8,16,0.72)';
-  for (const shelf of [top + 25, top + height]) {
-    g.fillRect(left, shelf - 1, width, 1);
-    for (let x = left + 2; x < left + width - 6; ) {
-      const w = 3 + R() * 7;
-      const h = 4 + R() * 9;
-      if (R() < 0.7) g.fillRect(x, shelf - h, w, h);
-      x += w + 1 + R() * 4;
-    }
-  }
-  // the door: clear glass down to the ground
-  g.fillStyle = '#0a0810';
-  g.fillRect(door - 2, top, 24, ground - top);
-  g.fillStyle = `rgba(${light},0.5)`;
-  g.fillRect(door, top + 2, 20, ground - top - 6);
-  // window frames
-  g.fillStyle = '#0a0810';
-  for (let x = left + 28; x < left + width - 8; x += 29) if (x < door - 4 || x > door + 24) g.fillRect(x, top, 2, height);
-  // the awning, with a thin line of light along its edge
-  g.fillStyle = '#1a1826';
-  g.fillRect(left - 3, top - 9, width + 6, 9);
-  g.fillStyle = `rgba(${light},0.75)`;
-  g.fillRect(left - 3, top - 1, width + 6, 1.5);
-}
 
 /**
  * Which of `n` bays of a ground floor are lit: about two in three, and never two dark ones side by side
@@ -104,14 +47,14 @@ function lobby(g: CanvasRenderingContext2D, bay: number, floor: number, R: () =>
 }
 
 /**
- * Procedural facade texture for a building kind: a dark wall with a few lit windows.
+ * Procedural facade texture for a building kind: a dark wall with a few lit windows. (The shophouses
+ * have facades of their own, see shophouse.ts.)
  * The same texture is used as color and emissive map, so lit windows glow (and bloom) at night.
  */
 function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  // the shophouses' is finer: their shop fronts are seen from the sidewalk
-  c.width = kind === 4 ? 1024 : kind === 'tower' ? 512 : 256;
-  c.height = kind === 4 ? 2048 : kind === 'tower' ? 1024 : 512;
+  c.width = kind === 'tower' ? 512 : 256;
+  c.height = kind === 'tower' ? 1024 : 512;
   const g = c.getContext('2d');
   if (!g) throw new Error('2D canvas not available');
   const R = Math.random;
@@ -183,18 +126,6 @@ function facadeTexture(kind: BuildingKind | 'tower'): THREE.CanvasTexture {
     g.fillStyle = 'rgba(120,180,255,0.08)';
     for (let x = 0; x < 256; x += 8) g.fillRect(x, 0, 1, 512);
     lobby(g, 32, 16, R);
-  } else if (kind === 4) {
-    // shophouses (the neon district): shop fronts at street level, some of them shuttered, and
-    // only a few small, dim windows above
-    g.fillStyle = '#0a0810';
-    g.fillRect(0, 0, c.width, c.height);
-    for (let x = 0; x < c.width; x += SHOP_BAY) shopFront(g, x, R);
-    for (let y = 0; y < 30; y++)
-      for (let x = 0; x < 16; x++)
-        if (R() < 0.07) {
-          g.fillStyle = R() < 0.8 ? warm(0.35 + R() * 0.3) : vivid(0.5);
-          g.fillRect(x * 64 + 16, y * 64 + 16, 28, 24);
-        }
   } else {
     // civic (universities, churches, public buildings): facade lit from below
     const gr = g.createLinearGradient(0, 512, 0, 0);
@@ -268,9 +199,15 @@ export function wallUvs(geo: THREE.ExtrudeGeometry, from: number, sunk: number) 
  * tiles near and in front of the camera are drawn, see tiles.ts). Apartment and office
  * buildings from `BUILDINGS.tower.minHeight` up are towers, with many small windows. Office towers
  * over 35 m get a cyan light crown. Tall buildings step back on their way up (massing.ts), except those
- * with one of the city's roof `signs` on their edge. Returns the roofs too, for what stands on them.
+ * with one of the city's roof `signs` on their edge. The neon district's shophouses open onto the
+ * streets: `onStreet` tells which points are by one. Returns the roofs too, for what stands on them.
  */
-export function createBuildings(blds: Building[], terrain = Terrain.flat, signs: NeonSign[] = []): { group: THREE.Group; roofs: Roof[] } {
+export function createBuildings(
+  blds: Building[],
+  terrain = Terrain.flat,
+  signs: NeonSign[] = [],
+  onStreet: (x: number, z: number) => boolean = () => true,
+): { group: THREE.Group; roofs: Roof[] } {
   const group = new THREE.Group();
   // one bucket per kind (towers last), each split by tile
   const buckets: Map<string, THREE.BufferGeometry[]>[] = [0, 1, 2, 3, 4, 5].map(() => new Map());
@@ -283,6 +220,7 @@ export function createBuildings(blds: Building[], terrain = Terrain.flat, signs:
   const crowns: THREE.BufferGeometry[] = [];
   const roofs: Roof[] = [];
   const signed = underSigns(blds, signs);
+  const shophouses = new ShophouseFacades(onStreet, (x, z) => terrain.height(x, z));
 
   blds.forEach(([h, flat, kind], b) => {
     const [cx, cz] = middle(flat);
@@ -305,7 +243,8 @@ export function createBuildings(blds: Building[], terrain = Terrain.flat, signs:
     const parts: Tier[] = signed.has(b) ? [{ flat, from: 0, to: h }] : tiers(h, flat);
     const bucket = (kind === 1 || kind === 2) && h >= BUILDINGS.tower.minHeight ? TOWER : kind;
     const tile = tileOf(cx, cz);
-    parts.forEach((part, k) => {
+    if (kind === 4) add(4, tile, shophouseGeometry(shophouses.layout(parts, low, low + rise), parts, low + rise));
+    else parts.forEach((part, k) => {
       // the first part starts at the foot of the walls, the ones over it on the roof below
       const from = k === 0 ? 0 : rise + part.from;
       const geo = extrude(part.flat, rise + part.to - from);
@@ -335,7 +274,7 @@ export function createBuildings(blds: Building[], terrain = Terrain.flat, signs:
   buckets.forEach((tiles, kind) => {
     if (!tiles.size) return;
     const style = kind === TOWER ? BUILDINGS.tower : BUILDINGS.kinds[kind];
-    const tex = facadeTexture(kind === TOWER ? 'tower' : (kind as BuildingKind));
+    const tex = kind === 4 ? shophouseTexture() : facadeTexture(kind === TOWER ? 'tower' : (kind as BuildingKind));
     const look = { color: style.color, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: style.emissive };
     // matte facades get the cheaper Lambert shading; glass offices and towers keep their sheen
     const material =

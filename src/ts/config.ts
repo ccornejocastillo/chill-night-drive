@@ -170,6 +170,23 @@ export const BUILDINGS = {
   crownColor: 0x6fd8ff,
 };
 
+/** Facades of the neon district's buildings (city/shophouse.ts). Shares are of the buildings, or of their bays, facing a street. */
+export const SHOPHOUSES = {
+  /** A front is about this wide, meters: a wall takes as many as fit it. */
+  bay: 5.6,
+  /** Buildings with shops on the ground floor, and those with only homes; the rest are closed up. */
+  shops: 0.82,
+  homes: 0.12,
+  /** In a building with shops: the bays that are open, and the buildings that also have a door to the homes upstairs. */
+  open: 0.74,
+  door: 0.4,
+  /** The same front does not show again within this distance, meters. */
+  apart: 60,
+  /** A wall faces a street if a carriageway's edge is this close to it, meters; and the sidewalk's height over the land. */
+  street: 5,
+  sidewalk: 0.2,
+};
+
 /** Setbacks of the tall buildings (city/massing.ts): which ones step back, where and by how much. */
 export const MASSING = {
   /** Buildings at least this tall may step back, except this share of them; from `twoSteps` m up, most do it twice. */
