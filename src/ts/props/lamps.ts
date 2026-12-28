@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BEAMS, LAMPS, WET } from '../config';
+import { BEAMS, LAMPS, RELIEF, WET } from '../config';
+import { toned } from '../city/relief';
 import type { Ground } from '../city/surface';
 import { Terrain } from '../city/terrain';
 import { ELEVATED, type Flat, type Road } from '../types';
@@ -170,7 +171,7 @@ export class StreetLamps {
 
     const poolGeometry = new THREE.PlaneGeometry(1, 1);
     poolGeometry.rotateX(-Math.PI / 2);
-    const poolMaterial = new THREE.MeshBasicMaterial({
+    const poolMaterial = toned(new THREE.MeshBasicMaterial({
       map: radialTexture([
         [0, LAMPS.pool.inner],
         [1, LAMPS.pool.outer],
@@ -178,7 +179,7 @@ export class StreetLamps {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-    });
+    }), RELIEF.pools);
     this.pools = new THREE.InstancedMesh(poolGeometry, poolMaterial, n * 2);
     this.pools.count = 0;
     this.pools.frustumCulled = false;

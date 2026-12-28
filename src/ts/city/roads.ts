@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROADS, WET } from '../config';
+import { RELIEF, ROADS, WET } from '../config';
 import { ELEVATED, type Road, roadMedian } from '../types';
 import { append, drape, roadHeight } from './drape';
 import { offsetLine, ribbon, skirtQuads, toPoints } from './geometry';
@@ -7,6 +7,7 @@ import { Terrain } from './terrain';
 import type { Surface } from './surface';
 import { tiledTriangles } from './tiles';
 import { clearAround, junctionClearances } from './junctions';
+import { RELIEF_GLSL, reliefUniform } from './relief';
 import { WETNESS, wetness } from './wetness';
 
 /** Dashed line along `line`: `on` meters painted, then `off` meters blank, continuous across segments. */
@@ -41,15 +42,17 @@ function dashes(line: THREE.Vector2[], width: number, y: number, on: number, off
 const SHEEN = (pos: string) =>
   `vec3 wetSheen = vec3(${WET.sheen.map((c) => c.toFixed(3)).join(', ')}) * pow(1.0 - clamp((cameraPosition.y - ${pos}.y) / max(distance(cameraPosition, ${pos}), 0.001), 0.0, 1.0), ${WET.sheenPower.toFixed(1)}) * shine(${pos}.xz);`;
 
-/** Adds the wet sheen to a material, before `<opaque_fragment>`, onto the variable `target`. */
-function addSheen(shader: THREE.WebGLProgramParametersWithUniforms, target: string) {
+/** Adds the wet sheen to a material, before `<opaque_fragment>`, onto the variable `target`, and the street's relief: `tone` is how much it shows in the material's own color. */
+function addSheen(shader: THREE.WebGLProgramParametersWithUniforms, target: string, tone: number) {
   shader.uniforms.wetness = wetness;
+  shader.uniforms.relief = reliefUniform();
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;')
     .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPos;\n${WETNESS}`)
-    .replace('#include <opaque_fragment>', `${SHEEN('vWorldPos')}\n${target} += wetSheen;\n#include <opaque_fragment>`);
+    .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPos;\n${WETNESS}\n${RELIEF_GLSL}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>\nfloat reliefTone = reliefAt(vWorldPos.xz).z * mix(1.0, ${RELIEF.soaked.toFixed(2)}, wetness);\ndiffuseColor.rgb *= 1.0 + ${tone.toFixed(2)} * reliefTone;`)
+    .replace('#include <opaque_fragment>', `${SHEEN('vWorldPos')}\nwetSheen *= 1.0 + ${RELIEF.sheen.toFixed(2)} * reliefTone;\n${target} += wetSheen;\n#include <opaque_fragment>`);
 }
 
 /**
@@ -71,7 +74,7 @@ export function paint(color: number): THREE.MeshBasicMaterial {
         `#include <opaque_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, asphalt + wetSheen, smoothstep(${near.toFixed(1)}, ${far.toFixed(1)}, vPaintDist));`,
       );
     // the sheen is computed (and added to the paint itself, a little) before the fade
-    addSheen(shader, 'outgoingLight');
+    addSheen(shader, 'outgoingLight', RELIEF.paint);
   };
   return material;
 }
@@ -114,7 +117,7 @@ export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (numbe
   });
 
   const wet = new THREE.MeshStandardMaterial({ color: ROADS.asphalt, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide });
-  wet.onBeforeCompile = (shader) => addSheen(shader, 'outgoingLight');
+  wet.onBeforeCompile = (shader) => addSheen(shader, 'outgoingLight', RELIEF.asphalt);
   // in tiles, so only the ones near the camera are drawn
   group.add(tiledTriangles(asphalt, wet));
   if (edges.length) group.add(tiledTriangles(edges, new THREE.MeshLambertMaterial({ color: ROADS.asphalt, side: THREE.DoubleSide })));
