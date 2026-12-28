@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CAMERA, WET } from '../config';
+import { WETNESS, wetness } from '../city/wetness';
 
 const VERTEX = /* glsl */ `
 attribute vec4 aSource;
@@ -14,9 +15,11 @@ uniform vec2 spread;
 uniform float y;
 uniform float maxDistance;
 uniform float maxLength;
+uniform float wetness;
 varying vec2 vQuad;
 varying vec3 vColor;
 varying float vAlong;
+varying vec2 vWorld;
 #include <fog_pars_vertex>
 void main() {
   // position.x in [-0.5, 0.5] across the streak, position.y in [0, 1] along it
@@ -31,7 +34,8 @@ void main() {
   float a = mirror * spread.x;
   // short enough not to cover the screen near the viewer: every pixel a streak covers is paid for,
   // and the road closer than about 6 m is behind the dashboard anyway
-  float b = min(min(mirror * spread.y, d - 6.0), a + maxLength);
+  // (a soaked road stretches it further)
+  float b = min(min(mirror * spread.y * mix(1.0, ${WET.stretch.toFixed(2)}, wetness), d - 6.0), a + maxLength);
   vColor = aColor;
   // a light that faces one way (a traffic light) shows no reflection from behind
   if (aSource.w < 10.0) vColor *= smoothstep(0.0, 0.5, dot(vec2(sin(aSource.w), cos(aSource.w)), dir));
@@ -43,6 +47,7 @@ void main() {
   }
   vAlong = mix(a, b, position.y) + aSource.x * 0.37;
   vec2 p = foot + dir * mix(a, b, position.y) + side * position.x * width * (1.0 + d / 120.0);
+  vWorld = p;
   // on a slope the streak lies on the road between the light's foot and the viewer's own road
   // (straight between the two heights); on water (follow = 0), or seen from another layer (a lamp on
   // an elevated deck from the street under it, or the reverse), it stays at the foot's level
@@ -54,6 +59,9 @@ void main() {
 }`;
 
 const FRAGMENT = /* glsl */ `
+${WETNESS}
+uniform float follow;
+varying vec2 vWorld;
 varying vec2 vQuad;
 varying vec3 vColor;
 varying float vAlong;
@@ -65,7 +73,9 @@ void main() {
   float along = smoothstep(0.0, 0.08, vQuad.y) * (1.0 - smoothstep(0.45, 1.0, vQuad.y));
   // the wet asphalt breaks the streak into uneven bands (fixed in the world, by meters along it)
   float ripple = 0.6 + 0.4 * sin(vAlong * 2.3) * sin(vAlong * 0.9 + 1.7);
-  gl_FragColor = vec4(vColor * across * along * ripple, 1.0);
+  // the sea (follow = 0) is as wet as ever
+  float wet = follow > 0.5 ? gloss(vWorld) : 1.0;
+  gl_FragColor = vec4(vColor * across * along * ripple * wet, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   // additive: the fog fades the streak to nothing, not to the fog color (FogExp2)
@@ -91,12 +101,15 @@ export class Streaks {
   viewLayer: ((x: number, y: number, z: number) => number) | null = null;
   private readonly tmp = new THREE.Color();
 
-  /** `max` lights at most; `gain` scales their colors. */
-  /** `onWater`: the streaks lie on water at the lights' own level instead of on the road (boats). */
+  /**
+   * `max` lights at most; `gain` scales their colors. `onWater`: the streaks lie on water at the
+   * lights' own level instead of on the road (boats). `width` in meters, near the viewer.
+   */
   constructor(
     max: number,
     private readonly gain: number,
     onWater = false,
+    width: number = WET.width,
   ) {
     const base = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
     this.geometry.index = base.index;
@@ -117,7 +130,7 @@ export class Streaks {
           eye: { value: CAMERA.eyeHeight },
           follow: { value: onWater ? 0 : 1 },
           viewLayer: { value: 0 },
-          width: { value: WET.width },
+          width: { value: width },
           spread: { value: new THREE.Vector2(...WET.spread) },
           y: { value: WET.height },
           maxDistance: { value: WET.maxDistance },
@@ -131,6 +144,8 @@ export class Streaks {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    // shared, not copied: set once a frame for every street (city/wetness.ts)
+    material.uniforms.wetness = wetness;
     this.mesh = new THREE.Mesh(this.geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;

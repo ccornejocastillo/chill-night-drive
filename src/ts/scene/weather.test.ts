@@ -39,6 +39,23 @@ describe('Weather', () => {
     expect(w.intensity).toBe(0);
   });
 
+  it('soaks the streets while it rains and dries them slowly after', () => {
+    const w = new Weather(() => 0.5);
+    expect(w.wetness).toBe(0);
+    w.toggle();
+    run(w, 20);
+    const early = w.wetness;
+    expect(early).toBeGreaterThan(0);
+    run(w, 100);
+    expect(w.wetness).toBe(1);
+    w.toggle();
+    run(w, WEATHER.ramp + 60);
+    expect(w.intensity).toBe(0);
+    expect(w.wetness).toBeGreaterThan(0.5);
+    run(w, WEATHER.drying);
+    expect(w.wetness).toBe(0);
+  });
+
   it('rains about a third of the time in the long run', () => {
     let seed = 7;
     const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);

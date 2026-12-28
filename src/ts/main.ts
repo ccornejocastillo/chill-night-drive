@@ -10,6 +10,7 @@ import { LOOKS, type LookName } from './config';
 import { bindKeyboard, bindTouchArrows, combine, isTouchScreen, Pad, readGamepads } from './drive/controls';
 import { Session } from './game/session';
 import { farCull } from './city/tiles';
+import { wetness } from './city/wetness';
 import { cabinLight } from './cockpit/light';
 import { Distance } from './scene/distance';
 import { Film } from './scene/film';
@@ -261,6 +262,7 @@ function tick(now: number) {
     statTris = 0;
   }
   if (running) weather.update(dt);
+  wetness.value = weather.wetness;
   hud.setRaining(weather.raining);
   if (session && world) {
     session.step(dt);

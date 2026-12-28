@@ -283,8 +283,19 @@ export const WET = {
   /** Brightness of the streaks of each kind of light. */
   lamps: 1.8,
   signals: 2,
-  shops: 1.6,
+  shops: 1.1,
   lampColor: 0xffa046,
+  /**
+   * The street is always a little damp (the look needs its reflections); the rain soaks it. How strong the
+   * reflections and the sheen are, damp and soaked, and how much further a soaked street stretches a streak.
+   */
+  gloss: [0.8, 1.2] as [number, number],
+  shine: [0.8, 1.15] as [number, number],
+  stretch: 1.6,
+  /** Puddles on a soaked street: their size, meters, and how much more they reflect than the asphalt round them. */
+  puddles: { size: 2.4, gain: 0.7 },
+  /** Light from an open shop on the street: its strength, how wide a streak it leaves, meters, and the height of the window's middle. */
+  windows: { gain: 0.7, width: 2.6, height: 1.6 },
   /** The sheen of the wet asphalt: the color it reflects when looked at flat (towards the horizon), and how fast it fades looking down. */
   sheen: [0.09, 0.11, 0.17] as [number, number, number],
   sheenPower: 6,
@@ -379,6 +390,9 @@ export const WEATHER = {
   strength: [0.45, 1] as [number, number],
   /** Seconds to go from dry to the heaviest rain, or back. */
   ramp: 30,
+  /** Seconds of the heaviest rain until the streets are soaked, and to dry once it stops. */
+  soak: 60,
+  drying: 240,
 };
 
 /** Rain (Phase 5.2): falling streaks around the camera, at full strength. */
@@ -604,11 +618,11 @@ export const STATUE = {
 export const SHOPS = {
   /** Neon colors by OSM shop kind: 0 food, 1 cafe, 2 pub/bar, 3 pharmacy, 4 bank/ATM, 5 shop. */
   colors: [0xff3dc8, 0xffb347, 0xb05cff, 0x39ff9e, 0x3df0ff, 0x8aff5d],
-  /** Signs are lit at this fraction of their color; a soft glow of the same color lies on the sidewalk. */
+  /** Signs are lit at this fraction of their color; a soft glow of the same color lies on the sidewalk (just over its 0.15 m slab). */
   brightness: 0.6,
   /** Share of vertical signs (the rest are horizontal bands over the shop front). */
   vertical: 0.45,
-  glow: { size: 5, height: 0.11, inner: 'rgba(255,255,255,0.32)' },
+  glow: { size: 5, height: 0.17, inner: 'rgba(255,255,255,0.32)' },
 };
 
 /**

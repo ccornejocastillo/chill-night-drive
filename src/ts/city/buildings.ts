@@ -5,7 +5,7 @@ import type { Building, BuildingKind, Flat, NeonSign } from '../types';
 import type { Roof } from '../props/rooftops';
 import { mergeGeometries } from './geometry';
 import { type Tier, tiers, underSigns } from './massing';
-import { ShophouseFacades, shophouseGeometry, shophouseTexture } from './shophouse';
+import { ShophouseFacades, type ShopWindow, shophouseGeometry, shophouseTexture, shopWindows } from './shophouse';
 import { Terrain } from './terrain';
 import { farCull, tileOf } from './tiles';
 
@@ -201,14 +201,15 @@ export function wallUvs(geo: THREE.ExtrudeGeometry, from: number, sunk: number) 
  * buildings from `BUILDINGS.tower.minHeight` up are towers, with many small windows. Office towers
  * over 35 m get a cyan light crown. Tall buildings step back on their way up (massing.ts), except those
  * with one of the city's roof `signs` on their edge. The neon district's shophouses open onto the
- * streets: `onStreet` tells which points are by one. Returns the roofs too, for what stands on them.
+ * streets: `onStreet` tells which points are by one. Returns the roofs too, for what stands on them, and the
+ * windows of the open shops with their light, for their reflections on the street.
  */
 export function createBuildings(
   blds: Building[],
   terrain = Terrain.flat,
   signs: NeonSign[] = [],
   onStreet: (x: number, z: number) => boolean = () => true,
-): { group: THREE.Group; roofs: Roof[] } {
+): { group: THREE.Group; roofs: Roof[]; windows: (ShopWindow & { light: THREE.Color })[] } {
   const group = new THREE.Group();
   // one bucket per kind (towers last), each split by tile
   const buckets: Map<string, THREE.BufferGeometry[]>[] = [0, 1, 2, 3, 4, 5].map(() => new Map());
@@ -220,6 +221,8 @@ export function createBuildings(
   };
   const crowns: THREE.BufferGeometry[] = [];
   const roofs: Roof[] = [];
+  const open: ShopWindow[] = [];
+  const { map: shopMap, lights } = shophouseTexture();
   const signed = underSigns(blds, signs);
   const shophouses = new ShophouseFacades(onStreet, (x, z) => terrain.height(x, z));
 
@@ -244,8 +247,11 @@ export function createBuildings(
     const parts: Tier[] = signed.has(b) ? [{ flat, from: 0, to: h }] : tiers(h, flat);
     const bucket = (kind === 1 || kind === 2) && h >= BUILDINGS.tower.minHeight ? TOWER : kind;
     const tile = tileOf(cx, cz);
-    if (kind === 4) add(4, tile, shophouseGeometry(shophouses.layout(parts, low, low + rise), parts, low + rise));
-    else parts.forEach((part, k) => {
+    if (kind === 4) {
+      const panels = shophouses.layout(parts, low, low + rise);
+      open.push(...shopWindows(panels));
+      add(4, tile, shophouseGeometry(panels, parts, low + rise));
+    } else parts.forEach((part, k) => {
       // the first part starts at the foot of the walls, the ones over it on the roof below
       const from = k === 0 ? 0 : rise + part.from;
       const geo = extrude(part.flat, rise + part.to - from);
@@ -275,7 +281,7 @@ export function createBuildings(
   buckets.forEach((tiles, kind) => {
     if (!tiles.size) return;
     const style = kind === TOWER ? BUILDINGS.tower : BUILDINGS.kinds[kind];
-    const tex = kind === 4 ? shophouseTexture() : facadeTexture(kind === TOWER ? 'tower' : (kind as BuildingKind));
+    const tex = kind === 4 ? shopMap : facadeTexture(kind === TOWER ? 'tower' : (kind as BuildingKind));
     const look = { color: style.color, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: style.emissive };
     // matte facades get the cheaper Lambert shading; glass offices and towers keep their sheen
     const material =
@@ -297,5 +303,5 @@ export function createBuildings(
 
   if (crowns.length) group.add(new THREE.Mesh(mergeGeometries(crowns), new THREE.MeshBasicMaterial({ color: BUILDINGS.crownColor })));
 
-  return { group, roofs };
+  return { group, roofs, windows: open.map((w) => ({ ...w, light: lights[w.front] })) };
 }
