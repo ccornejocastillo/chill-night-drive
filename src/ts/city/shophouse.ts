@@ -171,6 +171,25 @@ export class ShophouseFacades {
   }
 }
 
+/** An open shop's window: the middle of its front, the way it faces (its normal), and which front it is. */
+export interface ShopWindow {
+  x: number;
+  z: number;
+  out: [number, number];
+  front: number;
+}
+
+/** The windows of the open shops among a building's panels. */
+export function shopWindows(panels: Panel[]): ShopWindow[] {
+  const [first, count] = FRONTS.shop;
+  return panels.flatMap(({ a, b, front }) => {
+    if (front === null || front < first || front >= first + count) return [];
+    const width = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    // from left to right seen from outside, so the way out is (-dz, dx), as in `walls`
+    return [{ x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, out: [-(b[1] - a[1]) / width, (b[0] - a[0]) / width], front }];
+  });
+}
+
 /** The walls and roofs of a building as triangles, with their place in the atlas. */
 export function shophouseGeometry(panels: Panel[], parts: Tier[], foot: number): THREE.BufferGeometry {
   const pos: number[] = [];
@@ -212,8 +231,8 @@ const WALLS = ['#15121d', '#1c151a', '#121924', '#201820', '#171e24', '#1a1424']
 
 const pickOf = <T>(list: readonly T[], R: Random): T => list[Math.floor(R() * list.length)];
 
-/** The facades' atlas: fronts at the bottom, upper floors over them. */
-export function shophouseTexture(R: Random = Math.random): THREE.CanvasTexture {
+/** The facades' atlas: fronts at the bottom, upper floors over them; and the light in each shop's window, by front. */
+export function shophouseTexture(R: Random = Math.random): { map: THREE.CanvasTexture; lights: THREE.Color[] } {
   const c = document.createElement('canvas');
   c.width = ATLAS_W;
   c.height = ATLAS_H;
@@ -233,18 +252,22 @@ export function shophouseTexture(R: Random = Math.random): THREE.CanvasTexture {
     draw();
     g.restore();
   };
-  const pieces: Record<FrontKind, (g: Draw, i: number, R: Random) => void> = { shop, shutter, entrance, wall: sideWall, back: backWall };
+  const pieces: Record<FrontKind, (g: Draw, i: number, R: Random) => THREE.Color | void> = { shop, shutter, entrance, wall: sideWall, back: backWall };
+  const lights: THREE.Color[] = [];
   for (const [kind, [first, count]] of Object.entries(FRONTS) as [FrontKind, readonly [number, number]][])
     for (let i = 0; i < count; i++) {
       const n = first + i;
-      cell((n % FRONT.columns) * FRONT.w, Math.floor(n / FRONT.columns) * FRONT.h, FRONT.w, FRONT.h, () => pieces[kind](g, i, R));
+      cell((n % FRONT.columns) * FRONT.w, Math.floor(n / FRONT.columns) * FRONT.h, FRONT.w, FRONT.h, () => {
+        const light = pieces[kind](g, i, R);
+        if (light) lights[n] = light;
+      });
     }
   for (let i = 0; i < UPPER.count; i++)
     cell((i % UPPER.columns) * UPPER.w, UPPER.base + Math.floor(i / UPPER.columns) * UPPER.h, UPPER.w, UPPER.h, () => upperFloors(g, i, R));
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  return t;
+  return { map: t, lights };
 }
 
 /** A glass pane lit from its ceiling. */
@@ -260,8 +283,8 @@ function glass(g: Draw, x: number, y: number, w: number, h: number, light: strin
 const INK = '#07060c';
 const SHADE = 'rgba(8,8,16,0.72)';
 
-/** A shop: a sign or an awning, a window with what it sells dark against the light, and a door to one side. */
-function shop(g: Draw, i: number, R: Random) {
+/** A shop: a sign or an awning, a window with what it sells dark against the light, and a door to one side. Returns its light. */
+function shop(g: Draw, i: number, R: Random): THREE.Color {
   const light = pickOf(LIGHTS, R);
   const strength = 0.55 + R() * 0.35;
   const [top, bottom] = [20, 60];
@@ -302,6 +325,8 @@ function shop(g: Draw, i: number, R: Random) {
     g.fillStyle = `rgba(${light},0.6)`;
     g.fillRect(3, 20, FRONT.w - 6, 1.5);
   }
+  const [red, green, blue] = light.split(',').map((v) => Number(v) / 255);
+  return new THREE.Color(red, green, blue).convertSRGBToLinear().multiplyScalar(strength);
 }
 
 /** What shows in a shop's window: shelves, racks, a counter with people, hanging lamps, or posters. */

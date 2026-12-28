@@ -7,6 +7,7 @@ import { Terrain } from './terrain';
 import type { Surface } from './surface';
 import { tiledTriangles } from './tiles';
 import { clearAround, junctionClearances } from './junctions';
+import { WETNESS, wetness } from './wetness';
 
 /** Dashed line along `line`: `on` meters painted, then `off` meters blank, continuous across segments. */
 function dashes(line: THREE.Vector2[], width: number, y: number, on: number, off: number, out: number[]) {
@@ -34,19 +35,20 @@ function dashes(line: THREE.Vector2[], width: number, y: number, on: number, off
 
 /**
  * The wet sheen: wet asphalt mirrors the glow of the sky near the horizon, more the flatter you look
- * at it (Fresnel), so the road brightens towards the distance. GLSL, with the world position and the
- * camera at hand; used by the asphalt and by the paint where it fades into the asphalt.
+ * at it (Fresnel), so the road brightens towards the distance, and more the wetter it is (wetness.ts).
+ * GLSL, with the world position and the camera at hand; used by the asphalt and by the paint where it fades into the asphalt.
  */
 const SHEEN = (pos: string) =>
-  `vec3 wetSheen = vec3(${WET.sheen.map((c) => c.toFixed(3)).join(', ')}) * pow(1.0 - clamp((cameraPosition.y - ${pos}.y) / max(distance(cameraPosition, ${pos}), 0.001), 0.0, 1.0), ${WET.sheenPower.toFixed(1)});`;
+  `vec3 wetSheen = vec3(${WET.sheen.map((c) => c.toFixed(3)).join(', ')}) * pow(1.0 - clamp((cameraPosition.y - ${pos}.y) / max(distance(cameraPosition, ${pos}), 0.001), 0.0, 1.0), ${WET.sheenPower.toFixed(1)}) * shine(${pos}.xz);`;
 
 /** Adds the wet sheen to a material, before `<opaque_fragment>`, onto the variable `target`. */
 function addSheen(shader: THREE.WebGLProgramParametersWithUniforms, target: string) {
+  shader.uniforms.wetness = wetness;
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;')
     .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;')
+    .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPos;\n${WETNESS}`)
     .replace('#include <opaque_fragment>', `${SHEEN('vWorldPos')}\n${target} += wetSheen;\n#include <opaque_fragment>`);
 }
 

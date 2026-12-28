@@ -11,6 +11,8 @@ const between = (random: () => number, [lo, hi]: readonly [number, number]) => l
 export class Weather {
   /** How hard it rains now, 0–1. */
   intensity = 0;
+  /** How much water lies on the streets, 0–1: it gathers while it rains and dries slowly after. */
+  wetness = 0;
   private target = 0;
   private timer: number;
 
@@ -29,6 +31,9 @@ export class Weather {
     if (this.timer <= 0) this.raining ? this.stop() : this.start();
     const step = dt / WEATHER.ramp;
     this.intensity += Math.max(-step, Math.min(step, this.target - this.intensity));
+    // a light shower wets the street too, only slower
+    if (this.intensity > 0) this.wetness = Math.min(1, this.wetness + (dt * this.intensity) / WEATHER.soak);
+    else this.wetness = Math.max(0, this.wetness - dt / WEATHER.drying);
   }
 
   /** The Rain button: starts a shower now, or ends the current one. Then the weather goes on as usual. */

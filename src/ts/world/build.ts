@@ -6,7 +6,7 @@ import { maskArea, roadMask } from '../city/mask';
 import { createRoads } from '../city/roads';
 import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
-import { SIDEWALK_REACH, Surface } from '../city/surface';
+import { type Ground, SIDEWALK_REACH, Surface } from '../city/surface';
 import { createTerrain } from '../city/terrainMesh';
 import { CAMERA, CAR, DRIVE, SHOPHOUSES, STRUCTURES } from '../config';
 import type { DriveKit } from '../game/session';
@@ -18,7 +18,7 @@ import { StreetLamps } from '../props/lamps';
 import { Boats } from '../props/boats';
 import { NeonLights } from '../props/neon';
 import { Rooftops } from '../props/rooftops';
-import { createShopSigns } from '../props/shops';
+import { createShopSigns, createWindowStreaks } from '../props/shops';
 import { TrafficSignals } from '../props/signals';
 import { createTrees } from '../props/trees';
 import { createStatue } from '../props/statue';
@@ -144,8 +144,10 @@ export async function buildWorld(
   scene.add(crossings.group);
   const signals = new TrafficSignals(city.signals, surface);
   scene.add(signals.group);
-  scene.add(createShopSigns(city.pois, surface));
-  const neon = new NeonLights(city.signs ?? [], city.garlands ?? [], surface);
+  // the signs and windows of the shops shine on the sidewalks, which lie level with their road, over the ground
+  const sidewalk: Ground = { height: (x, z) => surface.street(x, z, SIDEWALK_REACH), normal: (x, z) => surface.normal(x, z) };
+  scene.add(createShopSigns(city.pois, sidewalk));
+  const neon = new NeonLights(city.signs ?? [], city.garlands ?? [], surface, sidewalk);
   scene.add(neon.group);
   const boats = new Boats(city.boats ?? [], city.foot, terrain);
   scene.add(boats.group);
@@ -160,6 +162,7 @@ export async function buildWorld(
   const anyRoad = new RoadFinder(city.roads);
   const buildings = createBuildings(city.blds, terrain, signs, (x, z) => anyRoad.onRoad(x, z, SHOPHOUSES.street));
   scene.add(buildings.group);
+  scene.add(createWindowStreaks(buildings.windows, sidewalk));
   const rooftops = new Rooftops(
     buildings.roofs,
     signs.filter((s) => s[8] === 1).map((s) => [s[0], s[1]]),

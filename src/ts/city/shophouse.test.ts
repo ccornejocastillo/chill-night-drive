@@ -3,7 +3,7 @@ import lowlight from '../../../data/lowlight/city.json';
 import { SHOPHOUSES } from '../config';
 import { RoadFinder } from '../drive/roads';
 import type { CityData, Flat } from '../types';
-import { FRONTS, type FrontKind, type Panel, ShophouseFacades, shophouseGeometry } from './shophouse';
+import { FRONTS, type FrontKind, type Panel, ShophouseFacades, shophouseGeometry, shopWindows } from './shophouse';
 import { tiers } from './massing';
 
 const city = lowlight as unknown as CityData;
@@ -60,6 +60,21 @@ test('the fronts fill the walls that face a street, and only those', () => {
     expect(p.u[0]).toBeLessThan(p.u[1]);
   }
   for (const p of panels) if (p.front !== null && middle(p)[1] > 0) expect(kindOf(p.front)).toBe('back');
+});
+
+test('only open shops shine on the street, each from the middle of its front', () => {
+  const flat: Flat = [0, 0, 12, 0, 12, 15, 0, 15];
+  const panels = new ShophouseFacades((_x, z) => z < 0, () => 0).layout(tiers(20, flat), -0.5, 0);
+  const shops = panels.filter((p) => p.front !== null && kindOf(p.front) === 'shop');
+  const windows = shopWindows(panels);
+  expect(windows.map((w) => w.front)).toEqual(shops.map((p) => p.front));
+  windows.forEach((w, i) => {
+    expect([w.x, w.z]).toEqual(middle(shops[i]));
+    // out to the street, along z < 0
+    expect(w.out[0]).toBeCloseTo(0);
+    expect(w.out[1]).toBeCloseTo(-1);
+  });
+  expect(district().flatMap(shopWindows).length).toBeGreaterThan(200);
 });
 
 test('a building always looks the same, and its walls and roof face outwards', () => {

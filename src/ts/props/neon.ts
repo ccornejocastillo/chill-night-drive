@@ -180,7 +180,7 @@ export class NeonLights {
   readonly group = new THREE.Group();
   private readonly sets: SignSet[] = [];
 
-  constructor(signsOnGround: NeonSign[], garlandsOnGround: Garland[], terrain: Ground = Terrain.flat) {
+  constructor(signsOnGround: NeonSign[], garlandsOnGround: Garland[], terrain: Ground = Terrain.flat, sidewalk: Ground = terrain) {
     // heights in city.json are above the ground (docs/design.md §4.6): lift them onto it
     const signs = signsOnGround.map((s): NeonSign => {
       const lifted: NeonSign = [...s];
@@ -224,7 +224,7 @@ export class NeonLights {
       const color = new THREE.Color();
       blades.forEach(([x, z, , y, , , , c], i) => {
         color.setHex(SHOPS.colors[c] ?? 0xffffff).multiplyScalar(NEON.brightness);
-        const ground = terrain.height(x, z);
+        const ground = sidewalk.height(x, z);
         pools.setMatrixAt(i, m.makeTranslation(x, ground + SHOPS.glow.height, z));
         pools.setColorAt(i, color);
         streaks.set(i, x, y - ground, z, color, 99, ground);
