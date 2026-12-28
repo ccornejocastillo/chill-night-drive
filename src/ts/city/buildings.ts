@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BUILDINGS } from '../config';
+import { SOFT_CLIP } from '../scene/softClip';
 import type { Building, BuildingKind, Flat, NeonSign } from '../types';
 import type { Roof } from '../props/rooftops';
 import { mergeGeometries } from './geometry';
@@ -281,6 +282,12 @@ export function createBuildings(
       style.roughness >= MATTE
         ? new THREE.MeshLambertMaterial(look)
         : new THREE.MeshStandardMaterial({ ...look, roughness: style.roughness, metalness: style.roughness < 0.5 ? 0.4 : 0 });
+    // the lit windows are far brighter than the screen can show: they keep their color
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${SOFT_CLIP}`)
+        .replace('#include <opaque_fragment>', 'outgoingLight = softClip(outgoingLight);\n#include <opaque_fragment>');
+    };
     for (const list of tiles.values()) {
       const mesh = new THREE.Mesh(mergeGeometries(list), material);
       farCull.add(mesh);

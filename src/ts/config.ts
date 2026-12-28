@@ -84,10 +84,11 @@ export const GROUND = { color: 0x05080f, size: 6000 };
 
 /**
  * Post-processing looks (docs/design.md §5.1), picked with `?look=<name>` in the address (default
- * `retro`). Bloom: strength, radius, threshold, and a tint for its wide layers (halation).
+ * `retro`). Bloom: strength, radius, the brightness where it starts (threshold) and how much further
+ * up it is whole (ease), and a tint for its wide layers (halation).
  */
 export interface Look {
-  bloom: { strength: number; radius: number; threshold: number; tint: readonly [number, number, number] };
+  bloom: { strength: number; radius: number; threshold: number; ease: number; tint: readonly [number, number, number] };
   exposure: number;
   /** Split toning: multipliers for the shadows and the highlights. */
   shadows: readonly [number, number, number];
@@ -116,7 +117,7 @@ export interface Look {
 export const LOOKS = {
   /** The original look (until 2026-12): dark base, warm lights; it shifts the hue, not the saturation. */
   warm: {
-    bloom: { strength: 0.3, radius: 0.25, threshold: 0.7, tint: [1, 1, 1] },
+    bloom: { strength: 0.3, radius: 0.25, threshold: 0.62, ease: 0.2, tint: [1, 1, 1] },
     exposure: 1.45,
     shadows: [0.9, 1.02, 1.1],
     highlights: [1.1, 1.0, 0.86],
@@ -132,7 +133,7 @@ export const LOOKS = {
   },
   /** The default: an 80s city-pop photo. Cyan light, red accents, red halation, coarse grain. */
   retro: {
-    bloom: { strength: 0.45, radius: 0.55, threshold: 0.66, tint: [1.15, 0.7, 0.65] },
+    bloom: { strength: 0.45, radius: 0.55, threshold: 0.6, ease: 0.2, tint: [1.15, 0.7, 0.65] },
     exposure: 1.5,
     shadows: [0.82, 1.0, 1.2],
     highlights: [0.95, 1.04, 1.1],
@@ -263,8 +264,9 @@ export const ROADS = {
   junctionMargin: 1.5,
   /** Lane markings fade into the asphalt between these distances from the camera, meters. */
   paintFade: [25, 80] as [number, number],
-  white: 0xc9d6e4,
-  yellow: 0xe6c75a,
+  /** Lane paint, just bright enough for the bloom to start: it glows where the headlights add to it. */
+  white: 0x9ea9b4,
+  yellow: 0xc2a84c,
 };
 
 /** Reflections of lights on the wet road (Phase 5.1). */
