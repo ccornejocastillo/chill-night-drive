@@ -8,7 +8,7 @@ import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { SIDEWALK_REACH, Surface } from '../city/surface';
 import { createTerrain } from '../city/terrainMesh';
-import { CAMERA, CAR, DRIVE, STRUCTURES } from '../config';
+import { CAMERA, CAR, DRIVE, SHOPHOUSES, STRUCTURES } from '../config';
 import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, DECKS, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
@@ -157,7 +157,8 @@ export async function buildWorld(
   for (const s of statues) scene.add(s.group);
   await progress('Raising the buildings', 0.75);
   const signs = city.signs ?? [];
-  const buildings = createBuildings(city.blds, terrain, signs);
+  const anyRoad = new RoadFinder(city.roads);
+  const buildings = createBuildings(city.blds, terrain, signs, (x, z) => anyRoad.onRoad(x, z, SHOPHOUSES.street));
   scene.add(buildings.group);
   const rooftops = new Rooftops(
     buildings.roofs,
@@ -173,7 +174,6 @@ export async function buildWorld(
     ...city.foot.filter((f) => f[2]).map(([w, flat]): Road => [w, flat, 0, 1, 0, 0, 0, 1]),
   ]);
   const onBridge = (x: number, z: number) => bridges.onRoad(x, z, 0.5);
-  const anyRoad = new RoadFinder(city.roads);
   const onRoad = (x: number, z: number) => anyRoad.onRoad(x, z, 0.5) || onBridge(x, z);
   // off the road, ground too steep (a cutting's side, the volcano's flank) stops the car too
   const steep = (x: number, z: number) => !terrain.isFlat && terrain.slope(x, z) > DRIVE.steep && !onRoad(x, z);
