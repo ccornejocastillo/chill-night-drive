@@ -12,8 +12,13 @@ uniform float speed;
 uniform float len;
 uniform vec2 wind;
 uniform float intensity;
+// the car's headlights: which way they shine (x, z), how much brighter they make a drop and how far
+uniform vec2 ahead;
+uniform float lit;
+uniform float reach;
 varying float vTop;
 varying float vFade;
+varying float vLit;
 #include <fog_pars_vertex>
 void main() {
   // each drop has a fixed place in a box that follows the camera, wrapping around its edges, so the
@@ -33,6 +38,12 @@ void main() {
   // fade the drops near the edges of the box, so none pop in or out
   vec3 q = abs(p - center) / (box * 0.5);
   vFade = (1.0 - smoothstep(0.7, 1.0, max(q.x, q.z))) * (1.0 - smoothstep(0.8, 1.0, (p.y - center.y) / box.y));
+  // the drops in the beam of the headlights, which opens ahead of the car and stays low
+  vec2 rel = p.xz - cameraPosition.xz;
+  float along = dot(rel, ahead);
+  float aside = abs(rel.x * ahead.y - rel.y * ahead.x) / (1.4 + 0.22 * max(along, 0.0));
+  float above = (p.y - (cameraPosition.y - EYE)) / (0.9 + 0.09 * max(along, 0.0));
+  vLit = 1.0 + lit * smoothstep(1.0, 4.0, along) * exp(-along * along / (reach * reach)) * (1.0 - smoothstep(0.5, 1.2, aside)) * (1.0 - smoothstep(0.6, 1.4, above));
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -42,10 +53,11 @@ const FRAGMENT = /* glsl */ `
 uniform vec3 color;
 varying float vTop;
 varying float vFade;
+varying float vLit;
 #include <fog_pars_fragment>
 void main() {
   // brighter at the falling end, faint at the tail
-  gl_FragColor = vec4(color * mix(1.0, 0.25, vTop) * vFade, 1.0);
+  gl_FragColor = vec4(color * mix(1.0, 0.25, vTop) * vFade * vLit, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #ifdef FOG_EXP2
@@ -89,8 +101,12 @@ export class Rain {
           wind: { value: new THREE.Vector2(...RAIN.wind) },
           intensity: { value: 0 },
           color: { value: new THREE.Color(RAIN.color) },
+          ahead: { value: new THREE.Vector2(1, 0) },
+          lit: { value: RAIN.lit },
+          reach: { value: RAIN.reach },
         },
       ]),
+      defines: { EYE: CAMERA.eyeHeight.toFixed(2) },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       fog: true,
@@ -111,6 +127,7 @@ export class Rain {
     // the box sits a little ahead of the camera: that is where rain can be seen
     const c = this.material.uniforms.center.value as THREE.Vector3;
     camera.getWorldDirection(c);
+    (this.material.uniforms.ahead.value as THREE.Vector2).set(c.x, c.z).normalize();
     c.multiplyScalar(RAIN.box[0] * 0.3).add(camera.position);
     // its floor goes up and down with the road (it used to stay at sea level, so from 18 m up, on the
     // Long Bridge or the volcano, it never rained), and a little under it, for a road that falls away

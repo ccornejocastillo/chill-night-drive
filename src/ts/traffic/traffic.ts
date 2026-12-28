@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { FOG, ROADS, TRAFFIC, WET } from '../config';
+import { BEAMS, FOG, ROADS, TRAFFIC, WET } from '../config';
 import type { Surface } from '../city/surface';
 import { seeded } from '../props/random';
 import type { TrafficSignals } from '../props/signals';
 import { radialTexture } from '../props/textures';
+import { Beams } from '../props/beams';
 import { Streaks } from '../props/wet';
 import type { Road } from '../types';
 import { createModels, type Lamp, type Model } from './models';
@@ -92,6 +93,7 @@ export class Traffic {
   private readonly heads = glare(TRAFFIC.glare.head, TRAFFIC.max * 2);
   private readonly tails = glare(TRAFFIC.glare.tail, TRAFFIC.max * 2);
   private readonly streaks = new Streaks(TRAFFIC.max * 4, WET.signals);
+  private readonly beams = new Beams(TRAFFIC.max * 2);
 
   constructor(
     roads: Road[],
@@ -111,14 +113,14 @@ export class Traffic {
     this.pools = dynamic(new THREE.InstancedMesh(sheet, pool, TRAFFIC.max));
     this.pools.setColorAt(0, new THREE.Color(1, 1, 1));
     this.pools.renderOrder = 1;
-    this.group.add(this.lamps, this.pools, this.heads, this.tails, this.streaks.mesh);
+    this.group.add(this.lamps, this.pools, this.heads, this.tails, this.streaks.mesh, this.beams.mesh);
   }
 
   /** One frame: `dt` seconds on (0 while paused), at game time `t`, seen from `eye`. */
   update(dt: number, t: number, player: Player, eye: THREE.Vector3) {
     if (dt > 0) this.sim.update(dt, t, player);
     const count: Record<Kind, number> = { sedan: 0, van: 0, taxi: 0 };
-    const n = { lamp: 0, pool: 0, head: 0, tail: 0, streak: 0 };
+    const n = { lamp: 0, pool: 0, head: 0, tail: 0, streak: 0, beam: 0 };
     for (const c of this.sim.cars) this.draw(c, count, n, player, eye);
 
     for (const kind of Object.keys(count) as Kind[]) commit(this.bodies[kind], count[kind]);
@@ -130,6 +132,7 @@ export class Traffic {
       points.geometry.getAttribute('color').needsUpdate = true;
     }
     this.streaks.commit(n.streak);
+    this.beams.commit(n.beam);
   }
 
   private readonly m = new THREE.Matrix4();
@@ -140,7 +143,7 @@ export class Traffic {
   private readonly p = new THREE.Vector3();
   private readonly color = new THREE.Color();
 
-  private draw(c: Vehicle, count: Record<Kind, number>, n: Record<'lamp' | 'pool' | 'head' | 'tail' | 'streak', number>, player: Player, eye: THREE.Vector3) {
+  private draw(c: Vehicle, count: Record<Kind, number>, n: Record<'lamp' | 'pool' | 'head' | 'tail' | 'streak' | 'beam', number>, player: Player, eye: THREE.Vector3) {
     const [cos, sin] = [Math.cos(c.heading), Math.sin(c.heading)];
     // the wheels stand on the road: the body leans with the slope between the axles
     const axle = c.length * 0.3;
@@ -175,6 +178,12 @@ export class Traffic {
         [tail, rear, -facing, this.tails, 'tail', c.braking ? TRAFFIC.streaks.brake : TRAFFIC.streaks.tail, face + Math.PI],
       ] as const) {
         this.lamp(lamp, side, hex, n);
+        if (key === 'head' && far < BEAMS.maxDistance) {
+          const { lamp: r0, end, length, drop, gain } = BEAMS.head;
+          const { x, y, z } = this.p;
+          const to = [x + this.fore.x * length, y + this.fore.y * length - drop, z + this.fore.z * length] as const;
+          this.beams.set(n.beam++, [x, y, z], to, r0, end, this.color.setHex(hex).multiplyScalar(gain));
+        }
         // seen from behind, a lamp has no glare and leaves no streak
         if (looks <= 0) continue;
         this.color.setHex(hex).multiplyScalar(Math.min(1, looks * 1.6) * clear * (c.braking || key === 'head' ? 1 : 0.6));

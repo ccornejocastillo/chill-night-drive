@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { LAMPS, WET } from '../config';
+import { BEAMS, LAMPS, WET } from '../config';
 import type { Ground } from '../city/surface';
 import { Terrain } from '../city/terrain';
 import { ELEVATED, type Flat, type Road } from '../types';
 import { radialTexture } from './textures';
+import { Beams, lampAir } from './beams';
 import { Streaks } from './wet';
 
 const VERTEX = /* glsl */ `
@@ -112,6 +113,8 @@ export class StreetLamps {
   private readonly pools: THREE.InstancedMesh;
   /** Their reflections on the wet road, one per bulb. */
   readonly streaks = new Streaks(LAMPS.max * 2, WET.lamps);
+  /** Their light in the air, one cone per bulb. */
+  private readonly beams = new Beams(LAMPS.max * 2);
   /** Where the bulbs are: x, height, z per bulb (the cabin's light follows them). */
   readonly bulbs: number[] = [];
   /** Called with where the poles stand each time the lamps are placed, for collisions. */
@@ -179,7 +182,7 @@ export class StreetLamps {
     this.pools = new THREE.InstancedMesh(poolGeometry, poolMaterial, n * 2);
     this.pools.count = 0;
     this.pools.frustumCulled = false;
-    this.group.add(lamps, this.pools, this.streaks.mesh);
+    this.group.add(lamps, this.pools, this.streaks.mesh, this.beams.mesh);
   }
 
   /**
@@ -266,6 +269,8 @@ export class StreetLamps {
         m.compose(pos.set(bx, under + LAMPS.pool.height, bz), tilt, scale.set(size, 1, size));
         this.streaks.set(pools, bx, foot + fy * type.height - under, bz, WET.lampColor, 99, under, elevated ? 1 : 0);
         this.bulbs.push(bx, foot + fy * type.height, bz);
+        const high = foot + fy * type.height - under;
+        this.beams.set(pools, [bx, under + high, bz], [bx, under, bz], BEAMS.lamp.bulb, high * BEAMS.lamp.spread, lampAir);
         this.pools.setMatrixAt(pools++, m);
       }
     });
@@ -273,6 +278,7 @@ export class StreetLamps {
     this.geometry.instanceCount = sites.length;
     this.pools.count = pools;
     this.streaks.commit(pools);
+    this.beams.commit(pools);
     this.pools.instanceMatrix.needsUpdate = true;
     this.onPlace?.(poles);
   }

@@ -98,6 +98,11 @@ export interface Look {
   saturationRise: number;
   /** How far amber and yellow lights turn towards cyan (0 = not at all, 1 = fully). */
   cool: number;
+  /**
+   * The street lamps' light in the air (props/beams.ts). It mixes with the blue of the night, so the
+   * grading cannot tell it from it and turn it: it has the color the look gives the lamps already.
+   */
+  lampAir: number;
   /** Extra saturation for reds (tail lights, signals), 0 = none. */
   reds: number;
   /** Film grain: strength, and size of its specks in pixels. */
@@ -124,6 +129,7 @@ export const LOOKS = {
     saturation: 0.8,
     saturationRise: 0.3,
     cool: 0,
+    lampAir: 0xffa046,
     reds: 0,
     grain: 0.022,
     grainSize: 1,
@@ -140,6 +146,7 @@ export const LOOKS = {
     saturation: 0.95,
     saturationRise: 0.45,
     cool: 0.8,
+    lampAir: 0x86d4ea,
     reds: 0.6,
     // the vignette and most of the grain are on the film layer, over the cockpit too; a little
     // grain stays on the 3D view only, so the street gets more of it than the cabin
@@ -301,6 +308,21 @@ export const WET = {
   sheenPower: 6,
 };
 
+/** Light seen in the air (props/beams.ts): soft cones under the street lamps and ahead of the other cars. */
+export const BEAMS = {
+  /** How bright, on a clear night and in the heaviest rain. */
+  strength: [0.1, 0.3] as [number, number],
+  /** Lamps farther than this show none, meters. */
+  maxDistance: 120,
+  /** A street lamp's cone: its radius at the bulb, meters, and on the ground, as a fraction of the bulb's height. */
+  lamp: { bulb: 0.25, spread: 0.36 },
+  /**
+   * A car's headlight: its radius at the lamp and at its end, how far it reaches, and how much it falls
+   * on the way, meters (it stays clear of the road, which would cut it with a hard edge); and its brightness.
+   */
+  head: { lamp: 0.12, end: 0.5, length: 8, drop: 0.1, gain: 1 },
+};
+
 /** The light of the car's headlights on the street ahead (props/headlights.ts): a fan of additive light, no real light source. */
 export const HEADLIGHTS = {
   /** From the car's center to its nose, where the fan starts, and from there to its first row and its end, meters. */
@@ -406,6 +428,9 @@ export const RAIN = {
   speed: 9,
   length: 0.7,
   wind: [0.8, 0.3] as [number, number],
+  /** The car's own headlights light the drops in front of them: how much brightness they add at most, in times the drop's own (5: six times as bright), and how far it reaches, meters. */
+  lit: 5,
+  reach: 14,
   color: 0x3c4858,
 };
 

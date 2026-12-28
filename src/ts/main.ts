@@ -16,6 +16,7 @@ import { Distance } from './scene/distance';
 import { Film } from './scene/film';
 import { createPost } from './scene/post';
 import { DynamicScale, FrameCap, GpuTimer, gpuName, msaaSamples } from './scene/quality';
+import { haze, lampAir } from './props/beams';
 import { Rain } from './scene/rain';
 import { createStage } from './scene/stage';
 import { Weather } from './scene/weather';
@@ -46,6 +47,7 @@ const cap = new FrameCap(params);
 const stats = params.has('stats') ? $('stats') : null;
 if (stats) stats.hidden = false;
 const gpuTimer = GpuTimer.create(stage.renderer.getContext());
+lampAir.setHex(look.lampAir);
 const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.width, stage.size.height, look, samples, params.get('bloom') !== '0');
 const distance = new Distance();
 distance.setScale(dynamic.scale);
@@ -263,6 +265,7 @@ function tick(now: number) {
   }
   if (running) weather.update(dt);
   wetness.value = weather.wetness;
+  haze.value = weather.intensity;
   hud.setRaining(weather.raining);
   if (session && world) {
     session.step(dt);
