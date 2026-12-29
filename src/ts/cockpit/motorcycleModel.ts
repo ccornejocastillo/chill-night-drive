@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { HANDLEBARS } from '../config';
-import { dialTexture, mirrorTexture } from './dials';
+import { dialTexture } from './dials';
+import { glove, sleeve, WRIST } from './hands';
+import { MirrorPicture } from './mirrors';
 import { needleAngle } from './handlebars';
 import { lightRide, outlineMaterial, place, Shape, solidMaterial, type V3 } from './shape';
 
@@ -12,9 +14,6 @@ const DARK = 0x1d222b;
 const BLACK = 0x12151b;
 const NAVY = 0x17212f;
 const RED = 0x86242d;
-const GLOVE = 0x3e2620;
-const GLOVE_DARK = 0x271715;
-const JACKET = 0x23262d;
 const RUBBER = 0x15171c;
 
 /** Where the handlebars turn. */
@@ -51,29 +50,13 @@ function body(): Shape {
   return s;
 }
 
-/** A gloved hand round the right grip, its cuff and the sleeve towards the elbow. */
-function hand(s: Shape, m: THREE.Matrix4) {
-  const [gx, gy, gz] = GRIP;
-  const add = (g: THREE.BufferGeometry, color: number, at: V3, turn: V3 = [0, 0, 0], size: V3 = [1, 1, 1]) => s.add(g, color, m.clone().multiply(place(at, turn, size)));
-  // the fingers wrap the grip from above and ahead
-  for (let i = 0; i < 4; i++) {
-    const z = gz + (i - 1.5) * 0.0235;
-    const thick = [0.0128, 0.0136, 0.0133, 0.012][i];
-    add(new THREE.TorusGeometry(0.0295, thick, 9, 16, Math.PI * 1.3), GLOVE, [gx, gy, z], [0, 0, -0.75]);
-  }
-  // the back of the hand, the thumb under the grip, the cuff
-  add(new THREE.SphereGeometry(0.5, 20, 14), GLOVE, [gx - 0.06, gy + 0.012, gz + 0.002], [0, 0, 0.42], [0.1, 0.052, 0.094]);
-  add(new THREE.CapsuleGeometry(0.0135, 0.045, 6, 12), GLOVE, [gx - 0.006, gy - 0.016, gz - 0.062], [1.25, 0, 0.5]);
-  const wrist = new THREE.Vector3(gx - 0.115, gy - 0.004, gz + 0.012);
-  const elbow = new THREE.Vector3(gx - 0.42, gy - 0.2, gz + 0.13);
-  const along = elbow.clone().sub(wrist).normalize();
-  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along);
-  const limb = (from: number, to: number, ra: number, rb: number, color: number) =>
-    s.add(new THREE.CylinderGeometry(rb, ra, to - from, 18), color, m.clone().multiply(new THREE.Matrix4().compose(wrist.clone().addScaledVector(along, (from + to) / 2), turn, new THREE.Vector3(1, 1, 1))));
-  limb(-0.035, 0.035, 0.034, 0.041, GLOVE);
-  limb(-0.004, 0.014, 0.0405, 0.0425, GLOVE_DARK);
-  limb(0.028, 0.055, 0.052, 0.053, JACKET);
-  limb(0.05, 0.4, 0.049, 0.066, JACKET);
+/** The right hand on its grip, its arm towards the elbow. */
+function hand(s: Shape) {
+  const grip = place(GRIP);
+  glove(s, grip);
+  const wrist = new THREE.Vector3(...WRIST);
+  const along = new THREE.Vector3(-0.42, -0.2, 0.13).sub(wrist).normalize();
+  sleeve(s, grip.multiply(new THREE.Matrix4().compose(wrist, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along), new THREE.Vector3(1, 1, 1))));
 }
 
 /** What turns with the front wheel, all but the hands' mirrored side: drawn for the right and mirrored. */
@@ -119,7 +102,7 @@ function bars(): Shape {
     one.rod(glass.clone().addScaledVector(FACING, -0.018).toArray(), glass.clone().addScaledVector(FACING, -0.002).toArray(), 0.048, 0.059, BLACK, 36);
     // a cable to behind the clock
     one.pipe([[gx + 0.05, gy + 0.005, gz - 0.16], [0.85, 1.09, 0.15], [0.95, 1.05, 0.07], [0.97, 0.95, 0.03]], 0.0045, BLACK, 26, 7);
-    hand(one, new THREE.Matrix4());
+    hand(one);
     one.copyInto(s, m);
   }
   // the brake's reservoir, on the right only
@@ -141,11 +124,23 @@ const CLOCK_R = 0.084;
 const FACING = new THREE.Vector3(-0.86, 0.5, 0).normalize();
 const AT_RIDER = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), FACING.clone().cross(new THREE.Vector3(0, 0, 1)), FACING));
 
+/** The dim street in the mirrors, behind its lights: the sky, and the road under it. */
+function dimStreet(g: CanvasRenderingContext2D) {
+  for (const [y0, y1, top, bottom] of [[0, 57, '#141c30', '#33456a'], [57, 120, '#222c3a', '#151c26']] as const) {
+    const fade = g.createLinearGradient(0, y0, 0, y1);
+    fade.addColorStop(0, top);
+    fade.addColorStop(1, bottom);
+    g.fillStyle = fade;
+    g.fillRect(0, y0, 120, y1 - y0);
+  }
+}
+
 /** The motorcycle under the rider, placed in the world every frame. */
 export class MotorcycleModel {
   readonly group = new THREE.Group();
   private readonly steering = new THREE.Group();
   private readonly needle: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly mirrors: MirrorPicture[] = [];
   private readonly euler = new THREE.Euler(0, 0, 0, 'YZX');
 
   constructor() {
@@ -165,8 +160,10 @@ export class MotorcycleModel {
     this.needle.position.copy(at).addScaledVector(FACING, 0.004);
     turning.add(dial, this.needle);
 
-    const glass = new THREE.MeshBasicMaterial({ map: mirrorTexture(), side: THREE.DoubleSide, fog: false });
     for (const side of [-1, 1]) {
+      const picture = new MirrorPicture({ ...HANDLEBARS.mirror, side: side < 0 }, [5, 5, 115, 115], dimStreet);
+      this.mirrors.push(picture);
+      const glass = new THREE.MeshBasicMaterial({ map: picture.map, side: THREE.DoubleSide, fog: false });
       const mirror = new THREE.Mesh(new THREE.CircleGeometry(0.052, 36), glass);
       mirror.position.set(GRIP[0] + 0.0145, GRIP[1] + 0.0985, side * (GRIP[2] + 0.1268));
       mirror.quaternion.copy(AT_RIDER);
@@ -181,14 +178,15 @@ export class MotorcycleModel {
    * @param turn the front wheel's angle, and `lean` the bike's, radians, positive = right
    * @param bulbs the street lamps' bulbs around, x, y and z of each: the nearest two light the bike
    */
-  update(at: { x: number; z: number; heading: number }, floor: { y: number; climb: number }, turn: number, lean: number, kmh: number, limitKmh: number, bulbs: ArrayLike<number>) {
+  update(dt: number, at: { x: number; z: number; heading: number }, floor: { y: number; climb: number }, turn: number, lean: number, kmh: number, limitKmh: number, bulbs: ArrayLike<number>) {
     this.euler.set(lean, -at.heading, Math.atan(floor.climb));
     this.group.quaternion.setFromEuler(this.euler);
     // a touch nearer the eyes than it would be, so its clock can be read
     this.group.position.set(-0.08, 0.05, 0).applyQuaternion(this.group.quaternion).add(FLOOR.set(at.x, floor.y, at.z));
     this.steering.rotation.y = -turn;
     this.needle.quaternion.copy(AT_RIDER).multiply(SPIN.setFromAxisAngle(AXIS, (-needleAngle(kmh) * Math.PI) / 180));
-    this.needle.material.color.setHex(kmh > limitKmh + 1 ? 0xffb03a : 0xff3420);
+    this.needle.material.color.setHex(kmh > limitKmh + 1 ? 0xff7a6a : 0xff3420);
+    for (const m of this.mirrors) m.update(dt, kmh / 3.6);
     lightRide(at.x, at.z, bulbs);
   }
 }

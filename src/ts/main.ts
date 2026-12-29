@@ -234,7 +234,7 @@ function follow(s: Session, w: World, now: number, dt: number) {
     solid.car.group.visible = pilot.vehicle === 'car';
     solid.motorcycle.group.visible = pilot.vehicle === 'motorcycle';
     if (pilot.vehicle === 'car') solid.car.update(shown, cam, pilot.steer, pilot.speed * 3.6, pilot.limit, w.lamps.bulbs);
-    else solid.motorcycle.update(car, pilot.floor, pilot.steer, pilot.lean, pilot.speed * 3.6, pilot.limit, w.lamps.bulbs);
+    else solid.motorcycle.update(shown, car, pilot.floor, pilot.steer, pilot.lean, pilot.speed * 3.6, pilot.limit, w.lamps.bulbs);
   } else if (pilot.vehicle === 'motorcycle') handlebars.update(shown, pilot.steer, pilot.lean * (1 - MOTORCYCLE.lean.head), pilot.speed * 3.6, pilot.limit, light);
   else cockpit.update(shown, pilot.steer, pilot.speed * 3.6, pilot.limit, light);
   minimap?.update(now, car.x, car.z, car.heading, road ? (w.drive.names[road[2]] ?? '') : '', pilot.limit);

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { CAMERA, COCKPIT, FRAME } from '../config';
-import { type Dial, dialAngle, dialTexture, mirrorTexture } from './dials';
+import { type Dial, dialAngle, dialTexture } from './dials';
+import { gloveOnWheel, sleeve } from './hands';
+import { MirrorPicture } from './mirrors';
 import { lightRide, outlineMaterial, Shape, solidMaterial, type V3 } from './shape';
 
 // The car's cabin as the driver sees it, in simple solids (docs/design.md §5.5): the 1980s sedan of the
@@ -160,10 +162,13 @@ function cabin(): Shape {
 const REAR: [number, number, number, number] = [808, 107, 1088, 187];
 const SIDE: [number, number, number, number] = [29, 364, 198, 470];
 
+/** The steering wheel's radius, meters. */
+const RIM = 0.183;
+
 /** The steering wheel, face on: x right, y up, z towards the driver, its middle at 0. */
 function wheel(): Shape {
   const s = new Shape();
-  const R = 0.183;
+  const R = RIM;
   s.add(new THREE.TorusGeometry(R, 0.0135, 12, 64), WHEEL);
   for (const [a, w] of [[8, 0.04], [172, 0.04], [-52, 0.036], [-128, 0.036]]) {
     const t = (a * Math.PI) / 180;
@@ -187,11 +192,34 @@ function wheel(): Shape {
   return s;
 }
 
+/**
+ * The hands on the wheel: `angle` up the rim from three (and nine) o'clock. They go with the wheel by
+ * `follow` of its turn, and the rim slides through them for the rest, so they never come up in front of
+ * the road. `sleeve`: how thick the arms are, of the motorcycle's.
+ */
+const HOLD = { angle: 0.42, sleeve: 0.7, follow: 0.5 };
+/** The right elbow, on the cabin's axes; the left mirrors it about the wheel's middle. */
+const ELBOW: V3 = [0.26, -0.5, 0.45];
+
 /** How far ahead the gauges are, meters. */
 const GAUGES = 0.642;
 
 const SPEEDO: Dial = { max: COCKPIT.speedo.maxKmh, from: COCKPIT.speedo.from, to: COCKPIT.speedo.to, tick: 10, long: 20, label: 20, size: 44 };
 const TACHO: Dial = { max: 8, from: COCKPIT.tacho.from, to: COCKPIT.tacho.to, tick: 0.5, long: 1, label: 1, red: 7, size: 54 };
+
+/** Dark glass with a pale band across it, as in the drawing. */
+const darkGlass = (x0: number, y0: number, x1: number, y1: number) => (g: CanvasRenderingContext2D) => {
+  g.fillStyle = '#263341';
+  g.fillRect(x0, y0, x1 - x0, y1 - y0);
+  const [w, h] = [x1 - x0, y1 - y0];
+  g.fillStyle = 'rgba(207, 232, 255, 0.06)';
+  g.beginPath();
+  g.moveTo(x0 + w * 0.3, y0);
+  g.lineTo(x0 + w * 0.3 + h * 0.55, y0);
+  g.lineTo(x0 + w * 0.3 - h * 0.1, y1);
+  g.lineTo(x0 + w * 0.3 - h * 0.65, y1);
+  g.fill();
+};
 
 /** A flat pane with rounded corners, its picture across all of it. */
 function roundedGlass(w: number, h: number, r: number): THREE.ShapeGeometry {
@@ -215,20 +243,37 @@ const FACE = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().ma
 export class CabinModel {
   readonly group = new THREE.Group();
   private readonly wheel = new THREE.Group();
+  private readonly hands = new THREE.Group();
   private readonly speedo: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly tacho: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly mirrors: MirrorPicture[] = [];
+  /** The arms, from each wrist (on the hands' axes) to its elbow. */
+  private readonly arms: { sleeve: THREE.Group; wrist: THREE.Vector3; elbow: THREE.Vector3 }[] = [];
+  private readonly column = new THREE.Group();
   private steer = 0;
 
   constructor() {
     const [solid, line] = [solidMaterial(0.5), outlineMaterial(0.0018)];
     this.group.add(cabin().build(solid, line));
     // the wheel lies back a little, and turns on its own axis
-    const column = new THREE.Group();
+    const { column } = this;
     column.position.set(...at(581, 601, 0.42));
     column.quaternion.copy(FACE).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.36));
     this.wheel.add(wheel().build(solid, line));
-    column.add(this.wheel);
+    const gloves = new Shape();
+    const hand = new Shape();
+    const wrist = gloveOnWheel(hand, RIM, HOLD.angle);
+    for (const side of [1, -1]) hand.copyInto(gloves, new THREE.Matrix4().makeScale(side, 1, 1));
+    this.hands.add(gloves.build(solid, line));
+    column.add(this.wheel, this.hands);
     this.group.add(column);
+    for (const side of [1, -1]) {
+      const arm = new Shape();
+      sleeve(arm, new THREE.Matrix4().makeScale(HOLD.sleeve, 1, HOLD.sleeve), 0.7);
+      const it = { sleeve: arm.build(solid, line), wrist: new THREE.Vector3(side * wrist.x, wrist.y, wrist.z), elbow: new THREE.Vector3(ELBOW[0], ELBOW[1], column.position.z + side * ELBOW[2]) };
+      this.arms.push(it);
+      this.group.add(it.sleeve);
+    }
     const gauge = (px: number, py: number, dial: Dial) => {
       const r = (48 / FOCAL) * GAUGES;
       const face = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ map: dialTexture(dial), fog: false }));
@@ -242,8 +287,10 @@ export class CabinModel {
     this.speedo = gauge(530, 495, SPEEDO);
     this.tacho = gauge(661, 495, TACHO);
     for (const [[x0, y0, x1, y1], d, inset] of [[REAR, 0.498, 9], [SIDE, 0.757, 10]] as const) {
+      const picture = new MirrorPicture(x0 === REAR[0] ? { ...COCKPIT.rearMirror, side: false } : { ...COCKPIT.sideMirror, side: true }, [x0 + inset, y0 + inset, x1 - inset, y1 - inset], darkGlass(x0 + inset, y0 + inset, x1 - inset, y1 - inset));
+      this.mirrors.push(picture);
       const [w, h] = [((x1 - x0 - inset * 2) / FOCAL) * d, ((y1 - y0 - inset * 2) / FOCAL) * d];
-      const glass = new THREE.Mesh(roundedGlass(w, h, h * 0.16), new THREE.MeshBasicMaterial({ map: mirrorTexture(w / h), fog: false }));
+      const glass = new THREE.Mesh(roundedGlass(w, h, h * 0.16), new THREE.MeshBasicMaterial({ map: picture.map, fog: false }));
       glass.position.set(...at((x0 + x1) / 2, (y0 + y1) / 2, d));
       glass.quaternion.copy(FACE);
       this.group.add(glass);
@@ -258,15 +305,24 @@ export class CabinModel {
     const { steerGain, maxSteer, steerSmoothing } = COCKPIT;
     this.steer += (Math.max(-maxSteer, Math.min(maxSteer, turn * steerGain)) - this.steer) * Math.min(1, dt * steerSmoothing);
     this.wheel.rotation.z = -this.steer;
+    this.hands.rotation.z = -this.steer * HOLD.follow;
+    // the arms follow the hands from the elbows
+    for (const { sleeve, wrist, elbow } of this.arms) {
+      sleeve.position.copy(wrist).applyQuaternion(this.hands.quaternion).applyQuaternion(this.column.quaternion).add(this.column.position);
+      sleeve.quaternion.setFromUnitVectors(UP, ALONG.copy(elbow).sub(sleeve.position).normalize());
+    }
     const point = (needle: THREE.Mesh, dial: Dial, v: number) => needle.quaternion.copy(FACE).multiply(SPIN.setFromAxisAngle(AXIS, (-dialAngle(dial, v) * Math.PI) / 180));
     point(this.speedo, SPEEDO, kmh);
     this.speedo.material.color.setHex(kmh > limitKmh + 1 ? 0xff7a6a : 0xff3420);
     // it climbs through a gear every 20 km/h, as the drawing's
     const gear = Math.min(5, 1 + Math.floor(kmh / 20));
     point(this.tacho, TACHO, 8 * (kmh < 2 ? 0.12 : 0.22 + Math.min(1, (kmh - (gear - 1) * 20) / 20) * 0.55));
+    for (const m of this.mirrors) m.update(dt, kmh / 3.6);
     lightRide(camera.position.x, camera.position.z, bulbs);
   }
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
+const ALONG = new THREE.Vector3();
 const SPIN = new THREE.Quaternion();
 const AXIS = new THREE.Vector3(0, 0, 1);
