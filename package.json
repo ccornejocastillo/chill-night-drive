@@ -12,13 +12,13 @@
     "generate": "esbuild tools/generate_city.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/generate_city.mjs --log-level=warning && node node_modules/.cache/generate_city.mjs"
   },
   "devDependencies": {
-    "@types/three": "0.187.0",
+    "@types/three": "0.188.0",
     "esbuild": "0.28.2",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   },
   "dependencies": {
-    "@fontsource/space-grotesk": "5.3.1",
-    "three": "0.187.0"
+    "@fontsource/space-grotesk": "6.0.0",
+    "three": "0.188.0"
   }
 }
