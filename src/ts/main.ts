@@ -13,6 +13,7 @@ import { farCull } from './city/tiles';
 import { wetness } from './city/wetness';
 import { cabinLight } from './cockpit/light';
 import { Distance } from './scene/distance';
+import { waves } from './scene/nightMirror';
 import { Film } from './scene/film';
 import { createPost } from './scene/post';
 import { DynamicScale, FrameCap, GpuTimer, gpuName, msaaSamples } from './scene/quality';
@@ -197,6 +198,7 @@ function follow(s: Session, w: World, now: number, dt: number) {
   w.neon.update(s.clock);
   w.rooftops.update(s.clock);
   w.boats.update(s.clock);
+  waves.value = s.clock;
   const { car } = pilot;
   const road = w.drive.roads[pilot.road];
   cockpit.update(shown, pilot.steer, pilot.speed * 3.6, pilot.limit, light);

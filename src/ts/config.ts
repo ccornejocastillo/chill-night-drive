@@ -752,6 +752,20 @@ export const NEON = {
   garland: { spacing: 0.8, sag: 0.6, size: 0.5, warm: 0xffc070, wire: 0x0b0b10 },
 };
 
+/** What the water and the glass towers mirror (scene/nightMirror.ts): two small pictures of the night, made at load. */
+export const MIRROR = {
+  /** Columns round the horizon in the picture of its lights, and columns and rows in the one of towers. */
+  columns: 2048,
+  towers: [512, 64] as [number, number],
+  /**
+   * The water: how much sky it mirrors at a glance and looked straight down on; how strong the lights of the horizon
+   * lie on it, and how fast they fade as the look goes down (per sine of the angle); and how much the waves break them.
+   */
+  water: { glance: 0.85, down: 0.05, lights: 0.5, reach: 14, waves: 0.8 },
+  /** Glass: how much it mirrors head-on and at a glance, how bright the towers opposite look in it, and how unevenly its panes hang, radians. */
+  glass: { front: 0.25, glance: 1, towers: 0.9, tilt: 0.035 },
+};
+
 export const DISTANCE = {
   /** Far city lights: candidates scattered on a ring around the camera, kept mostly to the west. */
   lights: { candidates: 7000, ring: [950, 1250] as [number, number], eastShare: 0.12, maxHeight: 55 },

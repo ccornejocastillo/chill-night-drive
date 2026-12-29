@@ -1,24 +1,54 @@
 import * as THREE from 'three';
-import { BRIDGES, RELIEF, ROADS, SEAWALL, STREETSCAPE } from '../config';
+import { BRIDGES, MIRROR, RELIEF, ROADS, SEAWALL, STREETSCAPE } from '../config';
+import { AROUND, mirrorUniforms, NIGHT_SKY, waves } from '../scene/nightMirror';
 import { type CityData, ELEVATED } from '../types';
 import type { ChannelMask } from './channels';
 import { append, drape, footHeight, groundOf, type Height, roadHeight } from './drape';
 import { flatPolygons, meshFromTriangles, ribbon, skirtQuads, toPoints, wallQuads } from './geometry';
-import { toned } from './relief';
+import { RELIEF_GLSL, reliefUniform, toned } from './relief';
 import { Terrain } from './terrain';
 import { tiledTriangles } from './tiles';
 
-/** Shared material for open water (ponds, the estuary) and the water in the channels. */
-export function waterMaterial(): THREE.MeshStandardMaterial {
+/**
+ * Water that mirrors the night sky, more the flatter you look at it, on slow waves. `open` water (the
+ * sea and the lake) also carries the city lights of the horizon, smeared towards the viewer; the
+ * channels, down between their walls, do not. Matte underneath: the mirror is all its shine.
+ */
+export function waterMaterial(open: boolean): THREE.MeshLambertMaterial {
   const { color, emissive } = STREETSCAPE.water;
-  return new THREE.MeshStandardMaterial({
-    color,
-    roughness: 0.12,
-    metalness: 0.3,
-    emissive,
-    emissiveIntensity: 0.5,
-    side: THREE.DoubleSide,
-  });
+  const { glance, down, lights, reach, waves: broken } = MIRROR.water;
+  const f = (v: number) => v.toFixed(3);
+  const material = new THREE.MeshLambertMaterial({ color, emissive, emissiveIntensity: 0.5, side: THREE.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { horizon: mirrorUniforms().horizon, relief: reliefUniform(), waves, horizonLights: { value: open ? lights : 0 } });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWater;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWater = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWater;
+uniform sampler2D horizon;
+uniform float waves;
+uniform float horizonLights;
+${RELIEF_GLSL}
+${NIGHT_SKY}
+${AROUND}`)
+      .replace('#include <opaque_fragment>', `
+vec3 look = normalize(vWater - cameraPosition);
+float steep = abs(look.y);
+// two sets of swells drifting across each other (the streets' relief tile, much enlarged)
+float swell = reliefAt(vWater.xz * 0.31 + vec2(waves * 0.11, waves * 0.05)).z + reliefAt(vWater.zx * 0.19 - vec2(waves * 0.07, waves * 0.09)).z;
+float mirror = mix(${f(down)}, ${f(glance)}, pow(1.0 - steep, 5.0)) * (1.0 + 0.35 * swell);
+outgoingLight = mix(outgoingLight, nightSky(clamp(steep + 0.12 * abs(swell), 0.0, 1.0)), clamp(mirror, 0.0, 1.0));
+#include <opaque_fragment>`)
+      // over the fog, as the lights themselves: they shine from beyond it
+      .replace('#include <fog_fragment>', `#include <fog_fragment>
+if (horizonLights > 0.0) {
+  vec3 lamps = texture2D(horizon, vec2(around(look) + 0.0012 * swell, 0.5)).rgb;
+  gl_FragColor.rgb += lamps * horizonLights * exp(-steep * ${f(reach)}) * max(0.0, 1.0 + ${f(broken)} * 1.6 * swell);
+}`);
+  };
+  return material;
 }
 
 /**
