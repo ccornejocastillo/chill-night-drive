@@ -7,7 +7,7 @@ import { type DriveKit, Session, type SessionDeps } from './session';
 
 const road: Road = [12, [-100, 0, 2000, 0], 0, 2, 0, 1, 50, 0];
 
-const kit: DriveKit = { bounds: () => true, finder: new RoadFinder([road]), roads: [road], names: ['Test'], surface: new Surface(Terrain.flat), level: { y: NaN } };
+const kit: DriveKit = { bounds: () => () => true, finder: new RoadFinder([road]), roads: [road], names: ['Test'], surface: new Surface(Terrain.flat), level: { y: NaN } };
 
 /** A session on a straight road; fades wait until the test runs them. */
 function setup(over: Partial<SessionDeps> = {}) {
@@ -66,6 +66,28 @@ describe('Session', () => {
     runFades();
     expect(session.manual?.car.x).toBeCloseTo(500);
     expect(session.manual?.car.speed).toBe(0);
+  });
+
+  it('changes vehicle behind a fade, stopped where the player is, and keeps it on a trip', () => {
+    const { session, calls, runFades } = setup();
+    session.start({ x: 40, z: 0, heading: 0 });
+    expect(session.manual?.vehicle).toBe('car');
+    expect(session.change('car')).toBe(false);
+    expect(session.change('motorcycle')).toBe(true);
+    expect(session.change('motorcycle')).toBe(false);
+    expect(calls.fades).toBe(1);
+    runFades();
+    expect(session.manual?.vehicle).toBe('motorcycle');
+    expect(session.manual?.car.x).toBeCloseTo(40);
+    session.travelTo(500, 0, 0);
+    runFades();
+    expect(session.manual?.vehicle).toBe('motorcycle');
+  });
+
+  it('starts in the vehicle it is told', () => {
+    const { session } = setup({ vehicle: 'motorcycle' });
+    session.start({ x: 0, z: 0, heading: 0 });
+    expect(session.manual?.vehicle).toBe('motorcycle');
   });
 
   it('cannot travel before the start', () => {

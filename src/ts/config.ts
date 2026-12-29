@@ -350,8 +350,7 @@ export const BEAMS = {
 
 /** The light of the car's headlights on the street ahead (props/headlights.ts): a fan of additive light, no real light source. */
 export const HEADLIGHTS = {
-  /** From the car's center to its nose, where the fan starts, and from there to its first row and its end, meters. */
-  nose: 2.2,
+  /** From the nose, where the fan starts (`VEHICLES`), to its first row and its end, meters. */
   near: 0.5,
   range: 46,
   /** The sheet's points: rows along the light (closer together near the car) by columns across it. */
@@ -362,12 +361,10 @@ export const HEADLIGHTS = {
   flare: 0.42,
   /** Just above the sidewalks (0.15 m), like the streaks, so a curb does not cut it. */
   height: 0.17,
-  /** Each lamp's distance from the car's middle line, and the width of its beam at the nose and per meter ahead. */
-  lampSide: 0.65,
+  /** The width of each lamp's beam at the nose and per meter ahead (where the lamps are and their strength: `VEHICLES`). */
   spread: [0.9, 0.16] as [number, number],
-  /** Halogen white (linear RGB) and its strength; the look's grading cools it. */
+  /** Halogen white (linear RGB); the look's grading cools it. */
   color: [1, 0.97, 0.9] as [number, number, number],
-  gain: 0.13,
   /** A ray ends where the ground changes height by more than this grade, plus a curb's height (m), between two points. */
   steep: 0.35,
   curb: 0.3,
@@ -837,6 +834,76 @@ export const CAR = {
   seatOffset: 0.35,
   /** A street counts as "the one under the car" within this distance, meters. */
   roadSearch: 15,
+};
+
+/** How a vehicle drives and what it hits: the car's numbers, or others in their place. */
+export type Handling = typeof CAR;
+
+/**
+ * The motorcycle (drive/motorcycle.ts): a light naked bike of our own. Same units as `CAR`, and the
+ * car's numbers where it says nothing.
+ */
+export const MOTORCYCLE = {
+  ...CAR,
+  topSpeed: 150 / 3.6,
+  /** Backwards the rider pushes it with the feet. */
+  reverseSpeed: 1.2,
+  reverseAccel: 1,
+  accel: 3.4,
+  /** The engine holds it back more than a car's with the throttle closed. */
+  coast: 0.6,
+  wheelbase: 1.42,
+  maxWheelAngle: 0.5,
+  length: 2.1,
+  width: 0.8,
+  seatOffset: 0,
+  /** Held at full, it leans up to about 35° (atan of this over gravity). */
+  maxLateral: 6.9,
+  lean: {
+    /** How fast it falls into a lean and picks itself up again (rad/s of a critically damped spring). */
+    rate: 4.2,
+    /** Under `from` m/s the handlebars steer it; from `to` m/s on, the lean does; in between, both. */
+    from: 2,
+    to: 6,
+    /** Share of the lean the rider's head takes: the horizon tilts by it, and the bike by the rest on the screen. */
+    head: 0.55,
+    /** The rider looks into the bend: radians per radian of lean. */
+    look: 0.18,
+  },
+};
+
+export type VehicleName = 'car' | 'motorcycle';
+
+/** What the player can drive: how it handles, where the eyes are (meters over the road; `CAMERA`), its headlights (`HEADLIGHTS`) and how much it dips when it brakes. */
+export interface VehicleSpec {
+  handling: Handling;
+  eyeHeight: number;
+  lookHeight: number;
+  /** From its middle to the headlights, each lamp's distance from its middle line, and their strength. */
+  lamps: { nose: number; side: number; gain: number };
+  /** Camera pitch per m/s² of speeding up or braking, radians. */
+  dip: number;
+}
+
+/** Strength of one car headlight on the road (linear). */
+const LAMP_GAIN = 0.13;
+
+export const VEHICLES: Record<VehicleName, VehicleSpec> = {
+  car: { handling: CAR, eyeHeight: CAMERA.eyeHeight, lookHeight: CAMERA.lookHeight, lamps: { nose: 2.2, side: 0.65, gain: LAMP_GAIN }, dip: 0 },
+  // one round lamp: both beams in the same place
+  motorcycle: { handling: MOTORCYCLE, eyeHeight: 1.45, lookHeight: -0.55, lamps: { nose: 0.9, side: 0, gain: LAMP_GAIN * 0.8 }, dip: 0.0035 },
+};
+
+/** The motorcycle's handlebars on the screen (cockpit/handlebars.ts), in the cockpit's 1376×768 frame. */
+export const HANDLEBARS = {
+  /** The needle's angle at zero and at full scale, degrees clockwise from straight up. */
+  speedo: { maxKmh: 180, from: -130, to: 130 },
+  /** Degrees the bars turn on the screen per radian of the front wheel. */
+  turn: 20,
+  /** How bright the metal's edges are in the dark, and right under a street lamp. */
+  shine: [0.35, 1] as [number, number],
+  /** Bar-end mirrors, each a 120-pixel square: vanishing point, projection scale and number of lights. */
+  mirror: { vanish: [60, 52] as [number, number], focal: 62, count: 20 },
 };
 
 export const COCKPIT = {

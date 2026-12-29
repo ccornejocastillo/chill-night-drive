@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { CAMERA, RAIN } from '../config';
+import { RAIN } from '../config';
+import { eye } from './eye';
 
 const VERTEX = /* glsl */ `
 attribute vec3 aSeed;
@@ -16,6 +17,7 @@ uniform float intensity;
 uniform vec2 ahead;
 uniform float lit;
 uniform float reach;
+uniform float eye;
 varying float vTop;
 varying float vFade;
 varying float vLit;
@@ -42,7 +44,7 @@ void main() {
   vec2 rel = p.xz - cameraPosition.xz;
   float along = dot(rel, ahead);
   float aside = abs(rel.x * ahead.y - rel.y * ahead.x) / (1.4 + 0.22 * max(along, 0.0));
-  float above = (p.y - (cameraPosition.y - EYE)) / (0.9 + 0.09 * max(along, 0.0));
+  float above = (p.y - (cameraPosition.y - eye)) / (0.9 + 0.09 * max(along, 0.0));
   vLit = 1.0 + lit * smoothstep(1.0, 4.0, along) * exp(-along * along / (reach * reach)) * (1.0 - smoothstep(0.5, 1.2, aside)) * (1.0 - smoothstep(0.6, 1.4, above));
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -106,7 +108,6 @@ export class Rain {
           reach: { value: RAIN.reach },
         },
       ]),
-      defines: { EYE: CAMERA.eyeHeight.toFixed(2) },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       fog: true,
@@ -114,6 +115,8 @@ export class Rain {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    // shared, not copied
+    this.material.uniforms.eye = eye;
     this.mesh = new THREE.LineSegments(geometry, this.material);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
@@ -131,6 +134,6 @@ export class Rain {
     c.multiplyScalar(RAIN.box[0] * 0.3).add(camera.position);
     // its floor goes up and down with the road (it used to stay at sea level, so from 18 m up, on the
     // Long Bridge or the volcano, it never rained), and a little under it, for a road that falls away
-    c.y = camera.position.y - CAMERA.eyeHeight - RAIN.below;
+    c.y = camera.position.y - eye.value - RAIN.below;
   }
 }

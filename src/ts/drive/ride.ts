@@ -1,4 +1,4 @@
-import { CAMERA, DRIVE } from '../config';
+import { DRIVE, VEHICLES } from '../config';
 import type { Surface } from '../city/surface';
 
 /**
@@ -13,7 +13,10 @@ export class Ride {
   /** The height of the surface under the seat, unsmoothed (NaN until placed): which layer the car is on. */
   level = NaN;
 
-  constructor(private readonly surface: Surface) {}
+  constructor(
+    private readonly surface: Surface,
+    private readonly eyes: { eyeHeight: number; lookHeight: number } = VEHICLES.car,
+  ) {}
 
   /** Eye and look-at heights for a seat at (x, z) looking at (lx, lz). */
   place(x: number, z: number, lx: number, lz: number, dt: number): { eye: number; look: number } {
@@ -28,7 +31,7 @@ export class Ride {
       Number.isNaN(now) || Math.abs(target - now) > DRIVE.rideJump ? target : now + (target - now) * Math.min(1, dt * rate);
     this.seat = follow(this.seat, s, DRIVE.rideSeat);
     this.ahead = follow(this.ahead, a, DRIVE.rideLook);
-    return { eye: this.seat + CAMERA.eyeHeight, look: this.ahead + CAMERA.lookHeight };
+    return { eye: this.seat + this.eyes.eyeHeight, look: this.ahead + this.eyes.lookHeight };
   }
 
   /** The grade under the car along its heading (rise over run, positive uphill). */

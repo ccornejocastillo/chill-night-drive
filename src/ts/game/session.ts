@@ -1,3 +1,4 @@
+import { type Handling, type VehicleName, VEHICLES } from '../config';
 import type { CarBounds, CarInput } from '../drive/car';
 import { ManualPilot } from '../drive/manual';
 import type { RoadFinder } from '../drive/roads';
@@ -6,7 +7,8 @@ import type { Surface } from '../city/surface';
 
 /** What driving needs: where the car may be, the roads (limits) and street names. */
 export interface DriveKit {
-  bounds: CarBounds;
+  /** For a body of a vehicle's size. */
+  bounds: (body: Handling) => CarBounds;
   finder: RoadFinder;
   roads: Road[];
   names: string[];
@@ -27,6 +29,8 @@ export interface SessionDeps {
   drive: DriveKit;
   /** The player's input; called once, when the game starts. */
   input: () => () => CarInput;
+  /** What the player starts in (the car when absent). */
+  vehicle?: VehicleName;
   /** Hides a jump: black out, call `swap`, fade back in. Until `swap` runs, no other fade starts. */
   fade: (swap: () => void) => void;
 }
@@ -44,8 +48,12 @@ export class Session {
   clock = 0;
   private fading = false;
   private playerInput: (() => CarInput) | null = null;
+  /** What the player drives, or will from the next time they take the wheel. */
+  private vehicle: VehicleName;
 
-  constructor(private readonly deps: SessionDeps) {}
+  constructor(private readonly deps: SessionDeps) {
+    this.vehicle = deps.vehicle ?? 'car';
+  }
 
   /** Whether the game moves: it has started and is not paused. */
   get running(): boolean {
@@ -68,6 +76,17 @@ export class Session {
     return true;
   }
 
+  /** Changes to another vehicle, behind a fade, stopped where the player is. Returns whether it started. */
+  change(vehicle: VehicleName): boolean {
+    if (!this.manual || this.fading || vehicle === this.manual.vehicle) return false;
+    this.fadeThrough(() => {
+      this.vehicle = vehicle;
+      const { x, z, heading } = this.manual!.car;
+      this.takeWheel({ x, z, heading });
+    });
+    return true;
+  }
+
   /** One frame: the clock and the car. */
   step(dt: number) {
     if (!this.running) return;
@@ -78,7 +97,7 @@ export class Session {
   private takeWheel(at: Pose) {
     const kit = this.deps.drive;
     this.playerInput ??= this.deps.input();
-    this.manual = new ManualPilot(at, this.playerInput, kit.bounds, kit.roads, kit.finder, kit.surface, kit.level);
+    this.manual = new ManualPilot(at, this.playerInput, kit.bounds(VEHICLES[this.vehicle].handling), kit.roads, kit.finder, kit.surface, kit.level, this.vehicle);
   }
 
   private fadeThrough(swap: () => void) {

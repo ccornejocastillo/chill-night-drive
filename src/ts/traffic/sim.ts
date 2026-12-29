@@ -1,4 +1,4 @@
-import { SIGNALS, TRAFFIC } from '../config';
+import { CAR, SIGNALS, TRAFFIC } from '../config';
 import type { Road } from '../types';
 import { type Junction, type Lane, type Path, StreetNetwork } from './network';
 
@@ -13,6 +13,9 @@ export interface Player {
   z: number;
   heading: number;
   speed: number;
+  /** The size of its body, meters (the car's when absent). */
+  length?: number;
+  width?: number;
 }
 
 /** Another car. `route[0]` is the path it is on, `s` how far along it its middle is; the rest of `route` is where it goes next. */
@@ -292,8 +295,9 @@ export class TrafficSim {
         const [along, aside] = [dx * Math.cos(h) + dz * Math.sin(h), dz * Math.cos(h) - dx * Math.sin(h)];
         const turned = player.heading - h;
         // the player's car as a box seen from this lane: how much of the lane and of the way it takes
-        const half = 0.9 * Math.abs(Math.cos(turned)) + 2.2 * Math.abs(Math.sin(turned));
-        const long = 2.2 * Math.abs(Math.cos(turned)) + 0.9 * Math.abs(Math.sin(turned));
+        const [l, w] = [(player.length ?? CAR.length) / 2, (player.width ?? CAR.width) / 2];
+        const half = w * Math.abs(Math.cos(turned)) + l * Math.abs(Math.sin(turned));
+        const long = l * Math.abs(Math.cos(turned)) + w * Math.abs(Math.sin(turned));
         if (Math.abs(along) > 1.5 || Math.abs(aside) > half + c.width / 2 + 0.25) continue;
         follow(d + along - long - c.length / 2, Math.max(0, player.speed * Math.cos(turned)));
         return;

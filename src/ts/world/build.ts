@@ -8,7 +8,7 @@ import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { type Ground, SIDEWALK_REACH, Surface } from '../city/surface';
 import { createTerrain } from '../city/terrainMesh';
-import { CAMERA, CAR, DRIVE, STRUCTURES, WET } from '../config';
+import { CAR, DRIVE, STRUCTURES, WET } from '../config';
 import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, DECKS, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
@@ -23,6 +23,7 @@ import { TrafficSignals } from '../props/signals';
 import { createTrees } from '../props/trees';
 import { createStatue } from '../props/statue';
 import { createWelcome } from '../props/welcome';
+import { eye } from '../scene/eye';
 import { laneOffset } from '../drive/lanes';
 import { Traffic } from '../traffic/traffic';
 import { type CityData, ELEVATED, type Road } from '../types';
@@ -135,8 +136,8 @@ export async function buildWorld(
   const lamps = new StreetLamps(city.roads, blocked, surface, surface.decks, (x, z) => surface.overhead(x, z, 3) !== null, onOtherDeck);
   // a lamp's reflection lies on the viewer's own road only when both are on the same layer
   lamps.streaks.viewLayer = (x, y, z) => {
-    const deck = surface.deckNear(x, z, y - CAMERA.eyeHeight);
-    return deck !== null && y - CAMERA.eyeHeight >= deck - DECKS.on ? 1 : 0;
+    const deck = surface.deckNear(x, z, y - eye.value);
+    return deck !== null && y - eye.value >= deck - DECKS.on ? 1 : 0;
   };
   scene.add(lamps.group);
   const crossings = createCrossings(city.cross, surface);
@@ -210,7 +211,7 @@ export async function buildWorld(
   };
   const level = { y: NaN };
   const drive: DriveKit = {
-    bounds: carBody(obstacles, CAR.length, CAR.width, level),
+    bounds: (body) => carBody(obstacles, body.length, body.width, level),
     level,
     finder: new RoadFinder(city.roads),
     roads: city.roads,

@@ -1,6 +1,6 @@
 # Chill Night Drive
 
-A chill, scoreless night drive through Lowlight, an island city of our own. First-person from inside an illustrated car, in the browser.
+A chill, scoreless night drive through Lowlight, an island city of our own. First-person from inside an illustrated car, or on a motorcycle, in the browser.
 
 **Site:** https://ccornejocastillo.github.io/chill-night-drive/
 

@@ -72,10 +72,10 @@ This document describes what the game is, how it is built, and the order in whic
 │  │  ├─ city/             # buildings, roads, sidewalks, parks, water/channels, bridges
 │  │  ├─ props/            # trees, lamps, traffic lights, crossings, signs, welcome sign, far city, mountains
 │  │  ├─ world/            # build.ts: a city into the scene, plus the start and the car's obstacles
-│  │  ├─ game/             # session.ts: the player's car, pause, clock, fast travel (no DOM, tested)
+│  │  ├─ game/             # session.ts: the player's vehicle, pause, clock, fast travel (no DOM, tested); choice.ts: which vehicle to start in
 │  │  ├─ ui/               # hud.ts: top panel, shortcuts; loading.ts: loading screen; intro.ts: start card; minimap.ts: round map
 │  │  ├─ drive/            # car model, obstacles, controls, lanes, the player's pilot
-│  │  ├─ cockpit/          # cockpit SVG, steering wheel, needles, mirrors
+│  │  ├─ cockpit/          # cockpit SVG, steering wheel, needles, mirrors; the motorcycle's handlebars
 │  │  └─ screen/           # YouTube player and link parser (hidden for now, §5.6)
 │  └─ css/
 │     ├─ main.css          # entry point: @imports the rest
@@ -435,6 +435,11 @@ It then carves the ground along every road (below), lakes and rivers.
 ### 5.4 Driving
 - **The player drives** (Phase D): arrows, WASD, the on-screen arrows or a gamepad (§5.7), on any street. The road's speed limit is a guide shown on the minimap, not a cap.
 - **Camera:** at 1.15 m height, with slight body roll, looking about 8° down at a point 16 m ahead (it looked slightly up until 2026-12, then level; the 80s cockpit's high dashboard hid the road). The steering wheel follows the steering.
+- **Car or motorcycle** (2026-12-29): `V` or the panel's *Motorcycle* button changes vehicle behind a fade, stopped on the spot (`Session.change`). The last one is remembered (`localStorage`), and `?vehicle=motorcycle` starts in it. What sets them apart is in `VEHICLES` (`config.ts`): handling, eye height, lamps and body.
+- **The motorcycle** (`drive/motorcycle.ts`) shares the car's throttle, brakes and bumps, but turns by leaning. The steering asks for a sideways push, up to 6.9 m/s²; the lean that goes with it (up to 35°) follows like a critically damped spring at 4.2 rad/s, so it takes a moment to fall into a bend and never swings past; and the lean sets the turn (`g · tan(lean) = v² / radius`). Under 2 m/s the handlebars steer it as a bicycle, and from there to 6 m/s it goes from one to the other. It speeds up at 3.4 m/s² (the car, 2.2), reaches 150 km/h, and is pushed backwards at walking pace.
+  - **Its camera** is at 1.45 m. The head takes 55% of the lean, swings in with it and looks a little into the bend; the bike on the screen takes the rest. It dips a little on the brakes. `scene/eye.ts` shares the eyes' height with what works out the road's height from the camera's (rain, wet reflections).
+  - One round headlight instead of two, and a body of 2.1 × 0.8 m for collisions and for the other cars.
+  - Not yet: getting off, pushing it on foot and going into a garage.
 - **Traffic** (`src/ts/traffic/`, 2026-12-26): a few other cars, for company and not as a challenge. Driving, one meets some 3 to 7 a minute.
   - **Network** (`network.ts`): the streets as lanes between junctions, and a curve across each junction from one lane to the next, worked out the first time a car needs them. A lane ends short of the streets it meets, farther back where they cross at a slant.
   - **Driving** (`sim.ts`, no three.js, tested for hours of traffic on Lowlight: no car touches another or runs a red). Each driver keeps the right-hand lane, holds 72–95% of the limit, slows for bends, picks a way out at random at each junction (main roads and straight on more often, never back) and keeps its distance with the Intelligent Driver Model (Treiber, 2000). They obey the traffic lights' own cycle. A junction is asked for when it is time to brake for it and granted if no car crossing it is in the way and the street after it has room, so there is no gridlock, with or without lights.
@@ -458,8 +463,10 @@ It then carves the ground along every road (below), lakes and rivers.
   - the light of the street lamps falls into the cabin (`cockpit/light.ts`): a soft cyan spot, blended with `screen`, lights the top of the dashboard when a lamp is ahead and slides down over the wheel as the car passes under it; left lamps light the left of the cabin. For a sense of volume it is weighed by how light each part of the drawing is (a luminance mask of the art, lifted ×3.2, made once at load; the wheel, drawn over it, has its own mask inside the turning wheel, lit as bright as the spot is at its hub), so raised, lit edges catch it and recesses stay dark, and never the windows. The wheel and the spot are HTML layers over the SVG in its frame, moved by CSS transforms: until 2026-12-16 they were SVG (an SVG mask with a filter), redrawn every frame, which cost more than the 3D view itself. A moving shadow of the wheel on the dashboard was tried and dropped (2026-12-16): it looked off;
   - the gauges are backlit: a faint green glow over each dial, and the needles glow.
 
+- **The motorcycle's handlebars** (`cockpit/handlebars.ts`, `HANDLEBARS`): tank, bars, gloves, a round 0–180 km/h clock and bar-end mirrors, a naked bike of our own with no brand. A **provisional** vector drawing in `index.html`, until its art is made with Nano Banana. It lies in the same 1376×768 frame, inside `#cockpit`, which shows one or the other (class `riding`). The bike leans about a point under the screen and the bars turn on the steering head (688, 640), by CSS transforms; the metal's edges are a layer of their own that lights up under the street lamps, with the same light as the cabin's spot.
+
 ### 5.6 Minimap
-- **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`). A click or a tap on it opens the big map. On a touchscreen the thumbs hold both bottom corners, so it moves to the top right and shrinks to about a fifth of the screen's width in portrait or a quarter of its height sideways. (Until 2026-12-23 it stayed at the bottom on phones, just left of the pedals; in portrait it grew over the steering buttons, and it let taps through, so it never opened the big map.)
+- **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`). On the motorcycle it goes to the upper right corner, out of the way of the right hand. A click or a tap on it opens the big map. On a touchscreen the thumbs hold both bottom corners, so it moves to the top right and shrinks to about a fifth of the screen's width in portrait or a quarter of its height sideways. (Until 2026-12-23 it stayed at the bottom on phones, just left of the pedals; in portrait it grew over the steering buttons, and it let taps through, so it never opened the big map.)
 - **What:** streets, parks and water within 200 m, heading up around the car in the middle. N, E, S and W sit on the ring, turning with the map (N in red), so the player knows which way the city lies. The speed-limit sign sits on its rim; under it, the district the car is in (small, cyan, from `districts` in `city.json`; nothing in the countryside) and the current street name under it.
 - **Big map and fast travel** (`ui/bigmap.ts`): `N`, the panel's *Map* button or a click on the minimap opens the whole city, north up, with its districts, coves (at their piers) and landmarks named (`places` in `city.json`) and the car as a red arrow; the game pauses while it is open. Clicking a name, or any street, travels there behind a fade, onto the nearest street, stopped. `N` or `Esc` closes it.
 - **Why:** the cockpit is now a 1980s Japanese sedan (2026-12-16, §5.5), which has no touchscreen. The modern car screen with its Map and Music tabs is gone.
@@ -476,6 +483,7 @@ A loading screen (the city's name, a progress bar and the step being built) cove
 | On-screen arrows (touch screens) | ◀ ▶ bottom left, ▲ ▼ bottom right; several fingers at once |
 | Gamepad | left stick or d-pad steer · right trigger accelerate · left trigger brake, then reverse |
 | Space | Pause |
+| V | Car or motorcycle (also the panel's *Motorcycle* button) |
 | L | Rain: start a shower now, or end the current one |
 | N or a click on the minimap | Big map: click a place or a street to travel there; N or Esc closes it |
 | H or tap on the scene | Show / hide the panel |
@@ -586,6 +594,11 @@ The city is still a `city.json` (§4.3), so every game system works unchanged. S
    - **Neon district** (done, `props/neon.ts`; `signs` and `garlands` in `city.json`): blade signs out of most facades, a generic English word written top to bottom (BAR, HOTEL, KARAOKE…, no brands), readable from both sides along the street, with a pool of light on the sidewalk and a streak on the wet road; lit panels on the roofs of the taller buildings, facing the street; about one sign in eight fails now and then (off for a beat, a stutter), on the game clock; strings of bulbs across the narrow streets, hung between facades. Downtown gets a few blades and roof signs too. The words are drawn at load time into a canvas atlas (one cell per word), one instanced draw call per kind of sign.
    - **Beaches and coves** (done, `gen/coast.ts`, `props/boats.ts`): the skeleton's `beach` lines are snapped to the coast and become sand `width` meters inland (`beach` in `city.json`), where nothing is built and no local street runs; its `pier` lines become footbridges over the water (`foot` with `bridge`), with lanterns along both railings. Small fishing boats are moored along each pier and a few lie at anchor off its end (`boats`): dark hulls with lit cabin windows and a masthead light, rocking on the swell, every light streaking on the water. Lowlight has a beach and a pier at each of its three coves.
    - **Elevation:** designed in §4.6 (2026-12-16), built in the steps listed there (step 1, the ground, on 2026-12-16). The railway (ballast and catenary, level crossings with barriers, trains running) comes after it, so it is laid on the terrain.
+
+### Phase M · Motorcycle
+1. Handling, lean, camera and a provisional handlebars drawing, chosen with `V` (done 2026-12-29, §5.4 and §5.5).
+2. Final art: tank, handlebars, clock and gloves with Nano Banana (§6).
+3. Later: get off it, push it on foot, go into a garage.
 
 ### Phase 5 · Final look
 Frozen (2026-12-02) while Phase D was under way; the wet road was taken out of it on 2026-12-14, for the retro look.

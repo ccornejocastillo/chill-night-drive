@@ -14,7 +14,8 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
  */
 export class Cockpit {
   private readonly svg: SVGSVGElement;
-  private readonly frameEl: HTMLElement;
+  /** The cabin's frame and the motorcycle's. */
+  private readonly frames: HTMLElement[];
   private readonly wheelEl: HTMLElement;
   private readonly speedoEl: SVGElement;
   private overLimit = false;
@@ -36,7 +37,7 @@ export class Cockpit {
       return found;
     };
     this.svg = q<SVGSVGElement>('svg');
-    this.frameEl = q<HTMLElement>('.frame');
+    this.frames = [...el.querySelectorAll<HTMLElement>('.frame')];
     this.wheelEl = q<HTMLElement>('.wheel');
     this.speedoEl = q<SVGElement>('#speedo');
     this.tachoEl = q<SVGElement>('#tacho');
@@ -66,7 +67,7 @@ export class Cockpit {
     // the HTML frame follows the SVG's viewBox: its scale and offset inside the overlay
     const m = this.svg.getScreenCTM();
     const box = this.el.getBoundingClientRect();
-    if (m) this.frameEl.style.transform = `translate(${(m.e - box.left).toFixed(1)}px, ${(m.f - box.top).toFixed(1)}px) scale(${m.a.toFixed(5)})`;
+    if (m) for (const frame of this.frames) frame.style.transform = `translate(${(m.e - box.left).toFixed(1)}px, ${(m.f - box.top).toFixed(1)}px) scale(${m.a.toFixed(5)})`;
   }
 
   /** Client rect of a box given in cockpit-frame coordinates (1376×768), e.g. the painted screen. */

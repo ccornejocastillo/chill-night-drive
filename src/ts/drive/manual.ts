@@ -1,16 +1,17 @@
 import * as THREE from 'three';
-import { CAR, DRIVE } from '../config';
+import { CAR, DRIVE, MOTORCYCLE, type VehicleName, VEHICLES } from '../config';
 import { Surface } from '../city/surface';
 import { Terrain } from '../city/terrain';
 import { ELEVATED, type Road } from '../types';
 import { Car, type CarBounds, type CarInput } from './car';
+import { Motorcycle } from './motorcycle';
 import { DECKS } from './obstacles';
 import { Ride } from './ride';
 import type { RoadFinder } from './roads';
 
 /**
- * The player drives (Phase D.2): the car follows the input, goes anywhere but through
- * obstacles (Phase D.5) and reads the speed limit and street name from the nearest road.
+ * The player drives (Phase D.2): the car (or the motorcycle) follows the input, goes anywhere but
+ * through obstacles (Phase D.5) and reads the speed limit and street name from the nearest road.
  */
 export class ManualPilot {
   readonly car: Car;
@@ -19,6 +20,8 @@ export class ManualPilot {
   private roll = 0;
   /** How hard the last hit was, 0–1, fading away; nods the camera. */
   private jolt = 0;
+  /** Speeding up or braking, m/s², smoothed; pitches the camera. */
+  private push = 0;
   private readonly look = new THREE.Vector3();
   private readonly ride: Ride;
 
@@ -30,9 +33,10 @@ export class ManualPilot {
     private readonly finder: RoadFinder,
     private readonly surface = new Surface(Terrain.flat),
     private readonly level: { y: number } = { y: NaN },
+    readonly vehicle: VehicleName = 'car',
   ) {
-    this.car = new Car(start.x, start.z, start.heading);
-    this.ride = new Ride(surface);
+    this.car = vehicle === 'motorcycle' ? new Motorcycle(start.x, start.z, start.heading) : new Car(start.x, start.z, start.heading);
+    this.ride = new Ride(surface, VEHICLES[vehicle]);
   }
 
   /** Whether the car is up on an elevated deck (true), under one (false), or neither (null: where a deck meets the ground). */
@@ -47,7 +51,17 @@ export class ManualPilot {
   }
 
   get steer(): number {
-    return this.car.wheel;
+    return this.car instanceof Motorcycle ? this.car.bars : this.car.wheel;
+  }
+
+  /** The eyes' height over the road, meters: lower as the motorcycle leans. */
+  get eyeHeight(): number {
+    return VEHICLES[this.vehicle].eyeHeight * Math.cos(this.lean * MOTORCYCLE.lean.head);
+  }
+
+  /** How far the motorcycle leans, radians (positive = right); a car does not. */
+  get lean(): number {
+    return this.car instanceof Motorcycle ? this.car.lean : 0;
   }
 
   get limit(): number {
@@ -55,7 +69,9 @@ export class ManualPilot {
   }
 
   update(dt: number) {
+    const before = this.car.speed;
     this.car.step(dt, { ...this.input(), limit: this.limit / 3.6 }, this.bounds);
+    if (dt > 0) this.push += ((this.car.speed - before) / dt - this.push) * Math.min(1, dt * 4);
     // a slope takes or gives a little speed (not at a standstill: the car does not roll away)
     if (Math.abs(this.car.speed) > 0.5) this.car.speed -= 9.8 * DRIVE.gravity * this.ride.grade(this.car.x, this.car.z, this.car.heading) * dt;
     // the road for the speed limit and the name: on a deck, the deck, not the street under it
@@ -68,22 +84,36 @@ export class ManualPilot {
     }
   }
 
-  /** The camera at the driver's seat, looking ahead, leaning a little with the sideways push. */
+  /**
+   * The camera at the driver's seat, looking ahead. In the car it leans out a little with the
+   * sideways push. On the motorcycle it leans in with the bike, by the share the rider's head takes
+   * (the head also swings in and comes down), and looks into the bend.
+   */
   placeCamera(camera: THREE.PerspectiveCamera, dt: number) {
     const { x, z, heading } = this.car;
+    const { handling, eyeHeight, dip } = VEHICLES[this.vehicle];
+    const head = this.lean * MOTORCYCLE.lean.head;
     const fx = Math.cos(heading);
     const fz = Math.sin(heading);
     // left of travel is (fz, -fx)
-    const sx = x + fz * CAR.seatOffset;
-    const sz = z - fx * CAR.seatOffset;
-    const { eye, look } = this.ride.place(sx, sz, sx + fx * 16, sz + fz * 16, dt);
+    const left = handling.seatOffset - Math.sin(head) * eyeHeight;
+    const sx = x + fz * left;
+    const sz = z - fx * left;
+    const gaze = heading + this.lean * MOTORCYCLE.lean.look;
+    const [lx, lz] = [sx + Math.cos(gaze) * 16, sz + Math.sin(gaze) * 16];
+    const { eye, look } = this.ride.place(sx, sz, lx, lz, dt);
     this.level.y = this.ride.level;
-    camera.position.set(sx, eye, sz);
-    this.look.set(sx + fx * 16, look, sz + fz * 16);
+    const down = (1 - Math.cos(head)) * eyeHeight;
+    camera.position.set(sx, eye - down, sz);
+    this.look.set(lx, look - down, lz);
     camera.lookAt(this.look);
-    const target = Math.max(-DRIVE.maxRoll, Math.min(DRIVE.maxRoll, (this.car.lateral / 9.8) * 0.12));
-    this.roll += (target - this.roll) * Math.min(1, dt * 2.5);
+    if (this.vehicle === 'motorcycle') this.roll = -head;
+    else {
+      const target = Math.max(-DRIVE.maxRoll, Math.min(DRIVE.maxRoll, (this.car.lateral / 9.8) * 0.12));
+      this.roll += (target - this.roll) * Math.min(1, dt * 2.5);
+    }
     camera.rotateZ(this.roll);
+    if (dip) camera.rotateX(this.push * dip);
     if (this.jolt > 0.001) {
       camera.rotateX(-this.jolt * CAR.jolt);
       this.jolt *= Math.exp(-dt * CAR.joltFade);

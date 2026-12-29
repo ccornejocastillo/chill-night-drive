@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { CAMERA, RELIEF, WET } from '../config';
+import { RELIEF, WET } from '../config';
+import { eye } from '../scene/eye';
 import { RELIEF_GLSL, reliefUniform } from '../city/relief';
 import { WETNESS, wetness } from '../city/wetness';
 
@@ -133,7 +134,6 @@ export class Streaks {
       uniforms: THREE.UniformsUtils.merge([
         THREE.UniformsLib.fog,
         {
-          eye: { value: CAMERA.eyeHeight },
           follow: { value: onWater ? 0 : 1 },
           viewLayer: { value: 0 },
           width: { value: width },
@@ -151,6 +151,7 @@ export class Streaks {
       blending: THREE.AdditiveBlending,
     });
     // shared, not copied: set once a frame for every street (city/wetness.ts)
+    material.uniforms.eye = eye;
     material.uniforms.wetness = wetness;
     material.uniforms.relief = reliefUniform();
     this.mesh = new THREE.Mesh(this.geometry, material);
