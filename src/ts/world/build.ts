@@ -1,5 +1,7 @@
 import type * as THREE from 'three';
 import { createBuildings } from '../city/buildings';
+import { isCountryHouse } from '../city/countryHouse';
+import { createCountryHouses } from '../city/countryHouses';
 import { ChannelMask, createChannels } from '../city/channels';
 import { createBridges, createParksAndWater, createSeawalls, createSidewalks, seawallFootprints, waterMaterial } from '../city/ground';
 import { maskArea, roadMask } from '../city/mask';
@@ -171,7 +173,9 @@ export async function buildWorld(
   await progress('Raising the buildings', 0.75);
   const signs = city.signs ?? [];
   const anyRoad = new RoadFinder(city.roads);
-  const buildings = createBuildings(city.blds, terrain, signs, (x, z, reach) => anyRoad.onRoad(x, z, reach));
+  const houses = city.blds.filter((b) => isCountryHouse(b, open));
+  scene.add(createCountryHouses(houses, terrain, (x, z) => anyRoad.distance(x, z, 60)));
+  const buildings = createBuildings(city.blds.filter((b) => !houses.includes(b)), terrain, signs, (x, z, reach) => anyRoad.onRoad(x, z, reach));
   scene.add(buildings.group);
   scene.add(createWindowStreaks(buildings.windows, WET.windows, sidewalk));
   const { lobby, floors } = WET.lobbies;
