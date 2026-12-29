@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HEADLIGHTS, RELIEF, VEHICLES, type VehicleSpec } from '../config';
+import { HEADLIGHTS, RELIEF, ROADS, VEHICLES, type VehicleSpec } from '../config';
 import { RELIEF_GLSL, reliefUniform } from '../city/relief';
 import { wetness } from '../city/wetness';
 import { SIDEWALK_REACH, type Surface } from '../city/surface';
@@ -42,13 +42,13 @@ const VERTEX = /* glsl */ `
 attribute vec2 aBeam;
 attribute float aLit;
 varying vec2 vBeam;
-varying vec2 vWorld;
+varying vec3 vWorld;
 varying float vLit;
 #include <fog_pars_vertex>
 void main() {
   vBeam = aBeam;
   vLit = aLit;
-  vWorld = position.xz;
+  vWorld = position;
   // the positions are already in the world: the sheet is laid on the street every frame
   vec4 mvPosition = viewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -65,8 +65,10 @@ uniform float range;
 uniform float lampSide;
 uniform vec2 spread;
 varying vec2 vBeam;
-varying vec2 vWorld;
+varying vec3 vWorld;
 varying float vLit;
+uniform vec4 floorAt;
+uniform vec3 floorSize;
 #include <fog_pars_fragment>
 /** One lamp's light at s meters to the side of its axis, d meters ahead: a bright core in a wide, dim skirt. */
 float lamp(float s, float d) {
@@ -82,8 +84,15 @@ void main() {
   beam *= smoothstep(0.0, 5.0, d) / (1.0 + d * d / 260.0) * (1.0 - smoothstep(0.45, 1.0, d / range));
   // the light skims the street, so its relief shows: what climbs away from the car faces the lamps;
   // it stays put in the world, and averages out far away
-  vec3 street = reliefAt(vWorld);
-  float face = 1.0 + (dot(street.xy, normalize(vWorld - nose)) * ${RELIEF.headlights.slope.toFixed(2)} + street.z * ${RELIEF.headlights.tone.toFixed(2)}) * mix(1.0, ${RELIEF.soaked.toFixed(2)}, wetness);
+  // (it is read where the street itself is seen, under the sheet: read on the sheet, it slid over the street as the car moved)
+  vec2 at = vWorld.xz + (vWorld.xz - cameraPosition.xz) * ${(HEADLIGHTS.height - ROADS.height).toFixed(2)} / max(cameraPosition.y - vWorld.y, 0.3);
+  vec3 street = reliefAt(at);
+  // a smooth floor has none
+  vec2 q = at - floorAt.xy;
+  float u = abs(q.x * floorAt.w - q.y * floorAt.z);
+  float v = dot(q, floorAt.zw);
+  street *= clamp(max(u - floorSize.x, max(floorSize.y - v, v - floorSize.z)) * 4.0, 0.0, 1.0);
+  float face = 1.0 + (dot(street.xy, normalize(at - nose)) * ${RELIEF.headlights.slope.toFixed(2)} + street.z * ${RELIEF.headlights.tone.toFixed(2)}) * mix(1.0, ${RELIEF.soaked.toFixed(2)}, wetness);
   gl_FragColor = vec4(color * gain * beam * max(face, 0.0) * vLit, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -139,6 +148,8 @@ export class Headlights {
           range: { value: range },
           lampSide: { value: 0 },
           spread: { value: new THREE.Vector2(...HEADLIGHTS.spread) },
+          floorAt: { value: new THREE.Vector4(0, 0, 0, 1) },
+          floorSize: { value: new THREE.Vector3(-1, 1, -1) },
         },
       ]),
       vertexShader: VERTEX,
@@ -165,6 +176,13 @@ export class Headlights {
     lampSide.value = lamps.side;
     this.nose = lamps.nose;
     this.laid = [NaN, NaN, NaN, NaN];
+  }
+
+  /** A smooth floor, which shows none of the street's relief: its middle, the way it faces (a unit vector), half its width, and from where to where it goes that way. */
+  smooth(x: number, z: number, fx: number, fz: number, half: number, from: number, to: number) {
+    const { floorAt, floorSize } = this.mesh.material.uniforms;
+    (floorAt.value as THREE.Vector4).set(x, z, fx, fz);
+    (floorSize.value as THREE.Vector3).set(half, from, to);
   }
 
   /**

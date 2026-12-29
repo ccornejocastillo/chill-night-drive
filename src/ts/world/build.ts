@@ -187,6 +187,7 @@ export async function buildWorld(
   await progress('Raising the buildings', 0.75);
   const workshop = garage ? createGarage(garage, terrain) : null;
   if (workshop) scene.add(workshop.group);
+  if (garage) headlights.smooth(garage.x, garage.z, garage.fx, garage.fz, GARAGE.width / 2, -GARAGE.depth / 2, GARAGE.depth / 2 + garage.apron);
   const signs = city.signs ?? [];
   const anyRoad = new RoadFinder(city.roads);
   scene.add(createHouses(city.blds.filter(isHouse), (b) => open(...centerOf(b[1])) > 0, terrain, (x, z) => anyRoad.distance(x, z, 60)));
