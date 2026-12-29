@@ -802,6 +802,8 @@ export const BIGMAP = {
   pickRadius: 26,
   clickReach: 120,
   placeReach: 400,
+  /** The avenues' names: the letters' size and the space between them, px. */
+  avenues: { size: 11, spacing: 0.6 },
   colors: {
     land: '#141a24',
     water: '#123a6b',
@@ -809,6 +811,7 @@ export const BIGMAP = {
     beach: '#8c7a52',
     street: '#3a4a60',
     main: '#9fb3cc',
+    avenue: '#c3d3e8',
     pier: '#b08a60',
     label: '#e8f2ff',
     landmark: '#9fe0b0',
