@@ -43,8 +43,9 @@ function needs(height: Height, ax: number, az: number, bx: number, bz: number): 
  * on that edge alone, and it is split at its midpoint, so two triangles sharing an edge always cut it
  * the same way: no hairline cracks open between them. Vertical faces (walls) split along their
  * length and stay vertical. Returns `positions` itself, unchanged, when `height` is null (a flat city).
+ * Without `lift` it only splits them: y stays as it was (and may be anything that runs evenly over each triangle).
  */
-export function drape(positions: number[], height: Height | null): number[] {
+export function drape(positions: number[], height: Height | null, lift = true): number[] {
   if (!height) return positions;
   const out: number[] = [];
   const stack: { t: number[]; depth: number }[] = [];
@@ -65,7 +66,7 @@ export function drape(positions: number[], height: Height | null): number[] {
         }
       }
       if (worst < 0) {
-        for (let v = 0; v < 9; v += 3) out.push(t[v], t[v + 1] + height(t[v], t[v + 2]), t[v + 2]);
+        for (let v = 0; v < 9; v += 3) out.push(t[v], t[v + 1] + (lift ? height(t[v], t[v + 2]) : 0), t[v + 2]);
         continue;
       }
       const a = worst * 3;

@@ -43,6 +43,21 @@ describe('drape', () => {
   });
 });
 
+describe('drape without lift', () => {
+  it('splits the same triangles in the same places, and leaves y alone', () => {
+    const hill = (x: number) => Math.max(0, x - 20);
+    // y runs from -1 on one side to 1 on the other
+    const band = [0, -1, 0, 0, 1, 2, 60, -1, 0, 60, -1, 0, 0, 1, 2, 60, 1, 2];
+    const [lifted, cut] = [drape(band, hill), drape(band, hill, false)];
+    expect(cut.length).toBe(lifted.length);
+    expect(cut.length).toBeGreaterThan(band.length);
+    for (let i = 0; i < cut.length; i += 3) {
+      expect([cut[i], cut[i + 2]]).toEqual([lifted[i], lifted[i + 2]]);
+      expect(cut[i + 1]).toBeCloseTo(cut[i + 2] - 1);
+    }
+  });
+});
+
 describe('drape between neighbours', () => {
   it('cuts a shared edge the same way on both sides (no cracks)', () => {
     // a quad as two triangles sharing the diagonal (0,0)–(30,8); the ground bends only near one corner
