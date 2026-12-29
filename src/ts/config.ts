@@ -194,6 +194,31 @@ export const HOUSES = {
   tile: 100,
 };
 
+/**
+ * The player's garage, where the game starts (props/garageSite.ts, props/garage.ts), meters: beside `street`,
+ * on the side of the point `near`, its door to the road over a slab `apron` m long. The vehicle stands `inside`
+ * m behind the door, `bay` m to one side; the vehicle not chosen waits under a cover in the other. The land across the road is kept
+ * free of trees for `view` m. `lamp` is the color of the light inside: rosier than it looks, as the grading
+ * turns everything from orange to yellow cyan.
+ */
+export const GARAGE = {
+  street: 'River Road',
+  near: [1001, 1330] as [number, number],
+  width: 9.4,
+  depth: 10,
+  height: 3.15,
+  wall: 0.16,
+  door: 7.6,
+  lintel: 2.7,
+  apron: 6,
+  inside: 6.5,
+  bay: 1.95,
+  view: 260,
+  lamp: [1, 0.66, 0.77] as [number, number, number],
+  /** The house beside it: how far its middle is to the side and its front behind the garage's, its sizes and its height (two floors). */
+  house: { side: 16.5, behind: 1.5, width: 11.5, depth: 8.5, height: 6.6 },
+};
+
 /** Facades of the neon district's buildings (city/shophouse.ts). Shares are of the buildings, or of their bays, facing a street. */
 export const SHOPHOUSES = {
   /** A front is about this wide, meters: a wall takes as many as fit it. */
@@ -287,6 +312,8 @@ export const ROADS = {
   junctionMargin: 1.5,
   /** Lane markings fade into the asphalt between these distances from the camera, meters. */
   paintFade: [25, 80] as [number, number],
+  /** A lane line is drawn on a band this many times as wide, for its edges to blend (city/roads.ts). */
+  lineBand: 7,
   /** Lane paint, just bright enough for the bloom to start: it glows where the headlights add to it. */
   white: 0x9ea9b4,
   yellow: 0xc2a84c,

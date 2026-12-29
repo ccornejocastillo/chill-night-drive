@@ -159,7 +159,9 @@ async function load() {
   const city = await loadCity('lowlight');
   const built = await buildWorld(city, stage.scene, stage.ground, (label, done) => loading.step(label, done));
   minimap = new Minimap($('minimap'), city);
-  bigMap = new BigMap($('bigmap'), city);
+  if (built.garage) rain.shelter(built.garage);
+  // the garage is on the map too, to go back to
+  bigMap = new BigMap($('bigmap'), built.garage ? { ...city, places: [...(city.places ?? []), ['Garage', built.garage.x, built.garage.z, 'landmark']] } : city);
   bigMap.onClose = () => {
     if (!session) return;
     session.paused = pausedBeforeMap;
@@ -223,6 +225,7 @@ function dress(w: World, vehicle: VehicleName) {
   document.body.classList.toggle('riding', vehicle === 'motorcycle');
   hud.setRiding(vehicle === 'motorcycle');
   w.headlights.fit(VEHICLES[vehicle]);
+  w.ride(vehicle);
 }
 
 /** Puts the world in step with the car: camera, vehicle, minimap, traffic lights, lamps and failing neon signs. */

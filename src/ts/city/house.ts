@@ -41,8 +41,8 @@ export function isHouse([, flat, kind]: Building): boolean {
 
 export const centerOf = (f: Flat): [number, number] => [(f[0] + f[2] + f[4] + f[6]) / 4, (f[1] + f[3] + f[5] + f[7]) / 4];
 
-/** A frame standing on the house's middle: x to the right along a side, y up, z out of that side, half as wide (`a`) and as deep (`b`) as the house. */
-class Frame {
+/** A frame standing on a building's middle: x to the right along a side, y up, z out of that side, half as wide (`a`) and as deep (`b`) as the building. */
+export class Frame {
   private readonly rx: number;
   private readonly rz: number;
   constructor(

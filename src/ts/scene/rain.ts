@@ -18,6 +18,9 @@ uniform vec2 ahead;
 uniform float lit;
 uniform float reach;
 uniform float eye;
+// a roof: its middle (x, z), the way it faces, half its width and its depth, and its height (none: 0 wide)
+uniform vec4 roof;
+uniform vec3 roofSize;
 varying float vTop;
 varying float vFade;
 varying float vLit;
@@ -42,6 +45,12 @@ void main() {
   vFade = (1.0 - smoothstep(0.7, 1.0, max(q.x, q.z))) * (1.0 - smoothstep(0.8, 1.0, (p.y - center.y) / box.y));
   // none within arm's reach: inside the car, or on the rider's eyes
   if (distance(p, cameraPosition) < 1.6) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  // nor under a roof
+  vec2 under = p.xz - roof.xy;
+  if (abs(under.x * roof.w - under.y * roof.z) < roofSize.x && abs(dot(under, roof.zw)) < roofSize.y && p.y < roofSize.z) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
@@ -111,6 +120,8 @@ export class Rain {
           ahead: { value: new THREE.Vector2(1, 0) },
           lit: { value: RAIN.lit },
           reach: { value: RAIN.reach },
+          roof: { value: new THREE.Vector4(0, 0, 1, 0) },
+          roofSize: { value: new THREE.Vector3() },
         },
       ]),
       vertexShader: VERTEX,
@@ -125,6 +136,12 @@ export class Rain {
     this.mesh = new THREE.LineSegments(geometry, this.material);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
+  }
+
+  /** Keeps the rain out from under a roof: its middle, the way it faces (a unit vector), its sizes and the height of its eaves. */
+  shelter(r: { x: number; z: number; fx: number; fz: number; width: number; depth: number; top: number }) {
+    (this.material.uniforms.roof.value as THREE.Vector4).set(r.x, r.z, r.fx, r.fz);
+    (this.material.uniforms.roofSize.value as THREE.Vector3).set(r.width / 2, r.depth / 2, r.top);
   }
 
   /** `time` is the game clock, so the rain stops when the game is paused; `intensity` 0–1. */
