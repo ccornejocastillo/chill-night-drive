@@ -463,7 +463,12 @@ It then carves the ground along every road (below), lakes and rivers.
   - the light of the street lamps falls into the cabin (`cockpit/light.ts`): a soft cyan spot, blended with `screen`, lights the top of the dashboard when a lamp is ahead and slides down over the wheel as the car passes under it; left lamps light the left of the cabin. For a sense of volume it is weighed by how light each part of the drawing is (a luminance mask of the art, lifted ×3.2, made once at load; the wheel, drawn over it, has its own mask inside the turning wheel, lit as bright as the spot is at its hub), so raised, lit edges catch it and recesses stay dark, and never the windows. The wheel and the spot are HTML layers over the SVG in its frame, moved by CSS transforms: until 2026-12-16 they were SVG (an SVG mask with a filter), redrawn every frame, which cost more than the 3D view itself. A moving shadow of the wheel on the dashboard was tried and dropped (2026-12-16): it looked off;
   - the gauges are backlit: a faint green glow over each dial, and the needles glow.
 
-- **The motorcycle's handlebars** (`cockpit/handlebars.ts`, `HANDLEBARS`): tank, bars, gloves, a round 0–180 km/h clock and bar-end mirrors, a naked bike of our own with no brand. A **provisional** vector drawing in `index.html`, until its art is made with Nano Banana. It lies in the same 1376×768 frame, inside `#cockpit`, which shows one or the other (class `riding`). The bike leans about a point under the screen and the bars turn on the steering head (688, 640), by CSS transforms; the metal's edges are a layer of their own that lights up under the street lamps, with the same light as the cabin's spot.
+- **The motorcycle's handlebars** (`cockpit/handlebars.ts`, `HANDLEBARS`; final art 2026-12-29): a café racer of our own, with no brand, in two Nano Banana images on chroma green: `handlebars.webp` (bars, clamps, headlight shell, gloves and sleeves, with the mirrors' glass in magenta) and `tank.webp`.
+  - **Prepared** with `key_asset.py` (`--screen` for the mirrors) and the cabin's night tint. The sleeves were carried on 100 px past each side, so a lean does not show where the drawing ends, and the steering head was cut out of the tank's image, since the handlebars' has it.
+  - **Placed** in the same 1376×768 frame, inside `#cockpit`, which shows one cockpit or the other (class `riding`): the clock at (688, 506), and the tank over the handlebars, so its edge covers the open end of the steering head whatever the bars do.
+  - **Drawn by the game over them:** the clock's marks and numbers (0–180 km/h; its face was asked for empty, as Nano Banana gets numbers wrong), the needle, and in both mirrors a dim street with receding lights.
+  - **Moved** by CSS transforms: the bike leans about a point under the screen, and the bars turn on the steering head (688, 590).
+  - **Lit** by the street lamps like the cabin: a glint on each drawing, weighed by how light its parts are (`cockpit/mask.ts`, shared with the car).
 
 ### 5.6 Minimap
 - **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`). On the motorcycle it goes to the upper right corner, out of the way of the right hand. A click or a tap on it opens the big map. On a touchscreen the thumbs hold both bottom corners, so it moves to the top right and shrinks to about a fifth of the screen's width in portrait or a quarter of its height sideways. (Until 2026-12-23 it stayed at the bottom on phones, just left of the pedals; in portrait it grew over the steering buttons, and it let taps through, so it never opened the big map.)
@@ -596,8 +601,8 @@ The city is still a `city.json` (§4.3), so every game system works unchanged. S
    - **Elevation:** designed in §4.6 (2026-12-16), built in the steps listed there (step 1, the ground, on 2026-12-16). The railway (ballast and catenary, level crossings with barriers, trains running) comes after it, so it is laid on the terrain.
 
 ### Phase M · Motorcycle
-1. Handling, lean, camera and a provisional handlebars drawing, chosen with `V` (done 2026-12-29, §5.4 and §5.5).
-2. Final art: tank, handlebars, clock and gloves with Nano Banana (§6).
+1. Handling, lean, camera and a provisional drawing, chosen with `V` (done 2026-12-29, §5.4).
+2. Final art: a café racer's tank, handlebars, clock and gloves with Nano Banana (done 2026-12-29, §5.5).
 3. Later: get off it, push it on foot, go into a garage.
 
 ### Phase 5 · Final look
