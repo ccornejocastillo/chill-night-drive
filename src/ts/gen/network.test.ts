@@ -41,6 +41,45 @@ describe('Network', () => {
     expect(names.filter((n) => n === 'Street').length).toBe(1);
   });
 
+  it('takes away the local streets that meet a roundabout', () => {
+    const net = new Network();
+    net.addLine([[0, 0], [40, 0], [40, 40], [0, 40], [0, 0]], { ...avenue, roundabout: true });
+    net.addLine([[200, 0], [40, 0]], avenue);
+    net.addLine([[40, 40], [120, 40], [200, 40]], local());
+    net.clearRoundabouts();
+    expect(net.liveEdges.filter((e) => net.ways[e.way].rank === 0).length).toBe(1);
+    expect(net.liveEdges.length).toBe(6);
+  });
+
+  it('drops a street that comes back to where it started, and keeps one that leads somewhere', () => {
+    const net = new Network();
+    net.addLine([[0, 0], [100, 0], [200, 0], [600, 0]], avenue);
+    net.addLine([[100, 0], [100, 300], [200, 300], [200, 0]], { ...local(), name: 'Hairpin' });
+    net.addLine([[0, 0], [0, 200], [600, 200], [600, 0]], { ...local(), name: 'Through' });
+    // no crossings split: the two streets are only checked on their own
+    net.dropHairpins(170, 2.2);
+    const names = net.polylines().map((l) => net.ways[l.way].name);
+    expect(names).not.toContain('Hairpin');
+    expect(names).toContain('Through');
+  });
+
+  it('bends the corners of local streets, not those of main roads', () => {
+    const net = new Network();
+    net.addLine([[0, 0], [200, 0], [200, 200]], avenue);
+    net.addLine([[0, 0], [0, 200], [200, 200]], local());
+    net.roundCorners(0.6, 32);
+    const [main, street] = ['Avenida', 'Street'].map((n) => net.polylines().find((l) => net.ways[l.way].name === n)!.pts);
+    expect(main).toContainEqual([200, 0]);
+    expect(street).not.toContainEqual([0, 200]);
+    // it still joins the same two junctions, and no longer turns sharply anywhere
+    expect([street[0], street[street.length - 1]].map(String).sort()).toEqual(['0,0', '200,200']);
+    for (let i = 2; i < street.length; i++) {
+      const [a, b, c] = [street[i - 2], street[i - 1], street[i]];
+      const t = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]);
+      expect(Math.abs(Math.atan2(Math.sin(t), Math.cos(t)))).toBeLessThan(0.3);
+    }
+  });
+
   it('keeps only the largest connected piece', () => {
     const net = new Network();
     net.addLine([[0, 0], [100, 0], [100, 100], [0, 0]], avenue);

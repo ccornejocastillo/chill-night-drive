@@ -31,7 +31,8 @@ test('every tall building of the city goes up without gaps, each part inside the
     for (let k = 1; k < parts.length; k++) {
       expect(parts[k].from).toBe(parts[k - 1].to);
       expect(parts[k].to).toBeGreaterThan(parts[k].from);
-      expect(Math.min(...quadSize(parts[k].flat))).toBeGreaterThan(MASSING.minWidth - 0.01);
+      // city.json rounds corners to 10 cm, so a footprint is not an exact rectangle
+      expect(Math.min(...quadSize(parts[k].flat))).toBeGreaterThan(MASSING.minWidth - 0.05);
       for (let c = 0; c < 8; c += 2) expect(inside(parts[k - 1].flat, parts[k].flat[c], parts[k].flat[c + 1])).toBe(true);
     }
     if (parts.length > 1) stepped++;

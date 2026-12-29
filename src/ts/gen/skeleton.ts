@@ -17,6 +17,8 @@ export interface District {
   ring: P[];
   /** Street grid angle, degrees clockwise from east. */
   grid?: number;
+  /** Size of its blocks against the usual ones of its kind (1 when absent): under 1 for a village. */
+  blocks?: number;
 }
 
 /** An elevated road with no street under it (a skyway): it leaves the street network altogether and meets it only at its ends. */
@@ -125,7 +127,7 @@ export function parseSkeleton(json: { properties?: { name?: string }; features: 
         sk.lakeLevels.push(Number(p.level ?? 0));
       } else if (kind === 'plateau') sk.relief.plateaus.push({ name, ring: rings[0], height: Number(p.height ?? 0) });
       else if (DISTRICTS.has(kind))
-        sk.districts.push({ kind: kind as DistrictKind, name, ring: rings[0], grid: typeof p.grid === 'number' ? p.grid : undefined });
+        sk.districts.push({ kind: kind as DistrictKind, name, ring: rings[0], grid: typeof p.grid === 'number' ? p.grid : undefined, ...(p.blocks !== undefined ? { blocks: Number(p.blocks) } : {}) });
       else throw new Error(`skeleton: unknown polygon kind "${kind}" (${name})`);
     } else if (f.geometry.type === 'Point') {
       // an altitude is the third coordinate, as GeoJSON allows
