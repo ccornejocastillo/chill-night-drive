@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GROUND, STREETSCAPE, TERRAIN, TILES } from '../config';
+import { COUNTRY, GROUND, STREETSCAPE, TERRAIN, TILES } from '../config';
 import type { CityData, Flat } from '../types';
 import type { ChannelMask } from './channels';
 import { farCull } from './tiles';
@@ -52,9 +52,9 @@ function terrainMaterial(key: string, extra = ''): THREE.MeshLambertMaterial {
 
 /**
  * The terrain mesh. `mask` cuts the channels out of the near tiles, as it does for the flat ground.
- * Returns the group to add to the scene.
+ * `open` is how much of each point is open country, green with grass (0…1). Returns the group to add to the scene.
  */
-export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMask): THREE.Group {
+export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMask, open: (x: number, z: number) => number = () => 0): THREE.Group {
   const { cols, rows, cell, x0, z0, h } = terrain;
   // per grid point: color, glow and normal
   const color = new Float32Array(cols * rows * 3);
@@ -70,12 +70,14 @@ export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMas
     ...city.beach.map((f) => ({ ...box(f), c: sand, g: sandGlow })),
   ];
   const black = new THREE.Color(0, 0, 0);
+  const grassy = new THREE.Color(COUNTRY.field.color);
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
       const x = x0 + c * cell;
       const z = z0 + r * cell;
-      let col = ground;
+      const green = open(x, z);
+      let col = green > 0 ? ground.clone().lerp(grassy, green) : ground;
       let gl = black;
       for (const a of areas)
         if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inside(x, z, a.f)) {

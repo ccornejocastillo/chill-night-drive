@@ -12,6 +12,8 @@ import { CAR, DRIVE, STRUCTURES, WET } from '../config';
 import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, DECKS, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
+import { createCountry, type Fields } from '../props/country';
+import { countrySites, openCountry } from '../props/countrySites';
 import { createCrossings } from '../props/crossings';
 import { Headlights } from '../props/headlights';
 import { StreetLamps } from '../props/lamps';
@@ -46,6 +48,8 @@ export interface World {
   rooftops: Rooftops;
   /** Boats in the coves and lanterns on the piers. */
   boats: Boats;
+  /** The grass of the open country around the player. */
+  fields: Fields;
   /** The light of the car's headlights on the street. */
   headlights: Headlights;
   /** Where the car starts: the city's start, in the right-hand lane. */
@@ -87,12 +91,13 @@ export async function buildWorld(
   await progress('Shaping the land', 0.15);
   const area = maskArea(city.roads);
   const mask = new ChannelMask(city.rivers, area);
+  const open = openCountry(city);
   // the ground: the terrain mesh on a city with relief (the flat plane then sinks under the sea floor)
   const terrain = Terrain.from(city.terrain);
   mask.cut(ground.material);
   if (!terrain.isFlat) {
     ground.position.y = OUTSIDE;
-    scene.add(createTerrain(terrain, city, mask));
+    scene.add(createTerrain(terrain, city, mask, open));
   }
   await progress('Filling the water', 0.3);
   scene.add(createParksAndWater(city, mask, waterMaterial(true), terrain));
@@ -116,8 +121,14 @@ export async function buildWorld(
   const extent = cityExtent(city.roads, 40);
   const waterOnly = new Obstacles([], extent, undefined, city.water);
   const blocked = (x: number, z: number) => roads.at(x, z) || mask.holeAt(x, z) || !waterOnly.free(x, z, 0.01);
-  const trees = createTrees(city, blocked, terrain);
+  // the countryside: its groves are planted with the city's own trees
+  const built = new Obstacles(city.blds.map((b) => b[1]), extent);
+  const taken = (x: number, z: number) => blocked(x, z) || !built.free(x, z, 1.5);
+  const sites = countrySites(city, taken);
+  const trees = createTrees({ ...city, trees: [...city.trees, ...sites.trees], treeKind: [...city.treeKind, ...(sites.treeKind as CityData['treeKind'])] }, blocked, terrain);
   scene.add(trees.mesh);
+  const country = createCountry(sites, city.roads, surface, terrain, open, taken);
+  scene.add(country.group);
   await progress('Lighting the streets', 0.65);
   // lamps on an elevated deck stand on it; the street under a deck has none where the deck is overhead
   // where a ramp leaves an elevated road the two share a surface: neither puts a lamp in the other's lanes
@@ -194,6 +205,7 @@ export async function buildWorld(
   );
   obstacles.addPoints(trees.trunks, CAR.trunkRadius);
   obstacles.addPoints(signals.poles, CAR.poleRadius);
+  obstacles.addPoints(country.posts, CAR.poleRadius);
   obstacles.addPoints(crossings.posts, CAR.poleRadius);
   obstacles.addPoints(structures.posts, STRUCTURES.pillar.size * 0.75);
   obstacles.addPoints(structures.legs, STRUCTURES.tower.leg * 0.75);
@@ -218,5 +230,5 @@ export async function buildWorld(
     names: city.streetNames,
     surface,
   };
-  return { lamps, signals, traffic, neon, rooftops, boats, headlights, start: startOf(city), drive };
+  return { lamps, signals, traffic, neon, rooftops, boats, fields: country.fields, headlights, start: startOf(city), drive };
 }
