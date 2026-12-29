@@ -33,7 +33,8 @@ void main() {
   vec3 right = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
   vec2 rel = aOffset.xz - cameraPosition.xz;
   // they grow out of the ground as they come near, so none pops in
-  float grown = 1.0 - smoothstep(far * 0.7, far, length(rel));
+  // (and lie down under the vehicle)
+  float grown = (1.0 - smoothstep(far * 0.7, far, length(rel))) * smoothstep(1.3, 2.2, length(rel));
   vec3 world = aOffset + right * (position.x * aPlant.x * (0.4 + 0.6 * grown)) + vec3(0.0, position.y * aPlant.y * grown, 0.0);
   float flip = step(0.5, fract(aPlant.z));
   float picture = floor(aPlant.z);

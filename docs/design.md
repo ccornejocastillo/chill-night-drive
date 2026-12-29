@@ -17,7 +17,7 @@ This document describes what the game is, how it is built, and the order in whic
   - cyan light (windows, street lamps) with red accents (traffic lights, tail lights)
   - red-tinted halos (halation) and coarse grain
   - color, but not garish: saturation only a little above the original
-- **Illustrated interior.** The cockpit is a 2D illustration (generated with Nano Banana) over the 3D scene. Its animated parts are the steering wheel, gauge needles and mirrors. A round minimap sits in a corner of the screen, like in a video game.
+- **From the inside.** The car's cabin and the motorcycle are simple solid models with a dark outline, like a drawing, in the scene (§5.5). The steering, the hands, the gauge needles and the mirrors move. A round minimap sits in a corner of the screen, like in a video game.
 
 ### Principles
 1. Every push leaves the game working.
@@ -31,9 +31,9 @@ This document describes what the game is, how it is built, and the order in whic
    - the renderer asks for the faster GPU (`powerPreference: 'high-performance'`), and a lost WebGL context (a GPU reset) is redrawn once three.js restores it, even while paused
    - matte surfaces (rough 0.8 or more, no metal: ground, terrain, sidewalks, paths, walls, pillars, the bridge deck, boats, and all facades) use `MeshLambertMaterial`, which costs less than `MeshStandardMaterial` and looks the same at night; the wet asphalt and the metal posts keep `MeshStandardMaterial` (2026-12-22; the water and the glass towers since 2026-12-29)
    - adaptive quality (`scene/quality.ts`): no multisampling on old Intel GPUs (HD/UHD Graphics, where Chrome itself reports it as slow). Once a second, the work of a frame (the longer of script time and GPU time, the latter from a timer query, `EXT_disjoint_timer_query_webgl2`) sets the rest:
-     - *dynamic resolution:* the scene is drawn at 100, 90, 80, 70 or 60% of the window's resolution, stepping down at once when the work passes 70% of a frame and back up once the step up (whose cost grows with the pixels) would stay under 55% for 3 s running. The cockpit, the map and the text are HTML and stay sharp. Measured on an Intel HD Graphics 620 at 1600×781: the scene's GPU time went from 7.5 ms at 100% to 4.8 ms at 75%, while the bloom costs under 1 ms;
-     - *frame cap:* 60 fps, dropping to 30 only when 60 cannot be held over 3 s of driving at the lowest resolution (a steady 30 looks better than an uneven 45), and back to 60 once the work would fit in half a 60 fps frame for 3 s running. Without a GPU timer the resolution stays at 100% and the cap drops as before, for good. `?fps=30|60` and `?msaa=0|2|4` force them; `?stats` shows the frame rate, the cap, the multisampling, the drawing buffer's size, the script and GPU time per frame (a timer query, where the browser offers it), the draw calls and triangles, and the GPU; `?scale=0.5…1` draws the scene at that share of the window's resolution `?bloom=0` drops the glow and `?overlays=0` the layers the browser blends over the whole screen (grain, vignette, the cockpit's glints and sweeps), to find what a frame's time goes on
-   - the HTML overlay (cockpit, grain) changes by CSS transforms and opacity only, so the browser moves layers instead of redrawing them every frame
+     - *dynamic resolution:* the scene is drawn at 100, 90, 80, 70 or 60% of the window's resolution, stepping down at once when the work passes 70% of a frame and back up once the step up (whose cost grows with the pixels) would stay under 55% for 3 s running. The map and the text are HTML and stay sharp. Measured on an Intel HD Graphics 620 at 1600×781: the scene's GPU time went from 7.5 ms at 100% to 4.8 ms at 75%, while the bloom costs under 1 ms;
+     - *frame cap:* 60 fps, dropping to 30 only when 60 cannot be held over 3 s of driving at the lowest resolution (a steady 30 looks better than an uneven 45), and back to 60 once the work would fit in half a 60 fps frame for 3 s running. Without a GPU timer the resolution stays at 100% and the cap drops as before, for good. `?fps=30|60` and `?msaa=0|2|4` force them; `?stats` shows the frame rate, the cap, the multisampling, the drawing buffer's size, the script and GPU time per frame (a timer query, where the browser offers it), the draw calls and triangles, and the GPU; `?scale=0.5…1` draws the scene at that share of the window's resolution `?bloom=0` drops the glow and `?overlays=0` the layers the browser blends over the whole screen (grain, vignette), to find what a frame's time goes on
+   - the HTML overlay (grain) changes by CSS transforms and opacity only, so the browser moves layers instead of redrawing them every frame
 
 ---
 
@@ -45,7 +45,7 @@ This document describes what the game is, how it is built, and the order in whic
 | Language | TypeScript | `strict` mode from the first commit. esbuild compiles it; `tsc --noEmit` checks types (locally and in CI). Three.js types come from `@types/three`, pinned to the same release as `three`. |
 | Build | esbuild (devDependency, pinned) | Bundles `src/ts/main.ts` and its imports into `dist/assets/js/main.js`, and `src/css/main.css` (with its `@import`s) into `dist/assets/css/main.css`, minified with sourcemaps. Copies `index.html`, `assets/` and `data/` as-is. |
 | Deploy | GitHub Actions → GitHub Pages | `npm ci` → `npm run build` → upload `dist/` → `deploy-pages`. Pages source: **GitHub Actions**. |
-| Cockpit | SVG overlay (`viewBox 0 0 1376 768`, `preserveAspectRatio="xMidYMax slice"`) | Illustration + animated elements. |
+| Cockpit | Solid models in the scene, made in code (§5.5) | The car's cabin and the motorcycle. |
 | Minimap | HTML in a screen corner | Round map, street name, speed limit. |
 | Music | YouTube IFrame Player API | Only works when published (blocked in the Claude preview). |
 | Data | OpenStreetMap via Overpass Turbo → GeoJSON → `tools/build_city.py` → `city.json` | Python 3 + numpy. |
@@ -62,10 +62,10 @@ This document describes what the game is, how it is built, and the order in whic
 ├─ tsconfig.json           # strict, noEmit, moduleResolution "bundler" 
 ├─ package-lock.json       # committed: CI installs exactly these versions with npm ci
 ├─ .github/workflows/deploy.yml
-├─ index.html              # loads assets/js/main.js and styles; containers for cockpit and screen
+├─ index.html              # loads assets/js/main.js and styles; containers for the panel, the maps and the loading screen
 ├─ src/
 │  ├─ ts/
-│  │  ├─ main.ts           # entry point: wires stage, cockpit, panel and city; the frame loop
+│  │  ├─ main.ts           # entry point: wires stage, vehicles, panel and city; the frame loop
 │  │  ├─ config.ts         # tunables (colors, intensities, fog, grading, car, rain, …)
 │  │  ├─ types.ts          # city.json types and shared types (see §4.3)
 │  │  ├─ scene/            # renderer, camera, sky, fog, lights, post-processing (bloom + grading)
@@ -75,13 +75,13 @@ This document describes what the game is, how it is built, and the order in whic
 │  │  ├─ game/             # session.ts: the player's vehicle, pause, clock, fast travel (no DOM, tested); choice.ts: which vehicle to start in
 │  │  ├─ ui/               # hud.ts: top panel, shortcuts; loading.ts: loading screen; intro.ts: start card; minimap.ts: round map
 │  │  ├─ drive/            # car model, obstacles, controls, lanes, the player's pilot
-│  │  ├─ cockpit/          # cockpit SVG, steering wheel, needles, mirrors; the motorcycle's handlebars
+│  │  ├─ cockpit/          # the car's cabin and the motorcycle as solid models; hands, gauges, mirrors
 │  │  └─ screen/           # YouTube player and link parser (hidden for now, §5.6)
 │  └─ css/
 │     ├─ main.css          # entry point: @imports the rest
 │     ├─ hud.css           # top panel and messages
 │     └─ minimap.css       # round minimap
-├─ assets/                 # cabin9.webp, wheel9.webp, trees.webp, lamps.webp, signals.webp
+├─ assets/                 # trees.webp, lamps.webp, signals.webp
 ├─ data/
 │  ├─ lowlight/            # our own city: skeleton.geojson (§4.5) and the generated city.json
 │  └─ santiago/city.json   # one folder per city
@@ -356,7 +356,6 @@ It then carves the ground along every road (below), lakes and rivers.
     - teal shadows and amber highlights
     - less saturation in the darks
     - vignette and grain
-  - The cockpit SVG is not graded.
   - **Looks** (`LOOKS` in `config.ts`, picked with `?look=<name>`): `retro` is the default since 2026-12, an 80s city-pop photo: amber and yellow lights fade into cyan of the same brightness and as pale as they were (so the edge of a lamp's light does not stay brown), vivid reds get stronger, the bloom's wide layers are tinted red (halation), coarser grain on a layer over the cockpit too (`film`), a little more saturation (the flashing dust specks were dropped: in motion they looked like rain). `warm` is the original look described above, kept for comparison with `?look=warm`.
 - **Framing:** the camera uses `setViewOffset` on a 1376×768 frame, cropped the same way as the SVG. The street stays visible through the windshield at any window aspect ratio.
 
@@ -454,28 +453,23 @@ It then carves the ground along every road (below), lakes and rivers.
   - **Look** (`models.ts`, `traffic.ts`): three low-poly models made in code, a saloon, a van and a taxi with a lit roof sign, one instanced draw per kind, painted per car. White headlights with a soft pool of light on the road ahead, red tail lights, brighter when braking, and all of them streak on the wet asphalt (`Streaks`). The player's headlights light the cars ahead.
 - **No autopilot** (since 2026-12-22). Until then the game also had **Relaxed** mode: an autopilot that drove endless routes over the main roads (a road graph, a turn-limited search, routes picked by their trees and chained with no seams), with "New route" and a switch between modes. It was removed once the player could drive anywhere: the game is about driving, and the planned routes did not follow the city's changes (an elevated road it marked and drove under, §8.2).
 
-### 5.5 Cockpit (SVG 1376×768 coordinates)
-- **The car:** a 1980s Japanese sedan, left-hand drive (since 2026-12-16; before, a modern car with a touchscreen). Two Nano Banana images (§6): the cabin without its steering wheel, and the wheel alone, front on.
-- **Base image:** `cabin9.webp`: the windows keyed out, the radio-cassette's display painted dark (`key_asset.py --screen`), then tinted for the night (RGB × 0.50, 0.57, 0.72), since the cockpit is not color-graded.
-- **Gauges:** speedometer at (530, 495), 0–140 km/h from −123° to +98° (Nano Banana painted 0…100, 100, 120; the last two labels were repainted as 120 and 140); tachometer at (661, 495), from −123° to +123° (degrees clockwise from up, read off the painted dials). Needles follow speed.
-- **Steering wheel:** `wheel9.webp` (same tint; the horn icon on the right spoke was painted out, one horn is enough), drawn as a perfect circle centered on the column's hub. It rotates as a circle, and an outer group squashes it into the perspective ellipse: `translate(581 601) scale(1.04 0.94)`.
-- **Mirrors:** fake receding lights driven by speed, clipped to:
-  - the rear-view mirror glass (818–1080, 117–180)
-  - the side mirror glass (43–190, 372–458)
+### 5.5 Vehicle models (`cockpit/`)
+What the player sees of the car or the motorcycle around them, as simple solids in the 3D scene (since 2026-12-29). Until then both were Nano Banana drawings laid over it as SVG and HTML, and next to the street they looked like they came from another game. The drawings (`cabin9.webp`, `wheel9.webp`, `handlebars.webp`, `tank.webp`) and their code are in git's history, before PR #74.
 
-  The clip paths are traced from the glass in `cabin9.webp`; retrace them if the cockpit image changes.
-- **Part of the scene:** the cockpit is not color-graded, so three things tie it to the street:
-  - the film grain and vignette of the `retro` look lie over the whole screen, cockpit included (`scene/film.ts`: a tile of light and dark specks drawn with plain alpha blending, moved by a CSS transform up to 24 times a second, and a radial gradient; until 2026-12-22 the tile was gray noise blended with `soft-light`, which makes the browser read back the whole screen under it every frame, outside WebGL: on an Intel HD Graphics 620 that compositing pushed the game from 60 to 30 fps, and it also flashed a gray rectangle over the cabin for a moment after loading); the street gets a little more grain of its own, so the cabin is less grainy than the street;
-  - the light of the street lamps falls into the cabin (`cockpit/light.ts`): a soft cyan spot, blended with `screen`, lights the top of the dashboard when a lamp is ahead and slides down over the wheel as the car passes under it; left lamps light the left of the cabin. For a sense of volume it is weighed by how light each part of the drawing is (a luminance mask of the art, lifted ×3.2, made once at load; the wheel, drawn over it, has its own mask inside the turning wheel, lit as bright as the spot is at its hub), so raised, lit edges catch it and recesses stay dark, and never the windows. The wheel and the spot are HTML layers over the SVG in its frame, moved by CSS transforms: until 2026-12-16 they were SVG (an SVG mask with a filter), redrawn every frame, which cost more than the 3D view itself. A moving shadow of the wheel on the dashboard was tried and dropped (2026-12-16): it looked off;
-  - the gauges are backlit: a faint green glow over each dial, and the needles glow.
-
-- **The motorcycle's handlebars** (`cockpit/handlebars.ts`, `HANDLEBARS`; final art 2026-12-29): a café racer of our own, with no brand, in two Nano Banana images on chroma green: `handlebars.webp` (bars, aluminium clamps, clock, brown gloves and sleeves, with the mirrors' glass in magenta) and `tank.webp`.
-  - **Prepared** with `key_asset.py` (`--screen` for the mirrors) and the cabin's night tint. The sleeves were carried on 100 px past each side, so a lean does not show where the drawing ends, and the steering head was cut out of the tank's image, since the handlebars' has it. The gaps under the clock and between the fork's legs were filled in dark, or the street showed through them.
-  - **No headlight in sight:** the first versions showed its shell round the clock, and it looked odd at any size. From the rider's eyes it is farther ahead and lower, hidden behind the clock (checked against photos taken from a real motorcycle).
-  - **Placed** in the same 1376×768 frame, inside `#cockpit`, which shows one cockpit or the other (class `riding`): the clock at (688, 506), and the tank over the handlebars, so its edge covers the open end of the steering head whatever the bars do.
-  - **Drawn by the game over them:** the clock's marks and numbers (0–180 km/h; its face was asked for empty, as Nano Banana gets numbers wrong), the needle, and in both mirrors a dim street with receding lights.
-  - **Moved** by CSS transforms: the bike leans about a point under the screen, and the bars turn on the steering head (688, 590).
-  - **Lit** by the street lamps like the cabin: a glint on each drawing, weighed by how light its parts are (`cockpit/mask.ts`, shared with the car).
+- **Style** (`shape.ts`): plain shapes in flat colors, joined in one geometry (`Shape`), drawn twice: once shaded and once as a dark outline.
+  - `solidMaterial` shades in soft steps: a blue night from above, the two nearest street lamps (`lightRide`) and a thin light along the edges. The car's cabin gets half of the lamps' light, since its roof shades it.
+  - Being in the scene, they go through its fog, glow and color grading. The grading turns pale yellows and warm browns towards cyan, so lights that must look warm are redder than they should look (`BEFORE_GRADING`), and the gloves' brown leans to red.
+- **The car's cabin** (`cabinModel.ts`): a 1980s sedan, left-hand drive, with no brand. It goes with the camera.
+  - **Traced from the drawing:** `at(px, py, d)` is the point `d` meters ahead that shows at a pixel of the drawing's 1376×768 frame, and nearly every part is placed with it. The camera still uses that frame (`FRAME`), scaled to cover the window from the bottom up.
+  - **Gauges:** speedometer 0–140 km/h, tachometer 0–8, which climbs through a gear every 20 km/h. The speedometer's needle gets paler over the speed limit.
+  - **Steering wheel:** lies back a little and turns on its own axis with the front wheels.
+- **The motorcycle** (`motorcycleModel.ts`): a café racer of our own, with no brand: tank, clamps, bars, clock and bar-end mirrors. It stands on the road under the rider, leans with the bike (the camera takes half) and turns its bars about the steering head. The headlight is there, hidden behind the clock from the rider's eyes, as on a real one.
+- **Hands** (`hands.ts`): brown gloves and dark sleeves.
+  - **On the grips** the hand closes round the bar and turns with it.
+  - **On the wheel** (`gloveOnWheel`), near three and nine o'clock, the back of the hand faces the driver, the thumb crosses the rim and the fingers go behind it. The hands follow half of the wheel's turn, and the rim slides through them for the rest: following all of it, an arm came up in front of the road. The sleeves run from each wrist to an elbow that stays still.
+- **Mirrors** (`mirrors.ts`): not the real scene, but lights that recede at the vehicle's speed (lane dashes, street lamps, a few signs), painted on a small picture for each glass and only while moving.
+- **The scene keeps out of the car:** no rain falls within 1.6 m of the eyes, and the plants nearest the camera lie down.
+- **Cost:** 24.5 thousand triangles the cabin, 17.7 thousand the motorcycle, outlines included. Small round parts have few faces: they were most of the triangles at first, and it does not show.
 
 ### 5.6 Minimap
 - **Where:** a round map in the lower right corner, like in a video game (`ui/minimap.ts`, `css/minimap.css`). On the motorcycle it goes to the upper right corner, out of the way of the right hand. A click or a tap on it opens the big map. On a touchscreen the thumbs hold both bottom corners, so it moves to the top right and shrinks to about a fifth of the screen's width in portrait or a quarter of its height sideways. (Until 2026-12-23 it stayed at the bottom on phones, just left of the pedals; in portrait it grew over the steering buttons, and it let taps through, so it never opened the big map.)
@@ -609,8 +603,9 @@ The city is still a `city.json` (§4.3), so every game system works unchanged. S
 
 ### Phase M · Motorcycle
 1. Handling, lean, camera and a provisional drawing, chosen with `V` (done 2026-12-29, §5.4).
-2. Final art: a café racer's tank, handlebars, clock and gloves with Nano Banana (done 2026-12-29, §5.5).
-3. Later: get off it, push it on foot, go into a garage.
+2. Final art: a café racer's tank, handlebars, clock and gloves with Nano Banana (done 2026-12-29, replaced the same day by 3).
+3. The motorcycle and the car's cabin as solid models in the scene, with hands on the wheel (done 2026-12-29, §5.5).
+4. Later: get off it, push it on foot, go into a garage.
 
 ### Phase O · Outskirts
 1. Grass over all the open country; along Orchard Road and River Road, also worn edges, bushes, groves and poles with cables (done 2026-12-29, §5.3).

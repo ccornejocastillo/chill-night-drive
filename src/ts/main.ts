@@ -1,19 +1,18 @@
-// Entry point (docs/design.md §7): wires the stage, the cockpit, the panel and the city together
+// Entry point (docs/design.md §7): wires the stage, the vehicles, the panel and the city together
 // and runs the frame loop. The endless night drive through Lowlight from inside the car: the
 // player drives (arrows or WASD, on any street) once the loading screen is done. The game's state
 // lives in game/session.ts, the city in world/build.ts.
 
 import * as THREE from 'three';
 import { loadCity } from './city/load';
-import { Cockpit } from './cockpit/cockpit';
-import { Handlebars } from './cockpit/handlebars';
-import { LOOKS, type LookName, MOTORCYCLE, type VehicleName, VEHICLES } from './config';
+import { CabinModel } from './cockpit/cabinModel';
+import { MotorcycleModel } from './cockpit/motorcycleModel';
+import { LOOKS, type LookName, type VehicleName, VEHICLES } from './config';
 import { bindKeyboard, bindTouchArrows, combine, isTouchScreen, Pad, readGamepads } from './drive/controls';
 import { rememberVehicle, startingVehicle } from './game/choice';
 import { Session } from './game/session';
 import { farCull } from './city/tiles';
 import { wetness } from './city/wetness';
-import { cabinLight } from './cockpit/light';
 import { Distance } from './scene/distance';
 import { waves } from './scene/nightMirror';
 import { eye } from './scene/eye';
@@ -56,13 +55,12 @@ const post = createPost(stage.renderer, stage.scene, stage.camera, stage.size.wi
 const distance = new Distance();
 distance.setScale(dynamic.scale);
 stage.scene.add(distance.group);
-const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
-const handlebars = new Handlebars($('cockpit'));
-// `?overlays=0` drops the layers the browser blends over the whole screen (the grain, the vignette
-// and the cockpit's glints and sweeps), to measure what compositing them costs on a given machine
-const overlays = params.get('overlays') !== '0';
-if (!overlays) document.body.classList.add('no-overlays');
-const film = new Film($('grain'), $('vignette'), overlays ? look.film : null);
+// what the player sees of the vehicle around them: one at a time shows
+const rides = { car: new CabinModel(), motorcycle: new MotorcycleModel() };
+stage.scene.add(rides.car.group, rides.motorcycle.group);
+// `?overlays=0` drops the layers the browser blends over the whole screen (the grain and
+// the vignette), to measure what compositing them costs on a given machine
+const film = new Film($('grain'), $('vignette'), params.get('overlays') !== '0' ? look.film : null);
 // rain comes and goes at random
 const weather = new Weather();
 const rain = new Rain();
@@ -78,7 +76,7 @@ let pausedBeforeMap = false;
 /**
  * While paused (and while loading) the 3D view stands still, so it is drawn only for a short
  * while after something changes it (pausing, a resize, a trip) and the canvas keeps the last
- * frame; the cockpit and the minimap stand still with it. Nothing is drawn while nothing moves.
+ * frame; the minimap stands still with it. Nothing is drawn while nothing moves.
  */
 const SETTLE_FRAMES = 30;
 let framesToDraw = SETTLE_FRAMES;
@@ -119,16 +117,10 @@ const hud = new Hud(
   stage.renderer.domElement,
 );
 
-/** Lays the cockpit over the canvas and sizes the minimap. */
-function layout() {
-  cockpit.layout();
-  minimap?.layout();
-}
-layout();
 addEventListener('resize', () => {
   stage.resize();
   post.setSize(stage.size.width, stage.size.height);
-  layout();
+  minimap?.layout();
   redraw();
 });
 
@@ -175,7 +167,7 @@ async function load() {
     // the fade runs on its own timer, so the trip goes ahead even though the map paused the game
     if (session?.travelTo(stop.x, stop.z, stop.heading)) redraw();
   };
-  layout();
+  minimap.layout();
   // the shaders compile behind the loading screen, not on the first frames of the drive
   await loading.step('Warming up the engine', 0.92);
   await stage.renderer.compileAsync(stage.scene, stage.camera);
@@ -193,21 +185,21 @@ load().catch((err: unknown) => {
   loading.fail('Could not load the city data.');
 });
 
-const forward = new THREE.Vector3();
-
-/** What the screen shows: the vehicle whose cockpit and headlights are on. */
+/** What the screen shows: the vehicle whose model and headlights are on. */
 let shownVehicle: VehicleName | null = null;
 
-/** Puts the player's vehicle on the screen: its cockpit and its headlights. */
+/** Puts the player's vehicle on the screen: its model and its headlights. */
 function dress(w: World, vehicle: VehicleName) {
   if (vehicle === shownVehicle) return;
   shownVehicle = vehicle;
-  $('cockpit').classList.toggle('riding', vehicle === 'motorcycle');
+  rides.car.group.visible = vehicle === 'car';
+  rides.motorcycle.group.visible = vehicle === 'motorcycle';
+  document.body.classList.toggle('riding', vehicle === 'motorcycle');
   hud.setRiding(vehicle === 'motorcycle');
   w.headlights.fit(VEHICLES[vehicle]);
 }
 
-/** Puts the world in step with the car: camera, cockpit, minimap, traffic lights, lamps and failing neon signs. */
+/** Puts the world in step with the car: camera, vehicle, minimap, traffic lights, lamps and failing neon signs. */
 function follow(s: Session, w: World, now: number, dt: number) {
   const pilot = s.manual;
   if (!pilot) return;
@@ -216,16 +208,14 @@ function follow(s: Session, w: World, now: number, dt: number) {
   eye.value = pilot.eyeHeight;
   const shown = s.running ? dt : 0;
   const cam = stage.camera;
-  cam.getWorldDirection(forward);
-  const light = cabinLight(w.lamps.bulbs, cam.position.x, cam.position.z, forward.x, forward.z);
   w.neon.update(s.clock);
   w.rooftops.update(s.clock);
   w.boats.update(s.clock);
   waves.value = s.clock;
   const { car } = pilot;
   const road = w.drive.roads[pilot.road];
-  if (pilot.vehicle === 'motorcycle') handlebars.update(shown, pilot.steer, pilot.lean * (1 - MOTORCYCLE.lean.head), pilot.speed * 3.6, pilot.limit, light);
-  else cockpit.update(shown, pilot.steer, pilot.speed * 3.6, pilot.limit, light);
+  if (pilot.vehicle === 'car') rides.car.update(shown, cam, pilot.steer, pilot.speed * 3.6, pilot.limit, w.lamps.bulbs);
+  else rides.motorcycle.update(shown, car, pilot.floor, pilot.steer, pilot.lean, pilot.speed * 3.6, pilot.limit, w.lamps.bulbs);
   minimap?.update(now, car.x, car.z, car.heading, road ? (w.drive.names[road[2]] ?? '') : '', pilot.limit);
   // traffic lights keep their own cycle: nothing turns green for the player
   w.signals.update(now, s.clock);
@@ -298,7 +288,7 @@ function tick(now: number) {
     session.step(dt);
     const car = session.manual?.car;
     intro.update(now, car ? Math.hypot(car.x - world.start.x, car.z - world.start.z) : 0);
-    // while the view stands still (paused, or loading), the cockpit and minimap do too
+    // while the view stands still (paused, or loading), the vehicle and the minimap do too
     if (running || framesToDraw > 0) follow(session, world, now, dt);
   }
   // nothing is drawn under the loading screen: it covers the view, and the frames it lets through

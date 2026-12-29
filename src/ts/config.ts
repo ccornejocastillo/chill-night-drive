@@ -8,8 +8,8 @@ export const RENDER = {
 };
 
 /**
- * The cockpit illustration's frame, in its own pixels. The 3D camera uses the same frame and both
- * are cropped from the bottom-center the same way, so the street always shows through the windshield.
+ * The view's frame, in the pixels of the drawing the car's cabin was traced from (docs/design.md §5.5): the
+ * camera shows it scaled to cover the window, from the bottom up, so the vehicle is always in sight.
  */
 export const FRAME = { width: 1376, height: 768 };
 
@@ -113,7 +113,7 @@ export interface Look {
   /** How much the corners darken (0 = off). */
   vignette: number;
   /**
-   * Grain and vignette laid over the whole screen, cockpit included (scene/film.ts), instead of only
+   * Grain and vignette laid over the whole screen (scene/film.ts), instead of only
    * over the 3D view: opacity of the grain layer and darkness of the corners. Null: none.
    */
   film: { grain: number; vignette: number } | null;
@@ -148,7 +148,7 @@ export const LOOKS = {
     cool: 0.8,
     lampAir: 0x86d4ea,
     reds: 0.6,
-    // the vignette and most of the grain are on the film layer, over the cockpit too; a little
+    // the vignette and most of the grain are on the film layer; a little
     // grain stays on the 3D view only, so the street gets more of it than the cabin
     grain: 0.03,
     grainSize: 2,
@@ -927,40 +927,24 @@ export const VEHICLES: Record<VehicleName, VehicleSpec> = {
   motorcycle: { handling: MOTORCYCLE, eyeHeight: 1.45, lookHeight: -0.55, lamps: { nose: 0.9, side: 0, gain: LAMP_GAIN * 0.8 }, dip: 0.0035 },
 };
 
-/** The motorcycle's handlebars on the screen (cockpit/handlebars.ts), in the cockpit's 1376×768 frame. */
+/** The motorcycle's clock and mirrors (cockpit/motorcycleModel.ts). */
 export const HANDLEBARS = {
-  /** The clock's face, frame pixels, and the needle's angle at zero and at full scale, degrees clockwise from straight up. */
-  speedo: { radius: 57, maxKmh: 180, from: -130, to: 130 },
-  /** Degrees the bars turn on the screen per radian of the front wheel. */
-  turn: 20,
-  /** How strong the light of a street lamp right overhead is on the drawing. */
-  shine: 0.4,
-  /** Bar-end mirrors, each a 120-pixel square: vanishing point, projection scale and number of lights. */
+  /** The clock's needle at zero and at full scale, degrees clockwise from straight up. */
+  speedo: { maxKmh: 180, from: -130, to: 130 },
+  /** Bar-end mirrors, each a picture 120 pixels square: vanishing point, projection scale and number of lights. */
   mirror: { vanish: [60, 56] as [number, number], focal: 90, count: 28, bright: 26 },
 };
 
+/** The car's cabin (cockpit/cabinModel.ts). */
 export const COCKPIT = {
-  /**
-   * Gauges in the 1376×768 cockpit frame: center, and the needle's angle at zero and at full scale
-   * (degrees clockwise from straight up), read off the painted dials.
-   */
-  speedo: { x: 530, y: 495, maxKmh: 140, from: -123, to: 98 },
-  tacho: { x: 661, y: 495, from: -123, to: 123 },
+  /** Gauges: the needle's angle at zero and at full scale, degrees clockwise from straight up. */
+  speedo: { maxKmh: 140, from: -123, to: 98 },
+  tacho: { from: -123, to: 123 },
   /** Steering wheel angle = road curvature ahead × gain, clamped (radians). */
   steerGain: 3.2,
   maxSteer: 1.1,
-  /** How fast the wheel and needles follow their targets (per second). */
+  /** How fast the wheel follows its target (per second). */
   steerSmoothing: 3,
-  /** Speedometer needle color, and the color above the speed limit. */
-  needle: '#ff6a3d',
-  needleOverLimit: '#ffc83a',
-  /**
-   * Street light falling into the cabin (cockpit/light.ts), in meters and cockpit-frame pixels: how far
-   * ahead and to the side a lamp reaches, where its spot goes (centerX ± sideScale; from topY, at the
-   * top of the dashboard, down perMeter for each meter the lamp comes closer, to bottomY) and its
-   * strongest opacity. The spot is a soft ellipse blended over the cabin (screen; its color is in index.html).
-   */
-  cabinLight: { reachAhead: 12, reachSide: 7, centerX: 688, sideScale: 420, topY: 390, perMeter: 18, bottomY: 760, max: 0.55, lift: 3.2 },
   /** Mirror reflections: vanishing point (frame pixels), projection scale and number of lights. */
   rearMirror: { vanish: [949, 168] as [number, number], focal: 32, count: 26 },
   sideMirror: { vanish: [182, 432] as [number, number], focal: 26, count: 18 },

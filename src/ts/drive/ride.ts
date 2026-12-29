@@ -34,6 +34,15 @@ export class Ride {
     return { eye: this.seat + this.eyes.eyeHeight, look: this.ahead + this.eyes.lookHeight };
   }
 
+  /** The road's height under the seat, smoothed as the view is, and how it climbs ahead (rise over run). */
+  get floor(): number {
+    return this.seat;
+  }
+
+  get climb(): number {
+    return (this.ahead - this.seat) / 16;
+  }
+
   /** The grade under the car along its heading (rise over run, positive uphill). */
   grade(x: number, z: number, heading: number): number {
     const fx = Math.cos(heading);

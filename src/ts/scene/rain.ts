@@ -40,6 +40,11 @@ void main() {
   // fade the drops near the edges of the box, so none pop in or out
   vec3 q = abs(p - center) / (box * 0.5);
   vFade = (1.0 - smoothstep(0.7, 1.0, max(q.x, q.z))) * (1.0 - smoothstep(0.8, 1.0, (p.y - center.y) / box.y));
+  // none within arm's reach: inside the car, or on the rider's eyes
+  if (distance(p, cameraPosition) < 1.6) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
   // the drops in the beam of the headlights, which opens ahead of the car and stays low
   vec2 rel = p.xz - cameraPosition.xz;
   float along = dot(rel, ahead);

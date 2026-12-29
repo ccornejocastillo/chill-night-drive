@@ -1,6 +1,6 @@
 /**
- * Film grain and vignette over the whole screen, the cockpit included (docs/design.md §5.1), so the
- * illustrated cabin and the 3D street look like one photo. The grain is one tile of noise, shifted
+ * Film grain and vignette over the whole screen (docs/design.md §5.1), so the game looks like a
+ * photo. The grain is one tile of noise, shifted
  * to a random place by a CSS transform (the compositor moves it, nothing is redrawn) at most
  * `FILM_FPS` times a second, like film running through a projector.
  *
@@ -8,7 +8,7 @@
  * gray noise blended with `soft-light`, which the browser can only do by reading back the whole
  * screen under the layer every frame: on a weak integrated GPU that compositing cost more than a
  * frame of the game. The specks' alphas (`FILM_SPECKS`) are set so the result looks the same over
- * the dark street and the cabin: darkening a dark picture takes more alpha than lightening it.
+ * the dark street and the lit one: darkening a dark picture takes more alpha than lightening it.
  */
 const FILM_FPS = 24;
 /** Alpha of the lightest and darkest specks (before the layer's opacity): white and black. */

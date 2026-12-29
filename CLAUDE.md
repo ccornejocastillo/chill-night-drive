@@ -6,7 +6,7 @@
 - the vision and the stack
 - the build and deploy setup
 - the `city.json` format
-- the game systems and cockpit coordinates
+- the game systems and the vehicles' models
 - the art conventions
 - the project phases
 
@@ -26,7 +26,7 @@
 - **TypeScript:** `strict`. No `any` without a comment explaining why. `city.json` shapes live in `src/ts/types.ts`; use them instead of raw indexes.
 - **Language:** code comments and docs in English. In-game UI text in English too.
 - **Performance:** merge geometry per material, use `InstancedMesh` for anything repeated and sprites for anything organic.
-- **Look:** dark base, cyan light with red accents, red halation and coarse grain (`LOOKS.retro`). Color, but not garish. The cockpit is not color-graded.
+- **Look:** dark base, cyan light with red accents, red halation and coarse grain (`LOOKS.retro`). Color, but not garish. The vehicles' models are graded with the scene.
 - **New art:** follow `docs/design.md` §6:
   - chroma `#00FF00`
   - magenta `#FF00FF` for screens
