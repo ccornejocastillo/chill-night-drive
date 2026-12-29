@@ -81,9 +81,9 @@ canvas { display: block; }
 #cockpit .needle { position: absolute; left: 789px; top: 76px; width: 3px; height: 45px; border-radius: 2px; background: #ff6a3d; box-shadow: 0 0 4px #ff6a3d; transform-origin: 1.5px 45px; will-change: transform; }
 #cockpit .needle.over { background: #ffc83a; box-shadow: 0 0 4px #ffc83a; }
 #cockpit .hub { position: absolute; left: 784.5px; top: 115px; width: 12px; height: 12px; border-radius: 50%; background: #1a2230; }
-#cockpit .mirror { position: absolute; top: 75px; }
-#cockpit .mirror.left { left: 181.7px; }
-#cockpit .mirror.right { left: 1278.4px; }
+#cockpit .mirror { position: absolute; top: 60px; }
+#cockpit .mirror.left { left: 175.5px; }
+#cockpit .mirror.right { left: 1284.5px; }
 /* film grain and vignette over the 3D view and the cockpit, under the minimap and the panel */
 /* (two siblings: a blend mode only mixes with what lies under it in the same stacking context) */
 .film { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
