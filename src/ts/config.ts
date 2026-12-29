@@ -569,16 +569,28 @@ export const TREES = {
 
 /** The countryside (props/country*.ts): grass over all the open land and, along `roads`, worn edges, thicker plants, groves and wooden poles with cables. Meters. */
 export const COUNTRY = {
-  roads: ['Orchard Road', 'River Road'],
+  /** The country roads, and the trees of the groves along each (species of `TREES.atlas`): farmland, the windy coast, the hills' woods, the hot springs. */
+  roads: {
+    'Orchard Road': [4, 4, 4, 9, 9, 2],
+    'River Road': [4, 4, 4, 9, 9, 2],
+    'Valley Road': [4, 4, 4, 9, 9, 2],
+    'Coast Road': [5, 5, 5, 4, 9],
+    'Lighthouse Road': [5, 5, 5, 4, 9],
+    'North Road': [3, 3, 4, 4, 9, 5],
+    'West Hill Road': [3, 3, 3, 5, 9],
+    'Volcano Pass': [3, 3, 3, 5, 9],
+    'Crater Loop': [3, 3, 3, 3, 5],
+    'Hot Springs Road': [8, 8, 9, 4, 7],
+  } as Record<string, number[]>,
   /** It starts this far out of a district. */
   margin: 12,
   /** The edge: dirt creeps up to `worn` m over the asphalt, and spreads between these two past it. */
   verge: { worn: 0.42, wide: [0.8, 2.4] as [number, number], color: 0x8a7258 },
   /**
    * Clumps of grass, on each side: how many to a meter of road, how far past the asphalt (they thin out
-   * with the distance), how tall and how wide for their height. Only drawn within `far` m, in tiles of `tile` m.
+   * with the distance), how tall and how wide for their height. Planted with the field around them (`field`).
    */
-  grass: { perMeter: 11, from: 0.8, reach: 15, height: [0.26, 0.68] as [number, number], aspect: 2.1, far: 120, tile: 60 },
+  grass: { perMeter: 11, from: 0.8, reach: 15, height: [0.26, 0.68] as [number, number], aspect: 2.1 },
   /** Bushes: one to every `every` m of each side, more or less. */
   bushes: { every: 6, from: 2.6, reach: 15, height: [0.7, 1.9] as [number, number], aspect: 1.35, far: 260, tile: 150 },
   /**
@@ -588,10 +600,10 @@ export const COUNTRY = {
    * steeper than `steep`, nor in parks smaller than `park` m² (the lawn of a roundabout).
    */
   field: { color: 0x2a3b28, fade: 40, density: 0.62, bushes: 0.014, height: [0.24, 0.62] as [number, number], far: 120, tile: 40, steep: 0.6, park: 5000 },
-  /** Groves of round trees (species of `TREES.atlas`), with open country in between. */
-  groves: { every: [55, 130] as [number, number], off: [13, 48] as [number, number], trees: [3, 8] as [number, number], radius: 9, species: [4, 4, 4, 9, 9, 2] },
-  /** Wooden poles on one side of the road, and three cables that sag between them. */
-  poles: { every: 40, off: 3.4, height: 8.2, thick: 0.13, arm: 1.9, sag: 0.9, wood: 0x5a4534, glow: 0x0d0a08, cable: 0x05070c },
+  /** Groves of trees, with open country in between. */
+  groves: { every: [55, 130] as [number, number], off: [13, 48] as [number, number], trees: [3, 8] as [number, number], radius: 9 },
+  /** Wooden poles on one side of the road, `every` m or sooner in a bend (once it has turned `bend` radians), and three cables that sag between them. */
+  poles: { every: 40, bend: 0.5, off: 3.4, height: 8.2, thick: 0.13, arm: 1.9, sag: 0.9, wood: 0x5a4534, glow: 0x0d0a08, cable: 0x05070c },
   /** What lights the plants: the night, the vehicle's headlights (how strong, and how far they fall off) and the street lamps near them. */
   light: { night: [0.115, 0.155, 0.225] as [number, number, number], head: 0.8, reach: 30, lamp: [0.85, 0.56, 0.27] as [number, number, number], lampRadius: 7 },
 };

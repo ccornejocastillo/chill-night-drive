@@ -427,8 +427,8 @@ It then carves the ground along every road (below), lakes and rivers.
   - It walks with the traffic past the Long Bridge, so a car coming off the bridge sees it side on. The plinth stops the car; the tail and neck reach over the lawn, out of the car's way.
   - A Goku statue was asked for first; it is a copyrighted character, so the statue is a dinosaur of our own.
 - **Countryside** (`props/countrySites.ts`, `props/country.ts`, `COUNTRY`; 2026-12-29). It is worked out from the map as the game runs, always the same, so `city.json` does not change.
-  - **Open country** is all the land past the districts, coming up over 40 m; not the beaches, nor the lawn of a roundabout. The terrain is a dark green there, with grass, flowers and a bush here and there, in patches (`Fields`). They are planted around the camera as it goes, in tiles of 40 m up to 120 m away, one tile a frame, and taken away once well behind: the island has room for millions of clumps, and only a few thousand are ever near.
-  - **Along the country roads** (`COUNTRY.roads`: Orchard Road and River Road for now) there is more: dirt creeps raggedly over the asphalt up to the white line and spreads 0.8–2.4 m past it; the grass and the bushes are thicker; **groves** of 3 to 8 round trees stand every 55–130 m, with open country in between to see the hills; and **wooden poles** every 40 m on one side carry three cables that sag between them. The vehicle bumps into the poles.
+  - **Open country** is all the land past the districts, coming up over 40 m; not the beaches, nor the lawn of a roundabout. The terrain is a dark green there, with grass, flowers and a bush here and there, in patches (`Fields`). They are planted around the camera as it goes, in tiles of 40 m up to 120 m away, one tile at a time over a few frames, so no frame takes long, and taken away once well behind: the island has room for millions of clumps, and only a few thousand are ever near.
+  - **Along the country roads** (`COUNTRY.roads`, ten of them, some 21 km) there is more: dirt creeps raggedly over the asphalt up to the white line and spreads 0.8–2.4 m past it; the grass and the bushes are thicker; **groves** of 3 to 8 trees stand every 55–130 m, with open country in between to see the hills: round trees by the farmland, black pines along the coast, conifers in the hills, bamboo and cherries towards the hot springs; and **wooden poles** every 40 m on one side, closer in a tight bend, carry three cables that sag between them. The vehicle bumps into the poles.
   - **The plants** are upright pictures that face the camera, four of grass and four of bushes, painted leaf by leaf on a canvas at load, one instanced draw per tile. They stand on a round foot (in a row, the blades cut the ground in a straight line), and grow out of the ground at the distance where they start to be drawn, so none pops in.
   - **Their light** is worked out per plant, with no real lights: a dim night blue, the street lamps near it (their places are fixed) and the vehicle's headlights ahead of the camera. They are drawn after the sheets of light that lie on the ground, which would shine over their feet otherwise.
   - **Cost** on the Asus (Intel HD 620, 1600×747), with the plants along the two roads only: GPU 9.1–9.4 ms at 60 fps, as in the city.
@@ -609,7 +609,7 @@ The city is still a `city.json` (§4.3), so every game system works unchanged. S
 
 ### Phase O · Outskirts
 1. Grass over all the open country; along Orchard Road and River Road, also worn edges, bushes, groves and poles with cables (done 2026-12-29, §5.3).
-2. The roadside of the other country roads: the Coast Road, Hot Springs Road, the volcano's roads.
+2. The roadside of the other country roads: the Coast Road, Hot Springs Road, the volcano's roads (done 2026-12-29).
 3. Dusk: a low sun behind the hills, with the night as an option.
 
 ### Phase 5 · Final look

@@ -8,7 +8,7 @@ import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { type Ground, SIDEWALK_REACH, Surface } from '../city/surface';
 import { createTerrain } from '../city/terrainMesh';
-import { CAR, DRIVE, STRUCTURES, WET } from '../config';
+import { CAR, COUNTRY, DRIVE, STRUCTURES, WET } from '../config';
 import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, DECKS, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
@@ -124,7 +124,7 @@ export async function buildWorld(
   // the countryside: its groves are planted with the city's own trees
   const built = new Obstacles(city.blds.map((b) => b[1]), extent);
   const taken = (x: number, z: number) => blocked(x, z) || !built.free(x, z, 1.5);
-  const sites = countrySites(city, taken);
+  const sites = countrySites(city, (x, z) => taken(x, z) || terrain.slope(x, z) > COUNTRY.field.steep);
   const trees = createTrees({ ...city, trees: [...city.trees, ...sites.trees], treeKind: [...city.treeKind, ...(sites.treeKind as CityData['treeKind'])] }, blocked, terrain);
   scene.add(trees.mesh);
   const country = createCountry(sites, city.roads, surface, terrain, open, taken);

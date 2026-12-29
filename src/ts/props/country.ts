@@ -6,7 +6,7 @@ import type { Ground } from '../city/surface';
 import type { Terrain } from '../city/terrain';
 import { farCull, tiledTriangles, tileOf } from '../city/tiles';
 import type { Flat, Road } from '../types';
-import { type CountrySites, fieldPlants, type Plant, type Stretch } from './countrySites';
+import { type CountrySites, fieldPlants, type Plant, roadsideGrass, stationsByTile, type Stretch } from './countrySites';
 import { streetSites } from './lamps';
 import { seeded } from './random';
 
@@ -210,9 +210,9 @@ function plantMesh(grass: Plant[], bushes: Plant[], material: THREE.ShaderMateri
   return mesh;
 }
 
-/** The plants along the country roads, an instanced draw per tile. */
-function roadside(list: Plant[], bushes: boolean, map: THREE.Texture, terrain: Ground, lamps: (x: number, z: number) => number): THREE.Group {
-  const { far, tile: size } = bushes ? COUNTRY.bushes : COUNTRY.grass;
+/** The bushes along the country roads, an instanced draw per tile. */
+function roadside(list: Plant[], map: THREE.Texture, terrain: Ground, lamps: (x: number, z: number) => number): THREE.Group {
+  const { far, tile: size } = COUNTRY.bushes;
   const material = plantMaterial(far, map);
   const tiles = new Map<string, Plant[]>();
   for (const p of list) {
@@ -223,7 +223,7 @@ function roadside(list: Plant[], bushes: boolean, map: THREE.Texture, terrain: G
   }
   const group = new THREE.Group();
   for (const tile of tiles.values()) {
-    const mesh = plantMesh(bushes ? [] : tile, bushes ? tile : [], material, terrain, lamps);
+    const mesh = plantMesh([], tile, material, terrain, lamps);
     farCull.add(mesh, far);
     group.add(mesh);
   }
@@ -231,7 +231,7 @@ function roadside(list: Plant[], bushes: boolean, map: THREE.Texture, terrain: G
 }
 
 /**
- * The grass of all the open country, planted around the camera as it goes: the island has room for
+ * The grass of all the open country, thicker along its roads, planted around the camera as it goes: the island has room for
  * millions of clumps, and only a few thousand are ever near. The same tile always gets the same plants.
  */
 export class Fields {
@@ -239,19 +239,39 @@ export class Fields {
   /** The tiles planted so far; null where nothing grows. */
   private readonly tiles = new Map<string, THREE.Mesh | null>();
   private readonly material: THREE.ShaderMaterial;
+  /** The country roads' stations in each tile. */
+  private readonly roadside: ReturnType<typeof stationsByTile>;
+  /** The tile being planted. */
+  private planting: Generator<void> | null = null;
   private last: [number, number] | null = null;
 
   constructor(
     map: THREE.Texture,
+    stretches: Stretch[],
     private readonly terrain: Ground,
     private readonly lamps: (x: number, z: number) => number,
     private readonly open: (x: number, z: number) => number,
     private readonly blocked: (x: number, z: number) => boolean,
   ) {
     this.material = plantMaterial(COUNTRY.field.far, map);
+    this.roadside = stationsByTile(stretches);
   }
 
-  /** Plants what is missing around (x, z), the nearest tile first: one a frame, or all of them at once at the start and after a trip. */
+  /** Plants the tile (i, j), in steps that take about the same. */
+  private *plant(i: number, j: number): Generator<void> {
+    const { grass, bushes } = fieldPlants(i, j, this.open, this.blocked);
+    yield;
+    const stations = this.roadside.get(`${i},${j}`) ?? [];
+    for (let n = 0; n < stations.length; n += 16) {
+      grass.push(...roadsideGrass(i, j, stations.slice(n, n + 16), this.blocked, n));
+      yield;
+    }
+    const mesh = grass.length + bushes.length ? plantMesh(grass, bushes, this.material, this.terrain, this.lamps) : null;
+    if (mesh) this.group.add(mesh);
+    this.tiles.set(`${i},${j}`, mesh);
+  }
+
+  /** Plants what is missing around (x, z), the nearest tile first: little by little, or all of it at once at the start and after a trip. */
   update(x: number, z: number) {
     const { tile, far } = COUNTRY.field;
     const jumped = !this.last || Math.hypot(x - this.last[0], z - this.last[1]) > tile;
@@ -265,11 +285,14 @@ export class Fields {
         if (d < far && !this.tiles.has(`${i},${j}`)) missing.push({ i, j, d });
       }
     missing.sort((a, b) => a.d - b.d);
-    for (const { i, j } of jumped ? missing : missing.slice(0, 1)) {
-      const { grass, bushes } = fieldPlants(i, j, this.open, this.blocked);
-      const mesh = grass.length + bushes.length ? plantMesh(grass, bushes, this.material, this.terrain, this.lamps) : null;
-      if (mesh) this.group.add(mesh);
-      this.tiles.set(`${i},${j}`, mesh);
+    if (jumped) {
+      // a tile left halfway is planted again whole
+      this.planting = null;
+      for (const { i, j } of missing) for (const step of this.plant(i, j)) void step;
+    } else {
+      // while driving, a tile takes a few frames: a step of it in each
+      if (!this.planting && missing.length) this.planting = this.plant(missing[0].i, missing[0].j);
+      if (this.planting?.next().done) this.planting = null;
     }
     // the ones left well behind are taken away
     for (const [k, mesh] of this.tiles) {
@@ -291,7 +314,8 @@ function verge(stretches: Stretch[], road: Ground, terrain: Ground): THREE.Group
   const random = seeded(5);
   for (const { width, at } of stretches)
     for (const side of [-1, 1]) {
-      const rows = at.map((p) => {
+      // a row every two meters: there are some twenty kilometers of it
+      const rows = at.filter((_, i) => i % 2 === 0 || i === at.length - 1).map((p) => {
         const wave = 0.5 + 0.5 * Math.sin(p.s * 0.23 + side) * Math.sin(p.s * 0.071 + 2 * side);
         const inner = width / 2 - worn * (0.15 + 0.5 * wave + 0.35 * random());
         const outer = width / 2 + wide[0] + (wide[1] - wide[0]) * (0.7 * wave + 0.3 * random());
@@ -375,8 +399,8 @@ export function createCountry(
   const map = paintAtlas();
   const lamps = lampLight(roads);
   const { steep } = COUNTRY.field;
-  const fields = new Fields(map, terrain, lamps, open, (x, z) => blocked(x, z) || terrain.slope(x, z) > steep);
+  const fields = new Fields(map, sites.stretches, terrain, lamps, open, (x, z) => blocked(x, z) || terrain.slope(x, z) > steep);
   const group = new THREE.Group();
-  group.add(verge(sites.stretches, road, terrain), roadside(sites.grass, false, map, terrain, lamps), roadside(sites.bushes, true, map, terrain, lamps), poles(sites.poles, terrain), fields.group);
+  group.add(verge(sites.stretches, road, terrain), roadside(sites.bushes, map, terrain, lamps), poles(sites.poles, terrain), fields.group);
   return { group, posts: sites.poles.flatMap((p) => [p.x, p.z]), fields };
 }
