@@ -151,10 +151,22 @@ export interface RideLight {
 
 export const rideLight: RideLight = { lamps: { value: [new THREE.Vector4(), new THREE.Vector4()] } };
 
-/** Flat colors lit in soft steps: a blue night from above, the street lamps, and a thin light along the edges. */
-export function solidMaterial(): THREE.ShaderMaterial {
+/** Lights what the player rides in, at (x, z), with the nearest two of the street lamps' `bulbs` (x, y and z of each). */
+export function lightRide(x: number, z: number, bulbs: ArrayLike<number>) {
+  const near: { d: number; i: number }[] = [];
+  for (let i = 0; i + 2 < bulbs.length; i += 3) near.push({ d: Math.hypot(bulbs[i] - x, bulbs[i + 2] - z), i });
+  near.sort((a, b) => a.d - b.d);
+  rideLight.lamps.value.forEach((lamp, k) => {
+    const n = near[k];
+    if (n) lamp.set(bulbs[n.i], bulbs[n.i + 1], bulbs[n.i + 2], Math.exp(-((n.d / 11) ** 2)));
+    else lamp.set(0, 0, 0, 0);
+  });
+}
+
+/** Flat colors lit in soft steps: a blue night from above, the street lamps (`lit`: how much of them gets there), and a thin light along the edges. */
+export function solidMaterial(lit = 1): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { lamps: rideLight.lamps },
+    uniforms: { lamps: rideLight.lamps, lit: { value: lit } },
     vertexShader: /* glsl */ `
 attribute vec3 color;
 varying vec3 vColor;
@@ -169,6 +181,7 @@ void main() {
 }`,
     fragmentShader: /* glsl */ `
 uniform vec4 lamps[2];
+uniform float lit;
 varying vec3 vColor;
 varying vec3 vNormal;
 varying vec3 vWorld;
@@ -177,18 +190,18 @@ float steps(float d) { return 0.34 * smoothstep(0.02, 0.1, d) + 0.33 * smoothste
 void main() {
   vec3 n = normalize(vNormal);
   vec3 eye = normalize(cameraPosition - vWorld);
-  vec3 light = mix(vec3(0.05, 0.06, 0.1), vec3(0.2, 0.25, 0.4), 0.35 + 0.65 * steps(0.5 + 0.5 * n.y));
+  vec3 light = mix(vec3(0.055, 0.065, 0.08), vec3(0.22, 0.26, 0.32), 0.35 + 0.65 * steps(0.5 + 0.5 * n.y));
   float shine = 0.0;
   for (int i = 0; i < 2; i++) {
     vec3 to = lamps[i].xyz - vWorld;
     vec3 l = normalize(to);
-    light += vec3(0.86, 0.92, 1.0) * lamps[i].w * 0.95 * steps(dot(n, l));
-    shine += lamps[i].w * smoothstep(0.93, 0.97, dot(n, normalize(l + eye)));
+    light += vec3(0.86, 0.92, 1.0) * lamps[i].w * lit * 0.95 * steps(dot(n, l));
+    shine += lamps[i].w * lit * smoothstep(0.93, 0.97, dot(n, normalize(l + eye)));
   }
   float rim = smoothstep(0.62, 0.8, 1.0 - max(dot(n, eye), 0.0)) * smoothstep(-0.1, 0.5, n.y);
   // metal shines; leather and cloth hardly do
   float pale = max(vColor.r, max(vColor.g, vColor.b));
-  gl_FragColor = vec4(vColor * light + vColor * rim * vec3(0.16, 0.24, 0.36) + vec3(0.75, 0.85, 1.0) * shine * (0.01 + 1.1 * pale * pale), 1.0);
+  gl_FragColor = vec4(vColor * light + vColor * rim * vec3(0.2, 0.27, 0.34) + vec3(0.75, 0.85, 1.0) * shine * (0.01 + 1.1 * pale * pale), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,

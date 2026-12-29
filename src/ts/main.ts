@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { loadCity } from './city/load';
 import { Cockpit } from './cockpit/cockpit';
+import { CabinModel } from './cockpit/cabinModel';
 import { Handlebars } from './cockpit/handlebars';
 import { MotorcycleModel } from './cockpit/motorcycleModel';
 import { LOOKS, type LookName, MOTORCYCLE, type VehicleName, VEHICLES } from './config';
@@ -59,10 +60,10 @@ distance.setScale(dynamic.scale);
 stage.scene.add(distance.group);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
 const handlebars = new Handlebars($('cockpit'));
-// prototype: the motorcycle as a solid model; `?bike=2d` keeps the drawing, to compare them
-const bike = params.get('bike') === '2d' ? null : new MotorcycleModel();
-if (bike) stage.scene.add(bike.group);
-document.body.classList.toggle('solid-bike', bike !== null);
+// prototype: what the player rides in as solid models; `?cockpit=2d` keeps the drawings, to compare them
+const solid = params.get('cockpit') === '2d' ? null : { car: new CabinModel(), motorcycle: new MotorcycleModel() };
+if (solid) stage.scene.add(solid.car.group, solid.motorcycle.group);
+document.body.classList.toggle('solid-cockpit', solid !== null);
 // `?overlays=0` drops the layers the browser blends over the whole screen (the grain, the vignette
 // and the cockpit's glints and sweeps), to measure what compositing them costs on a given machine
 const overlays = params.get('overlays') !== '0';
@@ -229,9 +230,12 @@ function follow(s: Session, w: World, now: number, dt: number) {
   waves.value = s.clock;
   const { car } = pilot;
   const road = w.drive.roads[pilot.road];
-  if (bike) bike.group.visible = pilot.vehicle === 'motorcycle';
-  if (bike && pilot.vehicle === 'motorcycle') bike.update(car, pilot.floor, pilot.steer, pilot.lean, pilot.speed * 3.6, pilot.limit, w.lamps.bulbs);
-  else if (pilot.vehicle === 'motorcycle') handlebars.update(shown, pilot.steer, pilot.lean * (1 - MOTORCYCLE.lean.head), pilot.speed * 3.6, pilot.limit, light);
+  if (solid) {
+    solid.car.group.visible = pilot.vehicle === 'car';
+    solid.motorcycle.group.visible = pilot.vehicle === 'motorcycle';
+    if (pilot.vehicle === 'car') solid.car.update(shown, cam, pilot.steer, pilot.speed * 3.6, pilot.limit, w.lamps.bulbs);
+    else solid.motorcycle.update(car, pilot.floor, pilot.steer, pilot.lean, pilot.speed * 3.6, pilot.limit, w.lamps.bulbs);
+  } else if (pilot.vehicle === 'motorcycle') handlebars.update(shown, pilot.steer, pilot.lean * (1 - MOTORCYCLE.lean.head), pilot.speed * 3.6, pilot.limit, light);
   else cockpit.update(shown, pilot.steer, pilot.speed * 3.6, pilot.limit, light);
   minimap?.update(now, car.x, car.z, car.heading, road ? (w.drive.names[road[2]] ?? '') : '', pilot.limit);
   // traffic lights keep their own cycle: nothing turns green for the player

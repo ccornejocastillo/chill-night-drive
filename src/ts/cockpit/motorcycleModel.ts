@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { HANDLEBARS } from '../config';
+import { dialTexture, mirrorTexture } from './dials';
 import { needleAngle } from './handlebars';
-import { outlineMaterial, place, rideLight, Shape, solidMaterial, type V3 } from './shape';
+import { lightRide, outlineMaterial, place, Shape, solidMaterial, type V3 } from './shape';
 
 // The motorcycle as the rider sees it, in simple solids (docs/design.md §5.5): a café racer of our own.
 // Meters, from the middle of the bike on the road: +x ahead, +y up, +z right; the eyes are at (0, 1.45, 0).
@@ -140,68 +141,6 @@ const CLOCK_R = 0.084;
 const FACING = new THREE.Vector3(-0.86, 0.5, 0).normalize();
 const AT_RIDER = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), FACING.clone().cross(new THREE.Vector3(0, 0, 1)), FACING));
 
-/** The clock's face, as in the drawing: green marks and numbers on black. */
-function dialTexture(): THREE.CanvasTexture {
-  const n = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = n;
-  const g = canvas.getContext('2d')!;
-  g.fillStyle = '#0d141a';
-  g.fillRect(0, 0, n, n);
-  g.translate(n / 2, n / 2);
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = "600 50px 'Space Grotesk', system-ui, sans-serif";
-  for (let v = 0; v <= HANDLEBARS.speedo.maxKmh; v += 10) {
-    const a = (needleAngle(v) * Math.PI) / 180;
-    const [sin, cos] = [Math.sin(a), Math.cos(a)];
-    const long = v % 20 === 0;
-    g.strokeStyle = long ? '#49c894' : '#2c7a5c';
-    g.lineWidth = long ? 10 : 6;
-    g.beginPath();
-    g.moveTo(sin * (long ? 194 : 208), -cos * (long ? 194 : 208));
-    g.lineTo(sin * 234, -cos * 234);
-    g.stroke();
-    if (v % 40 === 0) {
-      g.fillStyle = '#9fe8d0';
-      g.fillText(String(v), sin * 146, -cos * 146);
-    }
-  }
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  return map;
-}
-
-/** A night street going away, for the mirrors. */
-function mirrorTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const g = canvas.getContext('2d')!;
-  const sky = g.createLinearGradient(0, 0, 0, 66);
-  sky.addColorStop(0, '#0a1024');
-  sky.addColorStop(1, '#2c3d6a');
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 128, 66);
-  g.fillStyle = '#0a0f1a';
-  g.fillRect(0, 64, 128, 64);
-  for (const [x, y, r, color] of [[40, 50, 2.4, '#ffd99a'], [52, 58, 1.5, '#ffd99a'], [88, 46, 2.8, '#ffd99a'], [76, 57, 1.6, '#ffd99a'], [100, 60, 1.6, '#3df0ff'], [28, 60, 1.6, '#ff5a7a']] as const) {
-    g.fillStyle = color;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.strokeStyle = '#7f93ad';
-  g.lineWidth = 2;
-  g.beginPath();
-  g.moveTo(64, 66);
-  g.lineTo(60, 128);
-  g.stroke();
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  return map;
-}
-
 /** The motorcycle under the rider, placed in the world every frame. */
 export class MotorcycleModel {
   readonly group = new THREE.Group();
@@ -219,7 +158,7 @@ export class MotorcycleModel {
     this.steering.add(turning);
 
     const at = new THREE.Vector3(...CLOCK);
-    const dial = new THREE.Mesh(new THREE.CircleGeometry(CLOCK_R, 48), new THREE.MeshBasicMaterial({ map: dialTexture(), side: THREE.DoubleSide, fog: false }));
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(CLOCK_R, 48), new THREE.MeshBasicMaterial({ map: dialTexture({ ...HANDLEBARS.speedo, max: HANDLEBARS.speedo.maxKmh, tick: 10, long: 20, label: 40 }), side: THREE.DoubleSide, fog: false }));
     dial.quaternion.copy(AT_RIDER);
     dial.position.copy(at).addScaledVector(FACING, 0.001);
     this.needle = new THREE.Mesh(new THREE.PlaneGeometry(0.0048, 0.062).translate(0, 0.022, 0), new THREE.MeshBasicMaterial({ color: 0xff3420, side: THREE.DoubleSide, fog: false }));
@@ -250,14 +189,7 @@ export class MotorcycleModel {
     this.steering.rotation.y = -turn;
     this.needle.quaternion.copy(AT_RIDER).multiply(SPIN.setFromAxisAngle(AXIS, (-needleAngle(kmh) * Math.PI) / 180));
     this.needle.material.color.setHex(kmh > limitKmh + 1 ? 0xffb03a : 0xff3420);
-    const near: { d: number; i: number }[] = [];
-    for (let i = 0; i + 2 < bulbs.length; i += 3) near.push({ d: Math.hypot(bulbs[i] - at.x, bulbs[i + 2] - at.z), i });
-    near.sort((a, b) => a.d - b.d);
-    rideLight.lamps.value.forEach((lamp, k) => {
-      const n = near[k];
-      if (n) lamp.set(bulbs[n.i], bulbs[n.i + 1], bulbs[n.i + 2], Math.exp(-((n.d / 11) ** 2)));
-      else lamp.set(0, 0, 0, 0);
-    });
+    lightRide(at.x, at.z, bulbs);
   }
 }
 
