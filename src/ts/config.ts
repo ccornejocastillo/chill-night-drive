@@ -567,6 +567,30 @@ export const TREES = {
   maxShift: 4.5,
 };
 
+/** The countryside along some roads (props/country*.ts): worn edges, grass, bushes, groves and wooden poles with cables. Meters. */
+export const COUNTRY = {
+  roads: ['Orchard Road', 'River Road'],
+  /** It starts this far out of a district. */
+  margin: 12,
+  /** The edge: dirt creeps up to `worn` m over the asphalt, and spreads between these two past it. */
+  verge: { worn: 0.42, wide: [0.8, 2.4] as [number, number], color: 0x8a7258 },
+  /**
+   * Clumps of grass, on each side: how many to a meter of road, how far past the asphalt (they thin out
+   * with the distance), how tall and how wide for their height. Only drawn within `far` m, in tiles of `tile` m.
+   */
+  grass: { perMeter: 11, from: 0.8, reach: 15, height: [0.26, 0.68] as [number, number], aspect: 2.1, far: 120, tile: 60 },
+  /** Bushes: one to every `every` m of each side, more or less. */
+  bushes: { every: 6, from: 2.6, reach: 15, height: [0.7, 1.9] as [number, number], aspect: 1.35, far: 260, tile: 150 },
+  /** The land by the road is this color, fading into the dark ground `reach` m out. */
+  meadow: { color: 0x2a3b28, reach: 70 },
+  /** Groves of round trees (species of `TREES.atlas`), with open country in between. */
+  groves: { every: [55, 130] as [number, number], off: [13, 48] as [number, number], trees: [3, 8] as [number, number], radius: 9, species: [4, 4, 4, 9, 9, 2] },
+  /** Wooden poles on one side of the road, and three cables that sag between them. */
+  poles: { every: 40, off: 3.4, height: 8.2, thick: 0.13, arm: 1.9, sag: 0.9, wood: 0x5a4534, glow: 0x0d0a08, cable: 0x05070c },
+  /** What lights the plants: the night, the vehicle's headlights (how strong, and how far they fall off) and the street lamps near them. */
+  light: { night: [0.115, 0.155, 0.225] as [number, number, number], head: 0.8, reach: 30, lamp: [0.85, 0.56, 0.27] as [number, number, number], lampRadius: 7 },
+};
+
 export const LAMPS = {
   /** One lamp every `spacing` meters along each street, alternating sides, at most `max`. */
   spacing: 26,
