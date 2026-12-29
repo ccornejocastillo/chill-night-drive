@@ -59,6 +59,11 @@ export class ManualPilot {
     return VEHICLES[this.vehicle].eyeHeight * Math.cos(this.lean * MOTORCYCLE.lean.head);
   }
 
+  /** The road's height under the vehicle and how it climbs ahead, smoothed as the view is. */
+  get floor(): { y: number; climb: number } {
+    return { y: this.ride.floor, climb: this.ride.climb };
+  }
+
   /** How far the motorcycle leans, radians (positive = right); a car does not. */
   get lean(): number {
     return this.car instanceof Motorcycle ? this.car.lean : 0;

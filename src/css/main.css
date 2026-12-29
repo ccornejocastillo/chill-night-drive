@@ -69,6 +69,8 @@ canvas { display: block; }
 /* the street light on the cabin: a mask from the drawing (set by cockpit.ts), a spot moving under it */
 #cockpit .sweep { position: absolute; inset: 0; mix-blend-mode: screen; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
 #cockpit .spot { position: absolute; left: 0; top: 0; width: 1120px; height: 600px; border-radius: 50%; background: radial-gradient(closest-side, rgb(168 220 255), rgb(168 220 255 / 0)); opacity: 0; will-change: transform, opacity; }
+/* the motorcycle as a solid model, in the scene: the drawing is not shown */
+.solid-bike #cockpit .bike { display: none; }
 /* the motorcycle: it leans about a point under the screen, and the bars turn on the steering head (688, 590).
    Both drawings are placed so the tank's edge covers the open end of the steering head */
 #cockpit .lean { position: absolute; inset: 0; transform-origin: 688px 980px; will-change: transform; }
