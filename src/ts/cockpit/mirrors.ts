@@ -21,6 +21,8 @@ export interface MirrorOptions {
   /** Side mirror: only shows the car's left side, mirrored. */
   side: boolean;
   count: number;
+  /** Meters behind up to which a light is at full brightness (6 when absent). */
+  bright?: number;
 }
 
 /**
@@ -81,7 +83,7 @@ export class MirrorLights {
       const sx = vanish[0] + (side ? -l.x : l.x) * k;
       const sy = vanish[1] - l.y * k * 0.8;
       const r = Math.max(0.4, (l.dash ? 0.25 : 0.35) * k);
-      const opacity = Math.min(1, 6 / l.z) * (l.dash ? 0.6 : 0.95);
+      const opacity = Math.min(1, (this.o.bright ?? 6) / l.z) * (l.dash ? 0.6 : 0.95);
       l.el.setAttribute('cx', sx.toFixed(1));
       l.el.setAttribute('cy', sy.toFixed(1));
       l.el.setAttribute('rx', (l.dash ? r * 0.6 : r).toFixed(2));

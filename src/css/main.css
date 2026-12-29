@@ -69,18 +69,21 @@ canvas { display: block; }
 /* the street light on the cabin: a mask from the drawing (set by cockpit.ts), a spot moving under it */
 #cockpit .sweep { position: absolute; inset: 0; mix-blend-mode: screen; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
 #cockpit .spot { position: absolute; left: 0; top: 0; width: 1120px; height: 600px; border-radius: 50%; background: radial-gradient(closest-side, rgb(168 220 255), rgb(168 220 255 / 0)); opacity: 0; will-change: transform, opacity; }
-/* the motorcycle: it leans about a point under the screen, and the bars turn on the steering head (688, 640) */
-#cockpit .bike svg { overflow: visible; }
+/* the motorcycle: it leans about a point under the screen, and the bars turn on the steering head (688, 590).
+   Both drawings are placed so the tank's edge covers the open end of the steering head */
 #cockpit .lean { position: absolute; inset: 0; transform-origin: 688px 980px; will-change: transform; }
-#cockpit .bars { position: absolute; inset: 0; transform-origin: 688px 640px; will-change: transform; }
-#cockpit .bars svg.shine { position: absolute; left: 0; top: 0; will-change: opacity; }
-#cockpit .needle { position: absolute; left: 686.5px; top: 498px; width: 3px; height: 58px; border-radius: 2px; background: #ff6a3d; box-shadow: 0 0 4px #ff6a3d; transform-origin: 1.5px 58px; will-change: transform; }
+#cockpit .bars { position: absolute; left: -102px; top: 385px; width: 1581px; height: 774px; transform-origin: 790px 205px; will-change: transform; }
+#cockpit .tank { position: absolute; left: 469px; top: 692px; width: 439px; height: 255px; }
+#cockpit .bike img { display: block; width: 100%; height: 100%; }
+/* the clock's face is (790.5, 121) in the handlebars, 57 px across its radius */
+#cockpit .dial { position: absolute; left: 730.5px; top: 61px; }
+#cockpit .dial text { font: 600 10.5px 'Space Grotesk', system-ui, sans-serif; fill: #9fe8d0; text-anchor: middle; dominant-baseline: central; }
+#cockpit .needle { position: absolute; left: 789px; top: 76px; width: 3px; height: 45px; border-radius: 2px; background: #ff6a3d; box-shadow: 0 0 4px #ff6a3d; transform-origin: 1.5px 45px; will-change: transform; }
 #cockpit .needle.over { background: #ffc83a; box-shadow: 0 0 4px #ffc83a; }
-#cockpit .hub { position: absolute; left: 680px; top: 548px; width: 16px; height: 16px; border-radius: 50%; background: #1a2230; }
-#cockpit .mirror { position: absolute; top: 512px; }
-#cockpit .mirror.left { left: 32px; }
-#cockpit .mirror.right { left: 1224px; }
-#bikeDial text { font: 600 13px 'Space Grotesk', system-ui, sans-serif; fill: #9fe8d0; text-anchor: middle; dominant-baseline: central; }
+#cockpit .hub { position: absolute; left: 784.5px; top: 115px; width: 12px; height: 12px; border-radius: 50%; background: #1a2230; }
+#cockpit .mirror { position: absolute; top: 60px; }
+#cockpit .mirror.left { left: 175.5px; }
+#cockpit .mirror.right { left: 1284.5px; }
 /* film grain and vignette over the 3D view and the cockpit, under the minimap and the panel */
 /* (two siblings: a blend mode only mixes with what lies under it in the same stacking context) */
 .film { position: fixed; inset: 0; pointer-events: none; z-index: 1; }

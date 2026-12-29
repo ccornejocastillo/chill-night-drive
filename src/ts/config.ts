@@ -900,14 +900,14 @@ export const VEHICLES: Record<VehicleName, VehicleSpec> = {
 
 /** The motorcycle's handlebars on the screen (cockpit/handlebars.ts), in the cockpit's 1376×768 frame. */
 export const HANDLEBARS = {
-  /** The needle's angle at zero and at full scale, degrees clockwise from straight up. */
-  speedo: { maxKmh: 180, from: -130, to: 130 },
+  /** The clock's face, frame pixels, and the needle's angle at zero and at full scale, degrees clockwise from straight up. */
+  speedo: { radius: 57, maxKmh: 180, from: -130, to: 130 },
   /** Degrees the bars turn on the screen per radian of the front wheel. */
   turn: 20,
-  /** How bright the metal's edges are in the dark, and right under a street lamp. */
-  shine: [0.35, 1] as [number, number],
+  /** How strong the light of a street lamp right overhead is on the drawing. */
+  shine: 0.4,
   /** Bar-end mirrors, each a 120-pixel square: vanishing point, projection scale and number of lights. */
-  mirror: { vanish: [60, 52] as [number, number], focal: 62, count: 20 },
+  mirror: { vanish: [60, 56] as [number, number], focal: 90, count: 28, bright: 26 },
 };
 
 export const COCKPIT = {
