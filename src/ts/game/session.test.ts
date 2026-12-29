@@ -84,6 +84,16 @@ describe('Session', () => {
     expect(session.manual?.vehicle).toBe('motorcycle');
   });
 
+  it('sits in another vehicle at once, on the spot, while choosing', () => {
+    const { session, calls } = setup();
+    session.start({ x: 40, z: 0, heading: 0 });
+    session.paused = true;
+    session.sit('motorcycle');
+    expect(calls.fades).toBe(0);
+    expect(session.manual?.vehicle).toBe('motorcycle');
+    expect(session.manual?.car.x).toBeCloseTo(40);
+  });
+
   it('starts in the vehicle it is told', () => {
     const { session } = setup({ vehicle: 'motorcycle' });
     session.start({ x: 0, z: 0, heading: 0 });

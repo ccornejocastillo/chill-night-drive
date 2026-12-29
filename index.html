@@ -28,6 +28,14 @@
     <div class="bar" role="progressbar" aria-label="Loading the city" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fill"></div></div>
     <p class="step">Reading the map…</p>
   </div>
+  <dialog id="picker" aria-labelledby="pickerTitle">
+    <h2 id="pickerTitle">What do you want to drive?</h2>
+    <div class="vehicles">
+      <button type="button" data-vehicle="motorcycle"><b>Motorcycle</b><span>A café racer. Quicker, and it leans.</span></button>
+      <button type="button" data-vehicle="car"><b>Car</b><span>An old sedan. Easy and steady.</span></button>
+    </div>
+    <p>You can change on the way<span class="keys">, with <kbd>V</kbd></span>.</p>
+  </dialog>
   <div id="intro" role="status" hidden>
     <p class="keys"><kbd>↑</kbd> accelerate · <kbd>↓</kbd> brake · <kbd>←</kbd> <kbd>→</kbd> steer <span class="or">(or <kbd>WASD</kbd>)</span></p>
     <p class="keys"><kbd>V</kbd> car or motorcycle · <kbd>N</kbd> map · <kbd>L</kbd> rain · <kbd>H</kbd> panel</p>

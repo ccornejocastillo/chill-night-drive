@@ -9,7 +9,7 @@ import { CabinModel } from './cockpit/cabinModel';
 import { MotorcycleModel } from './cockpit/motorcycleModel';
 import { LOOKS, type LookName, type VehicleName, VEHICLES } from './config';
 import { bindKeyboard, bindTouchArrows, combine, isTouchScreen, Pad, readGamepads } from './drive/controls';
-import { rememberVehicle, startingVehicle } from './game/choice';
+import { FIRST_CHOICE, vehicleInAddress } from './game/choice';
 import { Session } from './game/session';
 import { farCull } from './city/tiles';
 import { wetness } from './city/wetness';
@@ -28,6 +28,7 @@ import { BigMap, type Stop } from './ui/bigmap';
 import { Intro } from './ui/intro';
 import { Loading } from './ui/loading';
 import { Minimap } from './ui/minimap';
+import { Picker } from './ui/picker';
 import { buildWorld, type World } from './world/build';
 
 const loading = new Loading($('loading'));
@@ -70,6 +71,8 @@ let world: World | null = null;
 let session: Session | null = null;
 let minimap: Minimap | null = null;
 let bigMap: BigMap | null = null;
+/** Asks for the vehicle at the start; null once it is chosen. */
+let picker: Picker | null = null;
 /** Whether the game was paused before the big map opened (it pauses while open). */
 let pausedBeforeMap = false;
 
@@ -102,7 +105,7 @@ const hud = new Hud(
     vehicle() {
       if (bigMap?.isOpen) return;
       const next: VehicleName = session?.manual?.vehicle === 'motorcycle' ? 'car' : 'motorcycle';
-      if (session?.change(next)) rememberVehicle(next);
+      session?.change(next);
     },
     map() {
       const car = session?.manual?.car;
@@ -145,7 +148,7 @@ function fadeThrough(swap: () => void) {
 
 /** Starts the game once the city is built: the car stands at the city's start. */
 function startSession(w: World): Session {
-  const s = new Session({ drive: w.drive, input: playerInput, fade: fadeThrough, vehicle: startingVehicle(params) });
+  const s = new Session({ drive: w.drive, input: playerInput, fade: fadeThrough, vehicle: vehicleInAddress(params) ?? FIRST_CHOICE });
   s.start(w.start);
   return s;
 }
@@ -173,12 +176,35 @@ async function load() {
   await stage.renderer.compileAsync(stage.scene, stage.camera);
   world = built;
   session = startSession(built);
-  hud.start();
   // the first frame is drawn (and the post-processing compiled) while the screen still covers it
   follow(session, built, performance.now(), 0);
   post.render(performance.now() / 1000);
   loading.done();
+  if (vehicleInAddress(params)) begin();
+  else ask(session);
+}
+
+/** The drive begins: the shortcuts work, and a card shows them. */
+function begin() {
+  hud.start();
   intro.show(isTouchScreen(), performance.now());
+}
+
+/** Asks for the vehicle, with the one pointed at behind the question; nothing moves until one is chosen. */
+function ask(s: Session) {
+  s.paused = true;
+  hud.hide();
+  const show = (vehicle: VehicleName) => {
+    s.sit(vehicle);
+    redraw();
+  };
+  picker = new Picker($<HTMLDialogElement>('picker'), show, (vehicle) => {
+    picker = null;
+    show(vehicle);
+    s.paused = false;
+    begin();
+  });
+  picker.open(FIRST_CHOICE);
 }
 load().catch((err: unknown) => {
   console.error(err);
@@ -280,6 +306,7 @@ function tick(now: number) {
     statCalls = 0;
     statTris = 0;
   }
+  picker?.read(readGamepads());
   if (running) weather.update(dt);
   wetness.value = weather.wetness;
   haze.value = weather.intensity;
