@@ -3,13 +3,13 @@ import { type Cell, type Face, Frame } from '../city/house';
 import { houseAtlas, houseMaterial, Quads, uvs } from '../city/houses';
 import type { Ground } from '../city/surface';
 import { farCull } from '../city/tiles';
-import { GARAGE } from '../config';
-import { fromGarage, type GarageSite } from './garageSite';
+import { GARAGE, type VehicleName } from '../config';
+import { COVERED, fromGarage, type GarageSite } from './garageSite';
 import { seeded } from './random';
 import { radialTexture } from './textures';
 
 // The player's garage (docs/design.md §5.7): a workshop of boards by a country road, its door open to the
-// city's lights. The outside is made as the houses are; the inside is lit by a lamp worked out at load, once,
+// city's lights, beside the house it belongs to. The outside is made as the houses are; the inside is lit by a lamp worked out at load, once,
 // for every corner of its faces, so it costs nothing while driving.
 
 type P3 = [number, number, number];
@@ -90,17 +90,59 @@ class Lit {
   }
 }
 
-/** The height of the cover over the car at (u, v) of it, each from -1 to 1: a saloon under cloth. */
-function coverHeight(u: number, v: number): number {
-  // along the car: boot, cabin, bonnet
-  const along = [[-1.02, 0.02], [-0.94, 0.8], [-0.62, 0.92], [-0.42, 1.36], [0.16, 1.4], [0.42, 0.98], [0.9, 0.82], [1.02, 0.02]];
-  let h = 0.02;
-  for (let i = 0; i + 1 < along.length; i++) {
-    const [[a, y0], [b, y1]] = [along[i], along[i + 1]];
-    if (u >= a && u <= b) h = y0 + ((y1 - y0) * (u - a)) / (b - a);
+/**
+ * Each vehicle under its cloth. `spine`: from its tail (-1) to its nose (1), how high its top is, meters, and how
+ * wide it is there, of its half width; `hem`: how far over the floor the cloth ends, so the wheels show; `edge`:
+ * how soon it falls to the sides; and its wheels: where they are along it and to a side, and their radius.
+ */
+const COVERS: Record<VehicleName, { spine: [at: number, high: number, wide: number][]; hem: number; edge: number; wheels: { along: number; aside: number; radius: number; tire: number }[] }> = {
+  // boot, cabin, bonnet
+  car: {
+    spine: [[-1.02, 0.3, 0.9], [-0.95, 0.82, 0.96], [-0.62, 0.92, 1], [-0.4, 1.36, 1], [0.16, 1.4, 1], [0.42, 0.98, 1], [0.92, 0.82, 0.96], [1.02, 0.3, 0.88]],
+    hem: 0.26,
+    edge: 0.2,
+    wheels: [1.32, -1.28].flatMap((along) => [-1, 1].map((side) => ({ along, aside: side * 0.76, radius: 0.31, tire: 0.09 }))),
+  },
+  // the seat's tail, the seat, the tank, the clock and the bars, held out by them, and the front mudguard
+  motorcycle: {
+    spine: [[-1.02, 0.5, 0.3], [-0.86, 0.8, 0.36], [-0.5, 0.82, 0.4], [-0.2, 0.8, 0.42], [-0.06, 0.97, 0.5], [0.16, 1, 0.56], [0.3, 1.16, 0.98], [0.42, 1.18, 1], [0.54, 1, 0.7], [0.72, 0.7, 0.34], [1.02, 0.5, 0.26]],
+    hem: 0.36,
+    edge: 0.5,
+    wheels: [0.72, -0.72].map((along) => ({ along, aside: 0, radius: 0.32, tire: 0.065 })),
+  },
+};
+
+/** A vehicle under its cover, its wheels out below it, added to `lit` on the garage's axes. */
+function addCovered(lit: Lit, vehicle: VehicleName) {
+  const { half, ahead } = COVERED[vehicle];
+  const { spine, hem, edge, wheels } = COVERS[vehicle];
+  const [NU, NV] = [48, 20];
+  const cover = new THREE.PlaneGeometry(2, 2, NV, NU);
+  const at = cover.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    const [v, u] = [at.getX(i), at.getY(i) * 1.02];
+    const k = Math.max(0, spine.findIndex((p, n) => n + 1 < spine.length && u <= spine[n + 1][0]));
+    const [[a, y0, w0], [b, y1, w1]] = [spine[k], spine[k + 1]];
+    const t = Math.max(0, Math.min(1, (u - a) / (b - a)));
+    const [high, wide] = [y0 + (y1 - y0) * t, w0 + (w1 - w0) * t];
+    const h = hem + (high - hem) * Math.min(1, (1 - Math.abs(v)) / edge) ** 0.5 * (1 - 0.08 * v * v);
+    // it hangs in folds, deeper towards the hem
+    const hang = (0.05 * Math.sin(u * 29 + v * 5) + 0.03 * Math.sin(u * 53)) * Math.max(0, Math.abs(v) - 0.7) * 2;
+    // (the plane's x to the right and its y to the back, so its faces look up)
+    at.setXYZ(i, -GARAGE.bay - v * (half[0] * wide + hang), h, ahead + u * half[1]);
   }
-  const side = Math.min(1, (1.02 - Math.abs(v)) / 0.16);
-  return Math.max(0.02, h * Math.max(0, side) ** 0.55 * (1 - 0.1 * v * v));
+  cover.computeVertexNormals();
+  lit.solid(cover, [0.4, 0.5, 0.52]);
+  const [rubber, metal]: Rgb[] = [[0.06, 0.06, 0.07], [0.36, 0.42, 0.5]];
+  for (const { along, aside, radius, tire } of wheels) {
+    const wheel = (g: THREE.BufferGeometry) => g.translate(-GARAGE.bay + aside, radius, ahead + along);
+    lit.solid(wheel(new THREE.TorusGeometry(radius - tire, tire, 8, 22).rotateY(Math.PI / 2)), rubber);
+    lit.solid(wheel(new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, tire * 1.1, 16).rotateZ(Math.PI / 2)), metal);
+  }
+  if (vehicle === 'car') return;
+  // the engine's foot, and an exhaust along each side to the back wheel
+  lit.solid(new THREE.BoxGeometry(0.3, 0.26, 0.52).translate(-GARAGE.bay, 0.32, ahead), [0.12, 0.13, 0.15]);
+  for (const side of [-1, 1]) lit.solid(new THREE.CylinderGeometry(0.045, 0.036, 0.95, 12).rotateX(Math.PI / 2 + 0.06).translate(-GARAGE.bay + side * 0.2, 0.3, ahead - 0.5), metal);
 }
 
 /** A word on the front, in light. */
@@ -118,9 +160,10 @@ function signTexture(): THREE.CanvasTexture {
   return t;
 }
 
-export function createGarage(site: GarageSite, ground: Ground): THREE.Group {
+/** The garage, and what waits in it under a cover: the vehicle the player is not in (`cover`, told which one that is). */
+export function createGarage(site: GarageSite, ground: Ground): { group: THREE.Group; cover: (vehicle: VehicleName) => void } {
   const group = new THREE.Group();
-  const { width, depth, height, wall, door, lintel, apron, bay } = GARAGE;
+  const { width, depth, height, wall, door, lintel, apron } = GARAGE;
   const [a, b] = [width / 2, depth / 2];
   const corners = [[-a, -b], [a, -b], [a, b], [-a, b], [0, b + apron]].map(([x, z]) => ground.height(...fromGarage(site, x, z)));
   const [low, floor] = [Math.min(...corners) - 0.5, Math.max(...corners) + 0.03];
@@ -137,15 +180,23 @@ export function createGarage(site: GarageSite, ground: Ground): THREE.Group {
   // a gable over the door, with a small window
   for (const g of [f, back]) g.face([[-a, top, b], [a, top, b], [0, top + rise, b], [0, top + rise, b]], 'boards', [[0, 0], [a * 2, 0], [a, rise], [a, rise]]);
   for (const s of [1, -1]) right.slab(-right.a - 0.5, right.a + 0.5, top + rise + 0.16, 0, top + 0.16 - (0.45 * rise) / a, s * (a + 0.45), 0.16, 'roof');
+  // a path of slabs from the garage's to the house's porch, and the letterbox by the road
+  const { side, behind, width: broad } = GARAGE.house;
+  const step = b - behind + 2.4;
+  for (let x = a + 0.35; x < side; x += 0.95) f.box([x, low, step - 0.42], [x + 0.78, floor - 0.02, step + 0.42], 'stone', 1.15);
+  const [mx, mz] = [side - broad / 2 - 1.2, b + apron - 0.9];
+  f.box([mx - 0.05, low, mz - 0.05], [mx + 0.05, floor + 1.05, mz + 0.05], 'wood');
+  f.box([mx - 0.13, floor + 1.05, mz - 0.24], [mx + 0.13, floor + 1.32, mz + 0.24], 'wood', 1.6);
   const outside = new Quads();
   for (const face of faces) outside.add(face);
   group.add(new THREE.Mesh(outside.geometry(), houseMaterial()));
 
   // inside: the lamp lights every corner
-  const lit = new Lit(([x, y, z]) => {
+  const place = ([x, y, z]: P3): P3 => {
     const [wx, wz] = fromGarage(site, x, z);
     return [wx, floor + y, wz];
-  });
+  };
+  const lit = new Lit(place);
   const [ia, ib] = [a - wall, b - wall];
   const concrete: Rgb = [0.64, 0.68, 0.63];
   lit.face([-a, 0, b + apron], [width, 0, 0], [0, 0, -(depth + apron)], 'plaster', concrete, 0.6);
@@ -217,33 +268,6 @@ export function createGarage(site: GarageSite, ground: Ground): THREE.Group {
     }
   }
 
-  // the car under its cover, folds and all
-  const [NU, NV] = [34, 18];
-  const cover = new THREE.PlaneGeometry(2, 2, NV, NU);
-  const at = cover.getAttribute('position');
-  for (let i = 0; i < at.count; i++) {
-    const [v, u] = [at.getX(i) * 1.04, at.getY(i) * 1.04];
-    const h = coverHeight(u, v);
-    // the hem ripples where it hangs
-    const hang = h < 0.7 ? 0.035 * Math.sin(u * 31 + v * 23) : 0.012 * Math.sin(u * 17 + v * 9);
-    at.setXYZ(i, -bay + v * (0.93 + hang), h, 1.2 - u * (2.25 + hang));
-  }
-  cover.computeVertexNormals();
-  // (the grid runs v along x and u along z, so its faces look down: turn them)
-  const turned = cover.toNonIndexed();
-  for (const name of ['position', 'normal'] as const) {
-    const t = turned.getAttribute(name);
-    for (let i = 0; i < t.count; i += 3) {
-      const [p, q] = [new THREE.Vector3().fromBufferAttribute(t, i + 1), new THREE.Vector3().fromBufferAttribute(t, i + 2)];
-      if (new THREE.Vector3().fromBufferAttribute(turned.getAttribute('normal'), i).y < 0) {
-        t.setXYZ(i + 1, q.x, q.y, q.z);
-        t.setXYZ(i + 2, p.x, p.y, p.z);
-      }
-    }
-  }
-  const normals = turned.getAttribute('normal');
-  for (let i = 0; i < normals.count; i++) if (normals.getY(i) < 0) normals.setXYZ(i, -normals.getX(i), -normals.getY(i), -normals.getZ(i));
-  lit.solid(turned, [0.4, 0.5, 0.52]);
   group.add(lit.mesh());
 
   // the lamp: a tin shade with a bulb under it; and the light it throws out on the slab
@@ -276,5 +300,20 @@ export function createGarage(site: GarageSite, ground: Ground): THREE.Group {
     o.quaternion.identity();
     farCull.add(o);
   }
-  return group;
+  const covers = Object.fromEntries(
+    (Object.keys(COVERS) as VehicleName[]).map((vehicle) => {
+      const cloth = new Lit(place);
+      addCovered(cloth, vehicle);
+      const mesh = cloth.mesh();
+      farCull.add(mesh);
+      // in a group of its own: the far cull shows and hides the mesh itself
+      const holder = new THREE.Group().add(mesh);
+      group.add(holder);
+      return [vehicle, holder];
+    }),
+  ) as unknown as Record<VehicleName, THREE.Group>;
+  const cover = (vehicle: VehicleName) => {
+    for (const [name, holder] of Object.entries(covers)) holder.visible = name === vehicle;
+  };
+  return { group, cover };
 }

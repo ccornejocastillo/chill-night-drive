@@ -1,5 +1,5 @@
-import { GARAGE } from '../config';
-import type { CityData, Flat } from '../types';
+import { GARAGE, type VehicleName } from '../config';
+import type { Building, CityData, Flat } from '../types';
 
 // Where the player's garage is (docs/design.md §5.7): beside a country road, its door to the road. Pure
 // geometry, tested on its own; garage.ts draws it.
@@ -42,6 +42,19 @@ export const toGarage = (s: GarageSite, x: number, z: number): [number, number] 
   return [dx * s.fz - dz * s.fx, dx * s.fx + dz * s.fz];
 };
 
+/** Half the width and half the length of each vehicle under its cover, and how far ahead of the garage's middle it stands. */
+export const COVERED: Record<VehicleName, { half: [number, number]; ahead: number }> = {
+  car: { half: [0.95, 2.35], ahead: 1.2 },
+  motorcycle: { half: [0.52, 1.15], ahead: 3.2 },
+};
+
+/** Whether a circle touches the `vehicle` that waits under its cover in the garage. */
+export function hitsCovered(s: GarageSite, vehicle: VehicleName, x: number, z: number, r: number): boolean {
+  const [u, v] = toGarage(s, x, z);
+  const { half, ahead } = COVERED[vehicle];
+  return Math.hypot(Math.max(0, Math.abs(u + GARAGE.bay) - half[0]), Math.max(0, Math.abs(v - ahead) - half[1])) < r;
+}
+
 /** Whether (x, z) is on the garage's floor or the slab in front of it, or within `margin` m. */
 export function onLot(s: GarageSite, x: number, z: number, margin: number): boolean {
   const [u, v] = toGarage(s, x, z);
@@ -52,7 +65,7 @@ export function onLot(s: GarageSite, x: number, z: number, margin: number): bool
 export function inView(s: GarageSite, x: number, z: number): boolean {
   const [u, v] = toGarage(s, x, z);
   const past = v - (GARAGE.depth / 2 + s.apron + 9);
-  return past > 0 && past < GARAGE.view && Math.abs(u) < 10 + past * 0.5;
+  return past > 0 && past < GARAGE.view && Math.abs(u) < 10 + past * 0.8;
 }
 
 /** Where the vehicle stands at the start: inside, on its side, facing out. */
@@ -61,9 +74,17 @@ export function garageStart(s: GarageSite): { x: number; z: number; heading: num
   return { x, z, heading: Math.atan2(s.fz, s.fx) };
 }
 
-/** What the vehicle bumps into: the walls, the posts of the door, the car under its cover and the bench. */
+/** The house the garage belongs to, beside it: one more building of the city, drawn like the others (city/house.ts). */
+export function garageHouse(s: GarageSite): Building {
+  const { side, behind, width, depth, height } = GARAGE.house;
+  const front = GARAGE.depth / 2 - behind;
+  const [x0, x1, z0, z1] = [side - width / 2, side + width / 2, front - depth, front];
+  return [height, [...fromGarage(s, x0, z0), ...fromGarage(s, x1, z0), ...fromGarage(s, x1, z1), ...fromGarage(s, x0, z1)], 0];
+}
+
+/** What the vehicle bumps into: the walls, the posts of the door and the bench. */
 export function garageWalls(s: GarageSite): Flat[] {
-  const { width, depth, wall, door, bay } = GARAGE;
+  const { width, depth, wall, door } = GARAGE;
   const [a, b] = [width / 2, depth / 2];
   const box = (x0: number, x1: number, z0: number, z1: number): Flat => [...fromGarage(s, x0, z0), ...fromGarage(s, x1, z0), ...fromGarage(s, x1, z1), ...fromGarage(s, x0, z1)];
   return [
@@ -74,6 +95,5 @@ export function garageWalls(s: GarageSite): Flat[] {
     box(a - wall - 0.66, a, -0.6, 4.3),
     box(-a, -door / 2, b - wall, b),
     box(door / 2, a, b - wall, b),
-    box(-bay - 0.95, -bay + 0.95, -1.2, 3.6),
   ];
 }

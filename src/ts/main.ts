@@ -225,6 +225,7 @@ function dress(w: World, vehicle: VehicleName) {
   document.body.classList.toggle('riding', vehicle === 'motorcycle');
   hud.setRiding(vehicle === 'motorcycle');
   w.headlights.fit(VEHICLES[vehicle]);
+  w.ride(vehicle);
 }
 
 /** Puts the world in step with the car: camera, vehicle, minimap, traffic lights, lamps and failing neon signs. */

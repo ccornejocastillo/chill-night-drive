@@ -10,14 +10,14 @@ import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { type Ground, SIDEWALK_REACH, Surface } from '../city/surface';
 import { createTerrain } from '../city/terrainMesh';
-import { CAR, COUNTRY, DRIVE, GARAGE, STRUCTURES, WET } from '../config';
+import { CAR, COUNTRY, DRIVE, GARAGE, STRUCTURES, type VehicleName, WET } from '../config';
 import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, DECKS, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
 import { createCountry, type Fields } from '../props/country';
 import { countrySites, openCountry } from '../props/countrySites';
 import { createGarage } from '../props/garage';
-import { type GarageSite, garageSite, garageStart, garageWalls, inView, onLot } from '../props/garageSite';
+import { type GarageSite, garageHouse, garageSite, garageStart, garageWalls, hitsCovered, inView, onLot } from '../props/garageSite';
 import { createCrossings } from '../props/crossings';
 import { Headlights } from '../props/headlights';
 import { StreetLamps } from '../props/lamps';
@@ -60,6 +60,8 @@ export interface World {
   start: { x: number; z: number; heading: number };
   /** The garage's roof: where it is, the way it faces, its sizes and the height of its eaves. */
   garage: (GarageSite & { width: number; depth: number; top: number }) | null;
+  /** Tells it which vehicle the player is in: the other one waits in the garage, under a cover. */
+  ride: (vehicle: VehicleName) => void;
   /** What driving needs. */
   drive: DriveKit;
 }
@@ -95,6 +97,9 @@ export async function buildWorld(
   progress: Progress = () => Promise.resolve(),
 ): Promise<World> {
   await progress('Shaping the land', 0.15);
+  // the player's garage, and the house it belongs to
+  const garage = garageSite(city);
+  if (garage) city = { ...city, blds: [...city.blds, garageHouse(garage)] };
   const area = maskArea(city.roads);
   const mask = new ChannelMask(city.rivers, area);
   const open = openCountry(city);
@@ -127,14 +132,16 @@ export async function buildWorld(
   const extent = cityExtent(city.roads, 40);
   const waterOnly = new Obstacles([], extent, undefined, city.water);
   // the garage's lot is kept free of everything, and the land in front of its door of trees
-  const garage = garageSite(city);
   const lot = (x: number, z: number) => garage !== null && onLot(garage, x, z, 0.8);
   const blocked = (x: number, z: number) => lot(x, z) || roads.at(x, z) || mask.holeAt(x, z) || !waterOnly.free(x, z, 0.01);
   // the countryside: its groves are planted with the city's own trees
   const built = new Obstacles(city.blds.map((b) => b[1]), extent);
   const taken = (x: number, z: number) => blocked(x, z) || !built.free(x, z, 1.5);
   const sites = countrySites(city, (x, z) => taken(x, z) || terrain.slope(x, z) > COUNTRY.field.steep || (garage !== null && inView(garage, x, z)));
-  const trees = createTrees({ ...city, trees: [...city.trees, ...sites.trees], treeKind: [...city.treeKind, ...(sites.treeKind as CityData['treeKind'])] }, blocked, terrain);
+  // (the city's own trees too leave the garage's view clear)
+  const seen = city.treeKind.map((_, i) => garage === null || !inView(garage, city.trees[i * 2], city.trees[i * 2 + 1]));
+  const planted = { trees: city.trees.filter((_, i) => seen[i >> 1]), treeKind: city.treeKind.filter((_, i) => seen[i]) };
+  const trees = createTrees({ ...city, trees: [...planted.trees, ...sites.trees], treeKind: [...planted.treeKind, ...(sites.treeKind as CityData['treeKind'])] }, blocked, terrain);
   scene.add(trees.mesh);
   const country = createCountry(sites, city.roads, surface, terrain, open, taken);
   scene.add(country.group);
@@ -178,7 +185,8 @@ export async function buildWorld(
   const statues = (city.statues ?? []).map((s) => createStatue(s, surface));
   for (const s of statues) scene.add(s.group);
   await progress('Raising the buildings', 0.75);
-  if (garage) scene.add(createGarage(garage, terrain));
+  const workshop = garage ? createGarage(garage, terrain) : null;
+  if (workshop) scene.add(workshop.group);
   const signs = city.signs ?? [];
   const anyRoad = new RoadFinder(city.roads);
   scene.add(createHouses(city.blds.filter(isHouse), (b) => open(...centerOf(b[1])) > 0, terrain, (x, z) => anyRoad.distance(x, z, 60)));
@@ -225,7 +233,14 @@ export async function buildWorld(
   // the other cars, which the car does not go through either
   const traffic = new Traffic(city.roads, signals, surface);
   scene.add(traffic.group);
-  obstacles.cars = (x, z, r) => traffic.sim.touches(x, z, r);
+  // nor through the vehicle that waits in the garage, the one the player is not in
+  let waiting: VehicleName = 'car';
+  const ride = (vehicle: VehicleName) => {
+    waiting = vehicle === 'car' ? 'motorcycle' : 'car';
+    workshop?.cover(waiting);
+  };
+  ride('motorcycle');
+  obstacles.cars = (x, z, r) => traffic.sim.touches(x, z, r) || (garage !== null && hitsCovered(garage, waiting, x, z, r));
   lamps.onPlace = (poles) => obstacles.setMoving(poles, CAR.poleRadius);
   // the elevated decks: a car up on one keeps to it, one under it passes only where it is high enough
   obstacles.overhead = (x, z, y) => {
@@ -241,5 +256,5 @@ export async function buildWorld(
     names: city.streetNames,
     surface,
   };
-  return { lamps, signals, traffic, neon, rooftops, boats, fields: country.fields, headlights, start: garage ? garageStart(garage) : startOf(city), drive, garage: garage && { ...garage, width: GARAGE.width + 0.8, depth: GARAGE.depth + 1, top: terrain.height(garage.x, garage.z) + GARAGE.height } };
+  return { lamps, signals, traffic, neon, rooftops, boats, fields: country.fields, headlights, start: garage ? garageStart(garage) : startOf(city), drive, ride, garage: garage && { ...garage, width: GARAGE.width + 0.8, depth: GARAGE.depth + 1, top: terrain.height(garage.x, garage.z) + GARAGE.height } };
 }
