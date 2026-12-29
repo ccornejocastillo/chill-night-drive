@@ -12,10 +12,10 @@ import { traceStreets } from './trace';
 
 /** Streets per district kind: spacing of the streets along and across the district's grid angle, and their width, in meters. */
 export const GRID: Record<Exclude<DistrictKind, 'park'>, { along: number; across: number; width: number }> = {
-  downtown: { along: 90, across: 70, width: 9 },
-  neon: { along: 60, across: 45, width: 6.5 },
-  residential: { along: 75, across: 55, width: 7.4 },
-  harbor: { along: 110, across: 80, width: 9 },
+  downtown: { along: 130, across: 92, width: 9 },
+  neon: { along: 105, across: 75, width: 6.5 },
+  residential: { along: 130, across: 92, width: 7.4 },
+  harbor: { along: 150, across: 108, width: 9 },
 };
 
 /** Local streets closer than their half widths plus this to a street already there are dropped. */
@@ -33,9 +33,13 @@ const SHARED_EDGE = 14;
 /** District edges are rounded with this many passes of corner cutting, and stretches shorter than `min` meters dropped. */
 const EDGE = { rounding: 3, min: 60 };
 /** A street that ends nowhere is joined to the nearest street within `reach` meters, at most `cone` radians off its way. */
-const DEAD_END = { reach: 70, cone: 0.9 };
+const DEAD_END = { reach: 110, cone: 0.9 };
 /** Junctions joined by less than this much local street become one (meters). */
-const MERGE = 22;
+const MERGE = 28;
+/** A local street between two junctions within `near` meters that takes `times` that distance to join them goes nowhere, and is dropped. */
+const HAIRPIN = { near: 170, times: 2.2 };
+/** Where a local street turns more than `angle` radians with no junction there, it bends over up to `cut` meters on each side of the corner instead. */
+const CORNER = { angle: 0.6, cut: 32 };
 
 /** Chaikin corner cutting of a closed ring: each pass replaces every corner with two points a quarter of the way along its sides. */
 export function roundRing(ring: P[], passes: number): P[] {
@@ -247,7 +251,7 @@ export function buildStreets(sk: Skeleton, random: () => number, names: () => st
     const g = GRID[d.kind as Exclude<DistrictKind, 'park'>];
     const u = ((d.grid ?? 0) * Math.PI) / 180;
     // a street along the district's grid angle is spaced `across` from the next; one across it, `along`
-    return (Math.abs(Math.cos(angle - u)) > Math.SQRT1_2 ? g.across : g.along) * scale;
+    return (Math.abs(Math.cos(angle - u)) > Math.SQRT1_2 ? g.across : g.along) * (d.blocks ?? 1) * scale;
   };
   const kindAt = (pts: P[]) => districtAt(built, pts[Math.floor(pts.length / 2)]).kind as Exclude<DistrictKind, 'park'>;
   const main = sk.roads.filter((r) => !isSky(r)).map((r) => (r.elevated ? underPath(r, dry) : r.pts));
@@ -266,8 +270,18 @@ export function buildStreets(sk: Skeleton, random: () => number, names: () => st
   net.mergeJunctions(MERGE);
   net.dropParallel(PARALLEL_GAP);
   net.thin(THIN, random);
+  // the clean-up leaves streets cut short: they go on to the next one ahead too
+  net.closeDeadEnds(DEAD_END.reach, DEAD_END.cone);
+  net.splitCrossings();
+  net.collapseShort();
+  net.mergeJunctions(MERGE);
+  net.dropParallel(PARALLEL_GAP);
+  net.clearRoundabouts();
+  net.pruneDeadEnds();
+  net.dropHairpins(HAIRPIN.near, HAIRPIN.times);
   net.pruneDeadEnds();
   net.keepLargestComponent();
+  net.roundCorners(CORNER.angle, CORNER.cut);
   // what is left of a collector after the clean-up, if short, is just a local street
   const isCollector = new Set(net.ways.filter((w) => w.width === COLLECTOR.width && w.rank === 0));
   for (const line of net.polylines()) {

@@ -233,6 +233,75 @@ export class Network {
     this.edges = this.liveEdges;
   }
 
+  /**
+   * Removes the local streets that go nowhere: a stretch between two junctions within `near` meters
+   * of each other (or back to the same one) that takes over `times` that distance to get there.
+   */
+  dropHairpins(near: number, times: number): void {
+    for (let pass = 0; pass < 4; pass++) {
+      const degree = this.degrees();
+      let gone = 0;
+      for (const { nodes, edges } of this.localStretches()) {
+        const [a, b] = [nodes[0], nodes[nodes.length - 1]];
+        const apart = dist(this.nodes[a], this.nodes[b]);
+        let run = 0;
+        for (let i = 1; i < nodes.length; i++) run += dist(this.nodes[nodes[i - 1]], this.nodes[nodes[i]]);
+        // both junctions must still be on other streets once it is gone
+        if (apart > near || run < Math.max(apart, 20) * times || degree[a] < (a === b ? 4 : 3) || degree[b] < 3) continue;
+        for (const i of edges) this.edges[i].alive = false;
+        degree[a]--;
+        degree[b]--;
+        gone++;
+      }
+      this.edges = this.liveEdges;
+      if (!gone) return;
+    }
+  }
+
+  /** The stretches of local street from one junction (or the end of a street, or a main road) to the next. */
+  private localStretches(): { nodes: number[]; edges: number[] }[] {
+    const at = new Map<number, number[]>();
+    this.edges.forEach((e, i) => {
+      (at.get(e.a) ?? at.set(e.a, []).get(e.a)!).push(i);
+      (at.get(e.b) ?? at.set(e.b, []).get(e.b)!).push(i);
+    });
+    const local = (i: number) => this.ways[this.edges[i].way].rank === 0;
+    const passes = (n: number) => at.get(n)!.length === 2 && at.get(n)!.every(local);
+    const used = new Set<number>();
+    const out: { nodes: number[]; edges: number[] }[] = [];
+    for (const [start, list] of at) {
+      if (passes(start)) continue;
+      for (const first of list) {
+        if (used.has(first) || !local(first)) continue;
+        const nodes = [start];
+        const edges: number[] = [];
+        let n = start;
+        for (let i: number | undefined = first; i !== undefined; ) {
+          used.add(i);
+          edges.push(i);
+          n = this.edges[i].a === n ? this.edges[i].b : this.edges[i].a;
+          nodes.push(n);
+          const from: number = i;
+          i = passes(n) ? at.get(n)!.find((o) => o !== from) : undefined;
+        }
+        out.push({ nodes, edges });
+      }
+    }
+    return out;
+  }
+
+  /** Drops the local edges that meet a roundabout: its only ways in are the main roads. */
+  clearRoundabouts(): void {
+    const ring = new Set<number>();
+    for (const e of this.edges)
+      if (this.ways[e.way].roundabout) {
+        ring.add(e.a);
+        ring.add(e.b);
+      }
+    for (const e of this.edges) if (this.ways[e.way].rank === 0 && (ring.has(e.a) || ring.has(e.b))) e.alive = false;
+    this.edges = this.liveEdges;
+  }
+
   /** Drops each local edge with probability `p` (long blocks, variety); `random` in [0, 1). */
   thin(p: number, random: () => number): void {
     for (const e of this.edges) if (this.ways[e.way].rank === 0 && random() < p) e.alive = false;
@@ -275,6 +344,26 @@ export class Network {
     for (const [root, n] of size) if (best < 0 || n > size.get(best)!) best = root;
     for (const e of this.edges) if (find(e.a) !== best) e.alive = false;
     this.edges = this.liveEdges;
+  }
+
+  /**
+   * Turns the corners of local streets into bends: where one turns more than `angle` radians away
+   * from any junction, up to `cut` meters on each side of the corner (never past halfway to the next
+   * corner or junction) are replaced by a curve. A clean-up can leave such corners, where the street
+   * that made a junction of them is gone.
+   */
+  roundCorners(angle: number, cut: number): void {
+    const added: Edge[] = [];
+    for (const { nodes, edges } of this.localStretches()) {
+      const line = roundLine(nodes.map((n) => this.nodes[n]), angle, cut);
+      if (!line) continue;
+      // the whole stretch is one street from here on
+      const way = this.edges[edges[Math.floor(edges.length / 2)]].way;
+      for (const i of edges) this.edges[i].alive = false;
+      const ids = line.map((p, k) => (k === 0 ? nodes[0] : k === line.length - 1 ? nodes[nodes.length - 1] : this.nodes.push(p) - 1));
+      for (let k = 1; k < ids.length; k++) added.push({ a: ids[k - 1], b: ids[k], way, alive: true });
+    }
+    this.edges = [...this.liveEdges, ...added];
   }
 
   /** Ends of edges that meet nothing else (should be none once pruned). */
@@ -460,4 +549,50 @@ export class Network {
 function segmentDistance(a: P, b: P, c: P, d: P): number {
   if (segmentCross(a, b, c, d)) return 0;
   return Math.min(closestOnSegment(a, c, d).d, closestOnSegment(b, c, d).d, closestOnSegment(c, a, b).d, closestOnSegment(d, a, b).d);
+}
+
+/** Meters on each side of a point over which its turn is measured, and the step of the curve that replaces it. */
+const TURN = { over: 9, step: 4 };
+
+/** `pts` with its corners of more than `angle` radians bent over up to `cut` meters on each side, or null if it has none. */
+export function roundLine(pts: P[], angle: number, cut: number): P[] | null {
+  const s = [0];
+  for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + dist(pts[i - 1], pts[i]));
+  const total = s[s.length - 1];
+  const point = (d: number): P => {
+    let i = 1;
+    while (i < s.length - 1 && s[i] < d) i++;
+    return lerp(pts[i - 1], pts[i], Math.min(1, Math.max(0, (d - s[i - 1]) / (s[i] - s[i - 1] || 1))));
+  };
+  const turn = (d: number) => {
+    const [a, p, b] = [point(Math.max(0, d - TURN.over)), point(d), point(Math.min(total, d + TURN.over))];
+    const t = Math.atan2(b[1] - p[1], b[0] - p[0]) - Math.atan2(p[1] - a[1], p[0] - a[0]);
+    return Math.abs(Math.atan2(Math.sin(t), Math.cos(t)));
+  };
+  // the sharpest point of each corner
+  const corners: number[] = [];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const t = turn(s[i]);
+    if (t < angle) continue;
+    const last = corners[corners.length - 1];
+    if (last !== undefined && s[i] - last < TURN.over * 2) {
+      if (t > turn(last)) corners[corners.length - 1] = s[i];
+    } else corners.push(s[i]);
+  }
+  if (!corners.length) return null;
+  const out: P[] = [];
+  let i = 0;
+  corners.forEach((c, k) => {
+    const before = k ? (c - corners[k - 1]) / 2 : c * 0.8;
+    const after = k + 1 < corners.length ? (corners[k + 1] - c) / 2 : (total - c) * 0.8;
+    const r = Math.min(cut, before, after);
+    while (s[i] < c - r) out.push(pts[i++]);
+    const [a, p, b] = [point(c - r), point(c), point(c + r)];
+    const n = Math.max(2, Math.ceil((2 * r) / TURN.step));
+    for (let q = 0; q <= n; q++) out.push(lerp(lerp(a, p, q / n), lerp(p, b, q / n), q / n));
+    while (i < s.length && s[i] <= c + r) i++;
+  });
+  out.push(...pts.slice(i));
+  // points a hair apart (a curve's end on a vertex, two curves meeting) become one; the ends stay
+  return out.filter((p, k) => k === 0 || k === out.length - 1 || (dist(p, out[k - 1]) > 0.5 && dist(p, out[out.length - 1]) > 0.5));
 }
