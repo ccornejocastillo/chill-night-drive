@@ -23,7 +23,7 @@ describe('Motorcycle', () => {
   it('leans into the turn: right steering leans it right and turns it right', () => {
     const bike = at(50);
     ride(bike, { accel: 0.2, steer: 1 }, 1.5);
-    expect(bike.lean).toBeGreaterThan(0.4);
+    expect(bike.lean).toBeGreaterThan(0.35);
     expect(bike.heading).toBeGreaterThan(0.3);
     const left = at(50);
     ride(left, { accel: 0.2, steer: -1 }, 1.5);
@@ -34,10 +34,10 @@ describe('Motorcycle', () => {
   it('takes a moment to fall into the lean, never swings past it, and picks itself up', () => {
     const bike = at(60);
     ride(bike, { accel: 0.2, steer: 1 }, 0.15);
-    expect(bike.lean).toBeLessThan(0.2);
+    expect(bike.lean).toBeLessThan(0.15);
     let most = 0;
     ride(bike, { accel: 0.2, steer: 1 }, 4, () => (most = Math.max(most, bike.lean)));
-    const full = Math.atan(MOTORCYCLE.maxLateral / 9.8);
+    const { full } = MOTORCYCLE.lean;
     expect(bike.lean).toBeCloseTo(full, 2);
     expect(most).toBeLessThan(full + 0.01);
     ride(bike, { accel: 0.2, steer: 0 }, 3);
@@ -45,12 +45,13 @@ describe('Motorcycle', () => {
     expect(Math.abs(bike.lateral)).toBeLessThan(0.1);
   });
 
-  it('turns as tight as it leans once it is moving: sideways push = g tan(lean)', () => {
+  it('turns as tight as it leans once it is moving', () => {
     const bike = at(70);
     ride(bike, { accel: 0.3, steer: 0.5 }, 3);
-    expect(bike.lateral).toBeCloseTo(9.8 * Math.tan(bike.lean), 1);
+    const { maxLateral, lean } = MOTORCYCLE;
+    expect(bike.lateral / maxLateral).toBeCloseTo(Math.tan(bike.lean) / Math.tan(lean.full), 1);
     // half the stick is half the push
-    expect(bike.lateral).toBeCloseTo(MOTORCYCLE.maxLateral / 2, 1);
+    expect(bike.lateral).toBeCloseTo(maxLateral / 2, 1);
   });
 
   it('at walking pace the handlebars turn it, almost upright', () => {
@@ -88,6 +89,6 @@ describe('Motorcycle', () => {
       bike.step(0.05, { accel: 0.2, steer: 1 }, () => true);
       most = Math.max(most, bike.lean);
     }
-    expect(most).toBeLessThan(Math.atan(MOTORCYCLE.maxLateral / 9.8) + 0.02);
+    expect(most).toBeLessThan(MOTORCYCLE.lean.full + 0.02);
   });
 });

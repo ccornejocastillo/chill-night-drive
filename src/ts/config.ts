@@ -857,18 +857,22 @@ export const MOTORCYCLE = {
   length: 2.1,
   width: 0.8,
   seatOffset: 0,
-  /** Held at full, it leans up to about 35° (atan of this over gravity). */
-  maxLateral: 6.9,
+  maxLateral: 8.5,
   lean: {
+    /**
+     * The lean that goes with `maxLateral`, radians (24°). A real motorcycle would need 41°: on a
+     * screen, with no push to feel, that looks like far too much lean for the turn.
+     */
+    full: 0.42,
     /** How fast it falls into a lean and picks itself up again (rad/s of a critically damped spring). */
-    rate: 4.2,
+    rate: 5.5,
     /** Under `from` m/s the handlebars steer it; from `to` m/s on, the lean does; in between, both. */
     from: 2,
     to: 6,
     /** Share of the lean the rider's head takes: the horizon tilts by it, and the bike by the rest on the screen. */
-    head: 0.55,
+    head: 0.5,
     /** The rider looks into the bend: radians per radian of lean. */
-    look: 0.18,
+    look: 0.3,
   },
 };
 
