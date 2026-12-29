@@ -129,21 +129,21 @@ function cabin(): Shape {
 
   // the left door: its sill, a chrome line, the handle, the window's crank and the pull
   const z = -0.47;
-  const sill = -0.121;
-  s.box([0.3, sill - 0.5, z - 0.05], [0.84, 1, 0.1], DOOR, [0, 0, -0.146]);
-  s.box([0.3, sill - 0.01, z - 0.012], [0.85, 0.02, 0.03], DARK, [0, 0, -0.146]);
+  const sill = -0.143;
+  s.box([0.3, sill - 0.5, z - 0.05], [0.84, 1, 0.1], DOOR, [0, 0, 0.142]);
+  s.box([0.3, sill - 0.01, z - 0.012], [0.85, 0.02, 0.03], DARK, [0, 0, 0.142]);
   const door = (px: number, py: number): V3 => at(px, py, z / ((px - FRAME.width / 2) / FOCAL));
   s.rod(door(-60, 770), door(205, 606), 0.0025, 0.0025, TRIM, 6);
   const [hx, hy] = door(168, 622);
-  s.box([hx, hy, z + 0.004], [0.066, 0.076, 0.016], DARK, [0, 0, -0.146]);
-  s.box([hx, hy, z + 0.011], [0.02, 0.05, 0.012], TRIM, [0, 0, -0.146]);
+  s.box([hx, hy, z + 0.004], [0.066, 0.076, 0.016], INK, [0, 0, 0.142]);
+  s.box([hx, hy, z + 0.011], [0.02, 0.05, 0.012], TRIM, [0, 0, 0.142]);
   s.rod([...door(228, 706).slice(0, 2), z + 0.012] as V3, [...door(258, 655).slice(0, 2), z + 0.022] as V3, 0.008, 0.007, DARK, 10);
   s.rod([...door(258, 655).slice(0, 2), z + 0.016] as V3, [...door(258, 655).slice(0, 2), z + 0.046] as V3, 0.009, 0.01, DARK, 12);
   s.pipe([[...door(165, 800).slice(0, 2), z + 0.004] as V3, [...door(170, 740).slice(0, 2), z + 0.034] as V3, [...door(178, 690).slice(0, 2), z + 0.03] as V3, [...door(196, 680).slice(0, 2), z - 0.004] as V3], 0.012, DARK, 20, 10);
 
   // the pillar, the roof's edge, the visors and the lamp between them
-  panel(s, [[40, -220], [165, 74], [190, 130], [216, 250], [234, 372], [226, 440], [214, 482], [280, 500], [348, 424], [322, 340], [300, 220], [288, 130], [286, 104], [298, 88], [330, 60], [330, -220]], 0.64, 0.05, CASE, undefined, 0.006);
-  panel(s, [[165, 74], [176, 72], [202, 130], [229, 250], [246, 372], [240, 440], [226, 480], [214, 484], [224, 440], [232, 372], [214, 250], [188, 130]], 0.632, 0.02, INK, undefined, 0);
+  panel(s, [[40, -220], [165, 74], [190, 130], [216, 250], [234, 372], [226, 440], [212, 482], [212, 530], [284, 530], [284, 492], [348, 424], [322, 340], [300, 220], [288, 130], [286, 104], [298, 88], [330, 60], [330, -220]], 0.64, 0.05, CASE, undefined, 0.006);
+  panel(s, [[165, 74], [176, 72], [202, 130], [229, 250], [246, 372], [240, 440], [228, 486], [222, 530], [208, 530], [212, 484], [224, 440], [232, 372], [214, 250], [188, 130]], 0.632, 0.02, INK, undefined, 0);
   panel(s, [[250, -260], [2100, -260], [2100, 96], [1376, 78], [1000, 70], [700, 69], [330, 78], [286, 96], [240, 60]], 0.6, 0.06, CASE, undefined, 0.006);
   panel(s, [[262, -200], [886, -200], [892, 40], [872, 54], [640, 56], [340, 68], [290, 48], [262, 10]], 0.56, 0.018, SOFT, undefined, 0.005);
   panel(s, [[1018, 50], [1022, 34], [1060, -200], [2100, -200], [2100, 70], [1376, 64], [1040, 58]], 0.56, 0.018, SOFT, undefined, 0.005);
@@ -197,9 +197,9 @@ function wheel(): Shape {
  * `follow` of its turn, and the rim slides through them for the rest, so they never come up in front of
  * the road. `sleeve`: how thick the arms are, of the motorcycle's.
  */
-const HOLD = { angle: 0.42, sleeve: 0.7, follow: 0.5 };
+const HOLD = { angle: 0.2, sleeve: 0.64, follow: 0.5 };
 /** The right elbow, on the cabin's axes; the left mirrors it about the wheel's middle. */
-const ELBOW: V3 = [0.26, -0.5, 0.45];
+const ELBOW: V3 = [0.24, -0.55, 0.36];
 
 /** How far ahead the gauges are, meters. */
 const GAUGES = 0.642;
@@ -269,7 +269,7 @@ export class CabinModel {
     this.group.add(column);
     for (const side of [1, -1]) {
       const arm = new Shape();
-      sleeve(arm, new THREE.Matrix4().makeScale(HOLD.sleeve, 1, HOLD.sleeve), 0.7);
+      sleeve(arm, new THREE.Matrix4().makeScale(HOLD.sleeve, 1, HOLD.sleeve), 0.7, 0.004);
       const it = { sleeve: arm.build(solid, line), wrist: new THREE.Vector3(side * wrist.x, wrist.y, wrist.z), elbow: new THREE.Vector3(ELBOW[0], ELBOW[1], column.position.z + side * ELBOW[2]) };
       this.arms.push(it);
       this.group.add(it.sleeve);

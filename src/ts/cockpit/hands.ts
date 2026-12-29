@@ -31,12 +31,12 @@ export function gloveOnWheel(s: Shape, rim: number, angle: number): THREE.Vector
   /** A point by the rim: `out` from it, `up` along it and `near` the driver. */
   const by = (out: number, up: number, near: number) => new THREE.Vector3(c * (rim + out) - n * up, n * (rim + out) + c * up, near);
   // the hand's own axes: from the wrist to the knuckles, out of its back, and across to the little finger
-  const x = new THREE.Vector3(-0.22, 0.9, -0.36).normalize();
-  const z = x.clone().cross(new THREE.Vector3(0.42, 0.25, 0.87)).normalize();
-  const palm = new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z).setPosition(by(0.021, -0.022, 0.03));
+  const x = new THREE.Vector3(-0.16, 0.84, -0.52).normalize();
+  const z = x.clone().cross(new THREE.Vector3(0.5, 0.4, 0.77)).normalize();
+  const palm = new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z).setPosition(by(0.034, -0.016, 0.022));
   const on = (a: number, b: number, d: number) => new THREE.Vector3(a, b, d).applyMatrix4(palm);
   const back = new Shape();
-  back.loft([[-0.066, 0.022, 0.014, -0.014, 2], [-0.05, 0.027, 0.018, -0.017, 2.2], [-0.02, 0.036, 0.02, -0.018, 2.4], [0.015, 0.041, 0.019, -0.016, 2.5], [0.04, 0.041, 0.015, -0.014, 2.5], [0.053, 0.036, 0.008, -0.012, 2.2], [0.058, 0.02, 0.001, -0.006, 2]], GLOVE, undefined, 28);
+  back.loft([[-0.07, 0.0235, 0.02, -0.02, 2], [-0.05, 0.0275, 0.0205, -0.019, 2.2], [-0.02, 0.036, 0.02, -0.018, 2.4], [0.015, 0.041, 0.019, -0.016, 2.5], [0.04, 0.041, 0.015, -0.014, 2.5], [0.053, 0.036, 0.008, -0.012, 2.2], [0.058, 0.02, 0.001, -0.006, 2]], GLOVE, undefined, 28);
   back.copyInto(s, palm);
   const finger = (points: THREE.Vector3[], r: number) => {
     s.pipe(points.map((p) => p.toArray()), r, GLOVE, 16, 10);
@@ -45,18 +45,24 @@ export function gloveOnWheel(s: Shape, rim: number, angle: number): THREE.Vector
   for (let i = 0; i < 4; i++) {
     const d = (i - 1.5) * 0.0205;
     const long = [0.95, 1, 0.96, 0.82][i];
-    finger([on(0.036, 0.003, d), on(0.036 + 0.026 * long, -0.006, d), on(0.036 + 0.032 * long, -0.03, d + 0.006), on(0.036 + 0.014 * long, -0.045, d + 0.016)], [0.0108, 0.0114, 0.011, 0.0098][i]);
+    finger([on(0.036, 0.003, d), on(0.036 + 0.026 * long, -0.006, d), on(0.036 + 0.031 * long, -0.024, d + 0.005), on(0.036 + 0.022 * long, -0.037, d + 0.012)], [0.0108, 0.0114, 0.011, 0.0098][i]);
   }
-  // the thumb, from its ball at the root of the hand up along the rim
-  finger([on(-0.034, 0, -0.02), on(-0.012, 0.002, -0.04), by(-0.021, 0.024, 0.032), by(-0.019, 0.062, 0.02)], 0.0122);
-  s.add(new THREE.SphereGeometry(0.5, 16, 12), GLOVE, palm.clone().multiply(place([-0.022, -0.002, -0.024], [0, 0.45, 0], [0.062, 0.034, 0.036])));
-  return on(-0.066, 0, 0);
+  // the thumb: out of the side of the hand, across the rim and bent up along it, thinner to its tip
+  const thumb: [THREE.Vector3, number][] = [[on(-0.03, -0.004, -0.018), 0.0165], [by(0.006, -0.012, 0.03), 0.0138], [by(-0.014, 0.008, 0.0275), 0.0116], [by(-0.022, 0.03, 0.021), 0.0092]];
+  thumb.forEach(([p, r], i) => {
+    s.egg(p.toArray(), [r * 2, r * 2, r * 2], GLOVE);
+    if (i) s.rod(thumb[i - 1][0].toArray(), p.toArray(), thumb[i - 1][1], r, GLOVE, 16);
+  });
+  // the wrist: a ball, so the arm may bend there
+  const wrist = on(-0.07, 0, 0);
+  s.egg(wrist.toArray(), [0.042, 0.042, 0.042], GLOVE);
+  return wrist;
 }
 
-/** The glove's cuff and the sleeve, from the wrist at the origin up along y towards the elbow, `long` in all, moved by `m`. */
-export function sleeve(s: Shape, m = new THREE.Matrix4(), long = 0.4) {
+/** The glove's cuff and the sleeve, from the wrist at the origin up along y towards the elbow, `long` in all, moved by `m`. The cuff starts at `from`, inside the hand. */
+export function sleeve(s: Shape, m = new THREE.Matrix4(), long = 0.4, from = -0.035) {
   const limb = (from: number, to: number, ra: number, rb: number, color: number) => s.add(new THREE.CylinderGeometry(rb, ra, to - from, 18), color, m.clone().multiply(place([0, (from + to) / 2, 0])));
-  limb(-0.035, 0.035, 0.034, 0.041, GLOVE);
+  limb(from, 0.035, 0.034, 0.041, GLOVE);
   limb(-0.004, 0.014, 0.0405, 0.0425, GLOVE_DARK);
   limb(0.028, 0.055, 0.052, 0.053, JACKET);
   limb(0.05, long, 0.049, 0.066, JACKET);
