@@ -4,6 +4,7 @@ import { Surface } from '../city/surface';
 import { Terrain } from '../city/terrain';
 import { ELEVATED, type Road } from '../types';
 import { Car, type CarBounds, type CarInput } from './car';
+import { Engine } from './engine';
 import { Motorcycle } from './motorcycle';
 import { DECKS } from './obstacles';
 import { Ride } from './ride';
@@ -15,6 +16,8 @@ import type { RoadFinder } from './roads';
  */
 export class ManualPilot {
   readonly car: Car;
+  /** Its engine, for the sound and the tachometer. */
+  readonly engine: Engine;
   /** Index of the road under the car, or -1 between roads. */
   road = -1;
   private roll = 0;
@@ -36,6 +39,7 @@ export class ManualPilot {
     readonly vehicle: VehicleName = 'car',
   ) {
     this.car = vehicle === 'motorcycle' ? new Motorcycle(start.x, start.z, start.heading) : new Car(start.x, start.z, start.heading);
+    this.engine = new Engine(vehicle);
     this.ride = new Ride(surface, VEHICLES[vehicle]);
   }
 
@@ -75,7 +79,11 @@ export class ManualPilot {
 
   update(dt: number) {
     const before = this.car.speed;
-    this.car.step(dt, { ...this.input(), limit: this.limit / 3.6 }, this.bounds);
+    const input = this.input();
+    this.car.step(dt, { ...input, limit: this.limit / 3.6 }, this.bounds);
+    // past the limit the throttle eases off (see `CAR.overLimitAccel`): it is held at what keeps the speed
+    const held = this.car.speed * 3.6 > this.limit ? 0.35 : 1;
+    this.engine.update(dt, this.car.speed, Math.max(0, input.accel) * (this.car.speed < -0.1 ? 0 : held));
     if (dt > 0) this.push += ((this.car.speed - before) / dt - this.push) * Math.min(1, dt * 4);
     // a slope takes or gives a little speed (not at a standstill: the car does not roll away)
     if (Math.abs(this.car.speed) > 0.5) this.car.speed -= 9.8 * DRIVE.gravity * this.ride.grade(this.car.x, this.car.z, this.car.heading) * dt;

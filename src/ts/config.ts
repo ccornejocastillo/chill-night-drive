@@ -978,6 +978,72 @@ export const VEHICLES: Record<VehicleName, VehicleSpec> = {
   motorcycle: { handling: MOTORCYCLE, eyeHeight: 1.45, lookHeight: -0.55, lamps: { nose: 0.9, side: 0, gain: LAMP_GAIN * 0.8 }, dip: 0.0035 },
 };
 
+/** How an engine revs (drive/engine.ts). */
+export interface EngineSpec {
+  /** Turns a minute standing still, and the most it takes. */
+  idle: number;
+  limit: number;
+  /** What each gear does at 1,000 rpm, km/h. */
+  gears: number[];
+  /** It changes up at the first barely pulling and at the second flat out, and down below `down`, rpm. */
+  up: [number, number];
+  down: number;
+  /** How far over idle the clutch slips to set off, rpm. */
+  slip: number;
+  /** Seconds a gear change takes, the engine takes to follow, and it flares up when it starts. */
+  shift: number;
+  inertia: number;
+  start: number;
+}
+
+export const ENGINES: Record<VehicleName, EngineSpec> = {
+  car: { idle: 850, limit: 6000, gears: [8, 14.5, 21.5, 29, 37], up: [2300, 4000], down: 1350, slip: 1000, shift: 0.32, inertia: 0.16, start: 0.7 },
+  motorcycle: { idle: 1050, limit: 7000, gears: [10, 15.5, 20.5, 25.5, 30, 34], up: [2700, 4800], down: 1700, slip: 1300, shift: 0.16, inertia: 0.09, start: 0.6 },
+};
+
+/** What an engine sounds like (sound/loops.ts). */
+export interface EngineVoice {
+  /** The crank's angles at which a cylinder fires, of the 720° of a cycle, and how strong each cylinder is. */
+  fires: number[];
+  cylinders: number[];
+  /** How much one firing differs from the next, 0–1, and the hiss of the gas. */
+  uneven: number;
+  hiss: number;
+  /** The notes the exhaust rings at: hertz, seconds to fade, strength. */
+  pipe: [number, number, number][];
+}
+
+/**
+ * The sound (sound/engineSound.ts): how loud it all is; and, per vehicle, its voice, the speeds its two loops
+ * are made at (rpm), the muffler's cutoff coasting and flat out (hertz), how loud it is idling and pulling,
+ * and the wind at top speed.
+ */
+export const SOUND = {
+  volume: 0.55,
+  vehicles: {
+    // an old four-cylinder, heard from inside: even, and muffled
+    car: {
+      voice: { fires: [0, 180, 360, 540], cylinders: [1, 0.86, 0.95, 0.9], uneven: 0.16, hiss: 0.25, pipe: [[72, 0.028, 1], [128, 0.018, 0.65], [236, 0.01, 0.35], [410, 0.006, 0.14]] },
+      layers: [1300, 3200],
+      muffled: 210,
+      open: 900,
+      idle: 0.34,
+      pull: 0.85,
+      wind: 0.5,
+    },
+    // a big parallel twin with its cranks at 270°: it fires unevenly, like a V-twin, a gallop at low speed
+    motorcycle: {
+      voice: { fires: [0, 270], cylinders: [1, 0.88], uneven: 0.2, hiss: 0.55, pipe: [[62, 0.034, 1], [104, 0.024, 0.8], [188, 0.014, 0.55], [345, 0.008, 0.34], [720, 0.0045, 0.16]] },
+      layers: [1500, 3900],
+      muffled: 480,
+      open: 2900,
+      idle: 0.42,
+      pull: 1,
+      wind: 0.85,
+    },
+  } as Record<VehicleName, { voice: EngineVoice; layers: [number, number]; muffled: number; open: number; idle: number; pull: number; wind: number }>,
+};
+
 /** The motorcycle's clock and mirrors (cockpit/motorcycleModel.ts). */
 export const HANDLEBARS = {
   /** The clock's needle at zero and at full scale, degrees clockwise from straight up. */

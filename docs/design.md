@@ -76,6 +76,7 @@ This document describes what the game is, how it is built, and the order in whic
 │  │  ├─ ui/               # hud.ts: top panel, shortcuts; loading.ts: loading screen; intro.ts: start card; minimap.ts: round map
 │  │  ├─ drive/            # car model, obstacles, controls, lanes, the player's pilot
 │  │  ├─ cockpit/          # the car's cabin and the motorcycle as solid models; hands, gauges, mirrors
+│  │  ├─ sound/            # the engines, the wind and the tires, worked out at load (§5.8)
 │  │  └─ screen/           # YouTube player and link parser (hidden for now, §5.6)
 │  └─ css/
 │     ├─ main.css          # entry point: @imports the rest
@@ -498,9 +499,18 @@ Until then the game started at the city's start (`start` in `city.json`, still u
 | Gamepad | left stick or d-pad steer · right trigger accelerate · left trigger brake, then reverse |
 | Space | Pause |
 | V | Car or motorcycle (also the panel's *Motorcycle* button) |
+| M | Sound on or off (also the panel's *Sound* button) |
 | L | Rain: start a shower now, or end the current one |
 | N or a click on the minimap | Big map: click a place or a street to travel there; N or Esc closes it |
 | H or tap on the scene | Show / hide the panel |
+
+### 5.8 Sound (`sound/`)
+Only the engines, the wind and the tires (since 2026-12-29); no music for now. There are no audio files: every sound is worked out at load.
+
+- **How the engine revs** (`drive/engine.ts`, `ENGINES`): it only follows the vehicle, it does not move it. The gears change by themselves, up later the harder it pulls; in first the clutch slips until the wheels catch up; and it flares up when it starts. The car's tachometer reads it too.
+- **Its loops** (`sound/loops.ts`): each firing is a burst that rings at the exhaust's own notes and is never quite like the last, on a loop of whole cycles, so it has no seam. The car is an old four-cylinder heard from inside, even and muffled. The motorcycle is a parallel twin with its cranks at 270°: it fires at 0° and 270° of every 720°, which gives it an uneven gallop at low speed.
+- **While driving** (`sound/engineSound.ts`, `SOUND`): two loops, made at a low and a high speed, play faster or slower with the engine and cross over. A low-pass filter stands for the muffler: pulling, it opens and gets louder; coasting, it hums. The wind and the tires are one loop of noise that rises with the speed, louder on the motorcycle.
+- **When:** browsers allow sound only after the player touches the page, so it is made at the first key, click or touch. It fades out and stops working while the game is paused or its tab is hidden. `M` or the panel's *Sound* button turns it off, which is remembered (`localStorage`).
 
 ---
 

@@ -11,6 +11,8 @@ export const $ = <T extends HTMLElement>(id: string): T => {
 export interface HudActions {
   pause(): void;
   rain(): void;
+  /** Turns the sound on or off. */
+  sound(): void;
   /** Opens the big map (fast travel). */
   map(): void;
   /** Changes from the car to the motorcycle and back. */
@@ -25,6 +27,7 @@ export class Hud {
   private readonly panel = $('hud');
   private readonly pauseBtn = $('pause');
   private readonly rainBtn = $('rain');
+  private readonly soundBtn = $('sound');
   private readonly motorcycleBtn = $('motorcycle');
   /** Whether the game has started (the shortcuts work from then on). */
   private started = false;
@@ -32,6 +35,7 @@ export class Hud {
   constructor(actions: HudActions, canvas: HTMLCanvasElement) {
     this.pauseBtn.addEventListener('click', actions.pause);
     this.rainBtn.addEventListener('click', actions.rain);
+    this.soundBtn.addEventListener('click', actions.sound);
     $('openMap').addEventListener('click', actions.map);
     this.motorcycleBtn.addEventListener('click', actions.vehicle);
     // the minimap opens the big map too (a tap on a phone)
@@ -56,6 +60,7 @@ export class Hud {
         actions.pause();
       } else if (key === 'h') this.toggle();
       else if (key === 'l') actions.rain();
+      else if (key === 'm') actions.sound();
       else if (key === 'n') actions.map();
       else if (key === 'v') actions.vehicle();
     });
@@ -87,6 +92,10 @@ export class Hud {
 
   setRiding(on: boolean) {
     pressed(this.motorcycleBtn, on);
+  }
+
+  setSound(on: boolean) {
+    pressed(this.soundBtn, on);
   }
 
   setRaining(on: boolean) {
