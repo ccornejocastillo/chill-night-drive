@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RELIEF, ROADS, WET } from '../config';
 import { ELEVATED, type Road, roadMedian } from '../types';
-import { append, drape, roadHeight } from './drape';
+import { append, drape, type Height, roadHeight } from './drape';
 import { offsetLine, ribbon, skirtQuads, toPoints } from './geometry';
 import { Terrain } from './terrain';
 import type { Surface } from './surface';
@@ -10,8 +10,30 @@ import { clearAround, junctionClearances } from './junctions';
 import { RELIEF_GLSL, reliefUniform } from './relief';
 import { WETNESS, wetness } from './wetness';
 
+/**
+ * A painted line `width` m wide along `pts`: a band `ROADS.lineBand` times as wide, on which the paint's
+ * shader draws the line itself (`linePaint`). In place of a height, each vertex carries how far across the band it
+ * is, in half widths of the line.
+ */
+function stripe(pts: THREE.Vector2[], width: number, out: number[]) {
+  const band = ROADS.lineBand;
+  const from = out.length;
+  ribbon(pts, width * band, 0, out);
+  // (ribbon's six vertices for each stretch: left, right, left, left, right, right)
+  for (let i = from; i < out.length; i += 3) out[i + 1] = [1, -1, 1, 1, -1, -1][((i - from) / 3) % 6] * band;
+}
+
+/** Lines made by `stripe`, laid on the road (`height`) at `y` over it: adds to `positions`, and to `across` where each vertex is across its line. */
+function layLines(lines: number[], height: Height | null, y: number, positions: number[], across: number[]) {
+  const cut = drape(lines, height, false);
+  for (let i = 0; i < cut.length; i += 3) {
+    positions.push(cut[i], y + (height ? height(cut[i], cut[i + 2]) : 0), cut[i + 2]);
+    across.push(cut[i + 1]);
+  }
+}
+
 /** Dashed line along `line`: `on` meters painted, then `off` meters blank, continuous across segments. */
-function dashes(line: THREE.Vector2[], width: number, y: number, on: number, off: number, out: number[]) {
+function dashes(line: THREE.Vector2[], width: number, on: number, off: number, out: number[]) {
   const period = on + off;
   let acc = 0;
   for (let i = 0; i + 1 < line.length; i++) {
@@ -25,7 +47,7 @@ function dashes(line: THREE.Vector2[], width: number, y: number, on: number, off
       if (run > 0.05) {
         const p = new THREE.Vector2().lerpVectors(a, b, t / len);
         const q = new THREE.Vector2().lerpVectors(a, b, (t + run) / len);
-        ribbon([p, q], width, y, out);
+        stripe([p, q], width, out);
       }
       t += run + skip;
       if (run <= 0.05 && skip <= 0.05) break;
@@ -56,8 +78,8 @@ function addSheen(shader: THREE.WebGLProgramParametersWithUniforms, target: stri
 }
 
 /**
- * Paint for lane markings. Far away a 10 cm line is thinner than a pixel and flickers as the car
- * moves (aliasing), so the paint fades into the asphalt between `ROADS.paintFade` meters.
+ * Paint for the wide marks on the asphalt (the crossings). Far away they are thinner than a pixel and flicker
+ * as the car moves (aliasing), so the paint fades into the asphalt between `ROADS.paintFade` meters.
  */
 export function paint(color: number): THREE.MeshBasicMaterial {
   const material = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
@@ -80,6 +102,36 @@ export function paint(color: number): THREE.MeshBasicMaterial {
 }
 
 /**
+ * Paint for the lane lines. A 10 cm line across the view is thinner than a pixel a few meters away, and drawn as
+ * it is, stretches of it came and went as the car moved (more so without multisampling). So each line is a
+ * wider band (`stripe`), and every pixel of it takes as much paint as the line covers of that pixel: far
+ * away the line dims, evenly. It is gone where a pixel is wider than the band, and past `ROADS.paintFade` meters.
+ */
+function linePaint(color: number): THREE.MeshBasicMaterial {
+  const material = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false });
+  const [near, far] = ROADS.paintFade;
+  const band = ROADS.lineBand.toFixed(1);
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float across;\nvarying float vAcross;\nvarying float vPaintDist;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvAcross = across;\nvPaintDist = -mvPosition.z;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vAcross;\nvarying float vPaintDist;')
+      .replace(
+        '#include <opaque_fragment>',
+        `// how wide this pixel is over the line, and how much of it the line covers
+float wide = max(length(vec2(dFdx(vAcross), dFdy(vAcross))), 0.0001);
+float covered = (clamp(vAcross + wide * 0.5, -1.0, 1.0) - clamp(vAcross - wide * 0.5, -1.0, 1.0)) / wide;
+diffuseColor.a *= covered * (1.0 - smoothstep(${band}, ${band} * 2.0, wide)) * (1.0 - smoothstep(${near.toFixed(1)}, ${far.toFixed(1)}, vPaintDist));
+#include <opaque_fragment>`,
+      );
+    // the sheen is added to the paint, a little
+    addSheen(shader, 'outgoingLight', RELIEF.paint);
+  };
+  return material;
+}
+
+/**
  * Asphalt for every road (on `decks`, where given: roads blend into each other at junctions), plus lane markings on roads with two or more lanes and on main roads:
  * white dashes between lanes, a double yellow center line on two-way roads and edge lines on main roads.
  * Markings stop short of every junction, so they never run across the road that meets this one.
@@ -87,8 +139,7 @@ export function paint(color: number): THREE.MeshBasicMaterial {
 export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (number[] | 0)[] = [], decks?: Surface): THREE.Group {
   const group = new THREE.Group();
   const asphalt: number[] = [];
-  const white: number[] = [];
-  const yellow: number[] = [];
+  const [white, yellow]: { at: number[]; across: number[] }[] = [{ at: [], across: [] }, { at: [], across: [] }];
   // on a city with relief each road's edges reach down to the ground beside it (`ROADS.skirt` past it)
   const edges: number[] = [];
 
@@ -106,8 +157,9 @@ export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (numbe
     const yellowHere: number[] = [];
     build(w, flat, lanes, oneway, main, roadMedian(road), clearances[r], surface, whiteHere, yellowHere);
     append(asphalt, drape(surface, height));
-    append(white, drape(whiteHere, height));
-    append(yellow, drape(yellowHere, height));
+    // above the asphalt by more than draping's tolerance, so a marking never sinks into it on a slope
+    layLines(whiteHere, height, ROADS.height + 0.05, white.at, white.across);
+    layLines(yellowHere, height, ROADS.height + 0.05, yellow.at, yellow.across);
     // a road on the ground: its edges reach down to the ground beside it (bridges have their own deck)
     if (height && !road[7]) {
       const pts = toPoints(flat);
@@ -121,8 +173,11 @@ export function createRoads(roads: Road[], terrain = Terrain.flat, roadY: (numbe
   // in tiles, so only the ones near the camera are drawn
   group.add(tiledTriangles(asphalt, wet));
   if (edges.length) group.add(tiledTriangles(edges, new THREE.MeshLambertMaterial({ color: ROADS.asphalt, side: THREE.DoubleSide })));
-  group.add(tiledTriangles(white, paint(ROADS.white)));
-  group.add(tiledTriangles(yellow, paint(ROADS.yellow)));
+  for (const lines of [tiledTriangles(white.at, linePaint(ROADS.white), white.across), tiledTriangles(yellow.at, linePaint(ROADS.yellow), yellow.across)]) {
+    // see-through, so after the asphalt, but before the lights that fall on the street
+    for (const mesh of lines.children) mesh.renderOrder = -1;
+    group.add(lines);
+  }
   return group;
 }
 
@@ -147,18 +202,16 @@ function build(
     const laneW = Math.min(3.6, (w - 0.6 - median) / lanes);
     const half = (laneW * lanes) / 2 + median / 2;
     const at = (k: number) => (k < lanes / 2 ? -half + k * laneW : half - (lanes - k) * laneW);
-    // above the asphalt by more than draping's tolerance, so a marking never sinks into it on a slope
-    const y = ROADS.height + 0.05;
     for (const piece of clearAround(pts, clearance)) {
       for (let k = 1; k < lanes; k++) {
         const line = offsetLine(piece, at(k));
         if (!oneway && k === lanes / 2) {
           // the center: a double yellow line, or a yellow line at each edge of the median
-          for (const e of median ? [-median / 2 + 0.2, median / 2 - 0.2] : [-0.16, 0.16]) ribbon(offsetLine(line, e), 0.11, y, yellow);
+          for (const e of median ? [-median / 2 + 0.2, median / 2 - 0.2] : [-0.16, 0.16]) stripe(offsetLine(line, e), 0.11, yellow);
         } else {
-          dashes(line, 0.13, y, 3, 6, white);
+          dashes(line, 0.13, 3, 6, white);
         }
       }
-      if (main && lanes >= 2) for (const e of [-half + 0.25, half - 0.25]) ribbon(offsetLine(piece, e), 0.1, y, white);
+      if (main && lanes >= 2) for (const e of [-half + 0.25, half - 0.25]) stripe(offsetLine(piece, e), 0.1, white);
     }
 }
