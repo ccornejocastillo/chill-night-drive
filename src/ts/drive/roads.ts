@@ -56,6 +56,16 @@ export class RoadFinder {
     return false;
   }
 
+  /** Meters from (x, z) to the edge of the nearest carriageway (0 on one), or `max` if none is that near. */
+  distance(x: number, z: number, max: number): number {
+    const r = this.nearest(x, z, max);
+    if (r < 0) return max;
+    const [w, f] = this.roads[r];
+    let best = Infinity;
+    for (let k = 0; k + 3 < f.length; k += 2) best = Math.min(best, segmentDistance2(x, z, f[k], f[k + 1], f[k + 2], f[k + 3]));
+    return Math.max(0, Math.sqrt(best) - w / 2);
+  }
+
   /** Index of the road whose centerline is nearest to (x, z) within `max` meters (of those `only` accepts), or -1. */
   nearest(x: number, z: number, max: number, only: (road: number) => boolean = () => true): number {
     let best = -1;
