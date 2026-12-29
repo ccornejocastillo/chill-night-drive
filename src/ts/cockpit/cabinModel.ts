@@ -303,7 +303,7 @@ export class CabinModel {
   }
 
   /** @param turn the front wheels' angle, radians, positive = right; `bulbs`: the street lamps' around */
-  update(dt: number, camera: THREE.Camera, turn: number, kmh: number, limitKmh: number, bulbs: ArrayLike<number>) {
+  update(dt: number, camera: THREE.Camera, turn: number, kmh: number, limitKmh: number, rpm: number, bulbs: ArrayLike<number>) {
     this.group.position.copy(camera.position);
     this.group.quaternion.copy(camera.quaternion).multiply(TO_CAMERA);
     const { steerGain, maxSteer, steerSmoothing } = COCKPIT;
@@ -318,9 +318,7 @@ export class CabinModel {
     const point = (needle: THREE.Mesh, dial: Dial, v: number) => needle.quaternion.copy(FACE).multiply(SPIN.setFromAxisAngle(AXIS, (-dialAngle(dial, v) * Math.PI) / 180));
     point(this.speedo, SPEEDO, kmh);
     this.speedo.material.color.setHex(kmh > limitKmh + 1 ? 0xff7a6a : 0xff3420);
-    // it climbs through a gear every 20 km/h
-    const gear = Math.min(5, 1 + Math.floor(kmh / 20));
-    point(this.tacho, TACHO, 8 * (kmh < 2 ? 0.12 : 0.22 + Math.min(1, (kmh - (gear - 1) * 20) / 20) * 0.55));
+    point(this.tacho, TACHO, rpm / 1000);
     for (const m of this.mirrors) m.update(dt, kmh / 3.6);
     lightRide(camera.position.x, camera.position.z, bulbs);
   }

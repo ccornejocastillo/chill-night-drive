@@ -23,6 +23,7 @@ import { haze, lampAir } from './props/beams';
 import { Rain } from './scene/rain';
 import { createStage } from './scene/stage';
 import { Weather } from './scene/weather';
+import { EngineSound } from './sound/engineSound';
 import { $, Hud } from './ui/hud';
 import { BigMap, type Stop } from './ui/bigmap';
 import { Intro } from './ui/intro';
@@ -67,6 +68,8 @@ const weather = new Weather();
 const rain = new Rain();
 stage.scene.add(rain.mesh);
 
+const sound = new EngineSound();
+
 let world: World | null = null;
 let session: Session | null = null;
 let minimap: Minimap | null = null;
@@ -101,6 +104,10 @@ const hud = new Hud(
     rain() {
       weather.toggle();
       redraw();
+    },
+    sound() {
+      sound.toggle();
+      hud.setSound(sound.on);
     },
     vehicle() {
       if (bigMap?.isOpen) return;
@@ -189,6 +196,7 @@ async function load() {
 /** The drive begins: the shortcuts work, and a card shows them. */
 function begin() {
   hud.start();
+  hud.setSound(sound.on);
   intro.show(isTouchScreen(), performance.now());
 }
 
@@ -243,7 +251,7 @@ function follow(s: Session, w: World, now: number, dt: number) {
   waves.value = s.clock;
   const { car } = pilot;
   const road = w.drive.roads[pilot.road];
-  if (pilot.vehicle === 'car') rides.car.update(shown, cam, pilot.steer, pilot.speed * 3.6, pilot.limit, w.lamps.bulbs);
+  if (pilot.vehicle === 'car') rides.car.update(shown, cam, pilot.steer, pilot.speed * 3.6, pilot.limit, pilot.engine.rpm, w.lamps.bulbs);
   else rides.motorcycle.update(shown, car, pilot.floor, pilot.steer, pilot.lean, pilot.speed * 3.6, pilot.limit, w.lamps.bulbs);
   minimap?.update(now, car.x, car.z, car.heading, road ? (w.drive.names[road[2]] ?? '') : '', pilot.limit);
   // traffic lights keep their own cycle: nothing turns green for the player
@@ -316,6 +324,7 @@ function tick(now: number) {
   hud.setRaining(weather.raining);
   if (session && world) {
     session.step(dt);
+    if (session.manual) sound.update(now, running, session.manual.vehicle, session.manual.engine, session.manual.speed);
     const car = session.manual?.car;
     intro.update(now, car ? Math.hypot(car.x - world.start.x, car.z - world.start.z) : 0);
     // while the view stands still (paused, or loading), the vehicle and the minimap do too
