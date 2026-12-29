@@ -174,8 +174,9 @@ export function createGarage(site: GarageSite, ground: Ground): { group: THREE.G
   const top = floor + height;
   const [left, back, right] = [f.turned().turned().turned(), f.turned().turned(), f.turned()];
   for (const side of [left, back, right]) side.front(0, side.a * 2, low, top, side.b, 'boards', true);
-  for (const s of [-1, 1]) f.box([s < 0 ? -a : door / 2, low, b - wall], [s < 0 ? -door / 2 : a, top, b], 'boards');
-  f.box([-door / 2, floor + lintel, b - wall], [door / 2, top, b], 'boards');
+  // (only its outer face: what shows from inside is drawn with the lamp's light, and two faces in one place flicker)
+  for (const s of [-1, 1]) f.front((s * (a + door / 2)) / 2, a - door / 2, low, top, b, 'boards', true);
+  f.front(0, door, floor + lintel, top, b, 'boards', true);
   const rise = 1.9;
   // a gable over the door, with a small window
   for (const g of [f, back]) g.face([[-a, top, b], [a, top, b], [0, top + rise, b], [0, top + rise, b]], 'boards', [[0, 0], [a * 2, 0], [a, rise], [a, rise]]);
