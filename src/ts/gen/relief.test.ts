@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Terrain } from '../city/terrain';
 import lowlight from '../../../data/lowlight/city.json';
 import type { CityData } from '../types';
-import { carve, profiles, RELIEF, riverProfile, settleTowns, steepest } from './relief';
+import { carve, clearSea, profiles, RELIEF, riverProfile, settleTowns, steepest } from './relief';
 import type { P } from './geom';
 
 /** A square grid `size` m across (400 by default), 10 m cells, rising 0.3 m per meter eastwards (30%: too steep for any road). */
@@ -30,6 +30,26 @@ describe('profiles', () => {
       { pts: [j, [200, 380]], grade: 0.12 },
     ]);
     expect(a.y[a.y.length - 1]).toBeCloseTo(b.y[0]);
+  });
+});
+
+describe('clearSea', () => {
+  // the sea is east of x = 200, and the ground (20 m high) runs on over it
+  const water = { onLand: ([x]: P) => x <= 200, coastDistance: ([x]: P) => Math.abs(x - 200) };
+  const high = () => new Terrain(0, 0, 10, 41, 41, new Float32Array(41 * 41).fill(20));
+
+  it('leaves the land as it is and takes the ground off the sea', () => {
+    const t = high();
+    clearSea(t, water, []);
+    expect(t.height(195, 200)).toBe(20);
+    for (const x of [220, 250, 390]) expect(t.height(x, 200)).toBeLessThan(0);
+  });
+
+  it('keeps the ground under a road at the water', () => {
+    const t = high();
+    clearSea(t, water, [{ pts: [[210, 0], [210, 400]], half: 4 }]);
+    expect(t.height(214, 200)).toBe(20);
+    expect(t.height(250, 200)).toBeLessThan(0);
   });
 });
 

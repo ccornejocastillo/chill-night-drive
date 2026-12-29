@@ -97,5 +97,17 @@ export function boatsAlong(sk: Skeleton, wet: (p: P) => boolean, random: () => n
   return boats;
 }
 
+/** A pier's line from the edge of the street it starts on, if it is drawn from the middle of one (`roads`: their lines and widths). */
+export function pierFrom(pts: P[], roads: { pts: P[]; width: number }[]): P[] {
+  const [a, b] = pts;
+  const len = dist(a, b);
+  const at = (s: number): P => [a[0] + ((b[0] - a[0]) * s) / len, a[1] + ((b[1] - a[1]) * s) / len];
+  const onRoad = (p: P) => roads.some((r) => r.pts.some((q, i) => i > 0 && closestOnSegment(p, r.pts[i - 1], q).d < r.width / 2));
+  let from = 0;
+  // (no farther out than a street's width or two: past that it would be another street, over the water)
+  for (let s = 0; s < Math.min(len, 20); s += 0.25) if (onRoad(at(s))) from = s + 0.25;
+  return from > 0 ? [at(from), ...pts.slice(1)] : pts;
+}
+
 /** Is `p` on any of the beaches? */
 export const onBeach = (beaches: P[][]) => (p: P) => beaches.some((b) => inPolygon(p, b));

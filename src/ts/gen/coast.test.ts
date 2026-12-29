@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beachPolygon, boatsAlong } from './coast';
+import { beachPolygon, boatsAlong, pierFrom } from './coast';
 import { inPolygon, polygonArea, type P } from './geom';
 import type { Skeleton } from './skeleton';
 
@@ -14,6 +14,18 @@ describe('beachPolygon', () => {
     expect(Math.abs(polygonArea(beach) - 200 * 30) < 200).toBe(true);
     expect(inPolygon([200, 15], beach)).toBe(true);
     expect(inPolygon([200, -15], beach)).toBe(false);
+  });
+});
+
+describe('pierFrom', () => {
+  it('starts a pier at the edge of the street it was drawn from the middle of', () => {
+    const street = { pts: [[0, 0], [100, 0]] as P[], width: 8 };
+    const [from, to] = pierFrom([[50, 2], [50, -90]], [street]);
+    expect(from[0]).toBe(50);
+    expect(from[1]).toBeCloseTo(-4, 0);
+    expect(to).toEqual([50, -90]);
+    // one that starts clear of the streets stays as drawn
+    expect(pierFrom([[50, -10], [50, -90]], [street])).toEqual([[50, -10], [50, -90]]);
   });
 });
 

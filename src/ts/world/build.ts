@@ -10,7 +10,7 @@ import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { type Ground, SIDEWALK_REACH, Surface } from '../city/surface';
 import { createTerrain } from '../city/terrainMesh';
-import { CAR, COUNTRY, DRIVE, GARAGE, STRUCTURES, type VehicleName, WET } from '../config';
+import { CAR, COUNTRY, DRIVE, GARAGE, PIERS, STRUCTURES, type VehicleName, WET } from '../config';
 import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, DECKS, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
@@ -24,6 +24,8 @@ import { StreetLamps } from '../props/lamps';
 import { Boats } from '../props/boats';
 import { NeonLights } from '../props/neon';
 import { Rooftops } from '../props/rooftops';
+import { createPier } from '../props/pier';
+import { gatePosts, isWooden, moored, onPier, pierDecks, pierSite, pierWalls } from '../props/pierSite';
 import { createShopSigns, createWindowStreaks } from '../props/shops';
 import { TrafficSignals } from '../props/signals';
 import { createTrees } from '../props/trees';
@@ -32,7 +34,7 @@ import { createWelcome } from '../props/welcome';
 import { eye } from '../scene/eye';
 import { laneOffset } from '../drive/lanes';
 import { Traffic } from '../traffic/traffic';
-import { type CityData, ELEVATED, type Road } from '../types';
+import { type Boat, type CityData, ELEVATED, type Road } from '../types';
 
 /**
  * Reports a step of the build (`label`, with `done` of the way, 0…1) and resolves once the browser
@@ -116,7 +118,12 @@ export async function buildWorld(
   await progress('Laying the streets', 0.4);
   // what is on the roads stands on their surface (level across, on its own profile); a sidewalk lies
   // level with its road
+  // the wooden piers are drawn on their own (props/pier.ts), not as footbridges
+  const wooden = city.foot.filter((f) => !terrain.isFlat && isWooden(f, city.places));
+  city = { ...city, foot: city.foot.filter((f) => !wooden.includes(f)) };
   const surface = new Surface(terrain, city.roads, city.foot, city.roadY);
+  const piers = wooden.map((f) => pierSite(f, (x, z) => surface.height(x, z), (x, z) => terrain.height(x, z)));
+  for (const p of piers) for (const { flat, width, ys } of pierDecks(p)) surface.lay(flat, width, ys);
   scene.add(createSidewalks(city, mask, terrain, terrain.isFlat ? null : (x, z) => surface.street(x, z, SIDEWALK_REACH)));
   scene.add(createBridges(city, terrain));
   // the pillars under the decks, and the towers and cables of the cable-stayed bridges
@@ -176,12 +183,23 @@ export async function buildWorld(
   scene.add(createShopSigns(city.pois, sidewalk));
   const neon = new NeonLights(city.signs ?? [], city.garlands ?? [], surface, sidewalk);
   scene.add(neon.group);
-  const boats = new Boats(city.boats ?? [], city.foot, terrain);
+  const afloat = (city.boats ?? []).flatMap((boat) => {
+    const at = piers.reduce<Boat | null>((b, p) => b && moored(p, b), boat);
+    return at ? [at] : [];
+  });
+  const boats = new Boats(afloat, city.foot, terrain);
   scene.add(boats.group);
   const headlights = new Headlights(surface);
   scene.add(headlights.mesh);
   const welcome = city.welcome ? createWelcome(city.welcome, surface) : null;
   if (welcome) scene.add(welcome.group);
+  piers.forEach((site, i) => {
+    const pier = createPier(site, (x, z) => terrain.height(x, z), 71 + i);
+    scene.add(pier.mesh);
+    boats.light(pier.lanterns, PIERS.lanterns.glow, PIERS.lanterns.size);
+    boats.light(pier.beacon, 0xff2a3c, 0.9);
+    headlights.smooth(site.x, site.z, site.fx, site.fz, PIERS.head.width / 2, 0.3, site.length);
+  });
   const statues = (city.statues ?? []).map((s) => createStatue(s, surface));
   for (const s of statues) scene.add(s.group);
   await progress('Raising the buildings', 0.75);
@@ -210,18 +228,19 @@ export async function buildWorld(
     ...city.roads.filter((r) => r[7]),
     ...city.foot.filter((f) => f[2]).map(([w, flat]): Road => [w, flat, 0, 1, 0, 0, 0, 1]),
   ]);
-  const onBridge = (x: number, z: number) => bridges.onRoad(x, z, 0.5);
+  const onDeck = (x: number, z: number, margin: number) => bridges.onRoad(x, z, margin) || piers.some((p) => onPier(p, x, z, margin));
+  const onBridge = (x: number, z: number) => onDeck(x, z, 0.5);
   const onRoad = (x: number, z: number) => anyRoad.onRoad(x, z, 0.5) || onBridge(x, z);
   // off the road, ground too steep (a cutting's side, the volcano's flank) stops the car too
   const steep = (x: number, z: number) => !terrain.isFlat && terrain.slope(x, z) > DRIVE.steep && !onRoad(x, z);
   const obstacles = new Obstacles(
-    [...city.blds.map((b) => b[1]), ...seawallFootprints(city.seawalls ?? []), ...(garage ? garageWalls(garage) : [])],
+    [...city.blds.map((b) => b[1]), ...seawallFootprints(city.seawalls ?? []), ...(garage ? garageWalls(garage) : []), ...piers.flatMap(pierWalls)],
     extent,
     (x, z) => (mask.holeAt(x, z) && !onBridge(x, z)) || steep(x, z),
     city.water,
     // the whole car must be over a road or bridge to be over the water (a car on a bridge keeps
     // between its railings): measured to the road's very edge
-    (x, z) => anyRoad.onRoad(x, z, 0.1) || bridges.onRoad(x, z, 0.1),
+    (x, z) => anyRoad.onRoad(x, z, 0.1) || onDeck(x, z, 0.1),
   );
   obstacles.addPoints(trees.trunks, CAR.trunkRadius);
   obstacles.addPoints(signals.poles, CAR.poleRadius);
@@ -229,6 +248,7 @@ export async function buildWorld(
   obstacles.addPoints(crossings.posts, CAR.poleRadius);
   obstacles.addPoints(structures.posts, STRUCTURES.pillar.size * 0.75);
   obstacles.addPoints(structures.legs, STRUCTURES.tower.leg * 0.75);
+  for (const p of piers) obstacles.addPoints(gatePosts(p), PIERS.gate.post);
   if (welcome) obstacles.addPoints(welcome.posts, CAR.poleRadius);
   for (const { plinth } of statues) obstacles.addPoints([plinth.x, plinth.z], plinth.radius);
   // the other cars, which the car does not go through either

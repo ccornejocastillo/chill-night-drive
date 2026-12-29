@@ -71,6 +71,8 @@ export const RELIEF = {
   reach: 60,
   /** Passes of averaging over the embankments, to soften the creases between them. */
   soften: 4,
+  /** Past the coast the ground is down on the sea floor within `reach` m, starting `road` m from any road's edge (`clearSea`). */
+  bluff: { reach: 18, road: 6 },
 };
 
 /** Grade limits by kind of road (rise over run). */
@@ -86,6 +88,9 @@ const smax = (a: number, b: number, k: number) => {
   const h = Math.max(k - Math.abs(a - b), 0) / k;
   return Math.max(a, b) + (h * h * k) / 4;
 };
+
+/** The height of the sea floor `d` m from the coast. */
+const seaFloor = (d: number) => Math.max(RELIEF.sea.depth, -1 - d * RELIEF.sea.slope);
 
 /** Hashed value noise in −1…1, smooth between integer lattice points. */
 export function noise(x: number, z: number): number {
@@ -161,7 +166,7 @@ export function naturalTerrain(sk: Skeleton, water: Water): Terrain | null {
     coast[i] = land ? d : -d;
     t.h[i] = land
       ? RELIEF.plain.shore + (RELIEF.plain.inland - RELIEF.plain.shore) * (1 - Math.exp(-d / RELIEF.plain.reach))
-      : Math.max(RELIEF.sea.depth, -1 - d * RELIEF.sea.slope);
+      : seaFloor(d);
   });
   // the relief features, each over its own box
   const relief = new Float32Array(t.h.length).fill(-Infinity);
@@ -286,6 +291,41 @@ export function carve(t: Terrain, lines: Carve[]) {
         if (flat[i] || best[i] === Infinity) continue;
         t.h[i] = (h[i] * 4 + h[i - 1] + h[i + 1] + h[i - t.cols] + h[i + t.cols]) / 8;
       }
+  }
+}
+
+/**
+ * Takes the ground back to the sea floor past the coast. Settling the towns and carving the roads push it out
+ * over the sea, where it hid the water (up to 80 m off the coves). It falls over `RELIEF.bluff.reach` m, and
+ * stays as it was under the roads at the water's edge.
+ */
+export function clearSea(t: Terrain, water: Pick<Water, 'onLand' | 'coastDistance'>, roads: { pts: P[]; half: number }[]) {
+  const { reach, road } = RELIEF.bluff;
+  // how far each point is from the nearest road's edge, as far as it matters
+  const clear = new Float32Array(t.h.length).fill(Infinity);
+  for (const { pts, half } of roads)
+    for (let s = 0; s + 1 < pts.length; s++)
+      each(t, bbox([pts[s], pts[s + 1]], half + road + reach), (i, p) => {
+        clear[i] = Math.min(clear[i], closestOnSegment(p, pts[s], pts[s + 1]).d - half - road);
+      });
+  const slope: number[] = [];
+  each(t, { x0: -Infinity, z0: -Infinity, x1: Infinity, z1: Infinity }, (i, p) => {
+    const d = water.onLand(p) ? 0 : water.coastDistance(p, RELIEF.plain.reach * 2);
+    const floor = seaFloor(d);
+    if (d <= 0 || t.h[i] <= floor) return;
+    const k = smoothstep(0, reach, Math.min(d, clear[i]));
+    t.h[i] += (floor - t.h[i]) * k;
+    if (k > 0) slope.push(i);
+  });
+  // the slope down softened, as the embankments are, so it has no spikes; the land and the roads stay
+  for (let pass = 0; pass < RELIEF.soften; pass++) {
+    const h = t.h.slice();
+    for (const i of slope) {
+      const c = i % t.cols;
+      if (c === 0 || c === t.cols - 1 || i < t.cols || i >= t.h.length - t.cols) continue;
+      // (never up: the water stays clear)
+      t.h[i] = Math.min(h[i], (h[i] * 2 + h[i - 1] + h[i + 1] + h[i - t.cols] + h[i + t.cols]) / 6);
+    }
   }
 }
 

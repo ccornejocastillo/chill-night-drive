@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { type Cell, type Face, Frame } from '../city/house';
-import { houseAtlas, houseMaterial, Quads, uvs } from '../city/houses';
+import { houseMaterial, Quads } from '../city/houses';
 import type { Ground } from '../city/surface';
 import { farCull } from '../city/tiles';
 import { GARAGE, type VehicleName } from '../config';
 import { COVERED, fromGarage, type GarageSite } from './garageSite';
+import { Lit, type P3, type Rgb } from './lit';
 import { seeded } from './random';
 import { radialTexture } from './textures';
 
@@ -12,14 +13,11 @@ import { radialTexture } from './textures';
 // city's lights, beside the house it belongs to. The outside is made as the houses are; the inside is lit by a lamp worked out at load, once,
 // for every corner of its faces, so it costs nothing while driving.
 
-type P3 = [number, number, number];
-type Rgb = [number, number, number];
-
 /** Where the lamps hang, on the garage's axes, and how strong each is. */
 const LAMPS: [P3, number][] = [[[0.5, 2.55, 1.6], 2.7], [[3.5, 2.05, 1.8], 0.9]];
 
 /** How much light falls at `p` on a face that looks along `n`. */
-function lightAt(p: P3, n: P3): number {
+function lightAt(p: P3, n: P3): Rgb {
   let sum = 0.2;
   for (const [l, k] of LAMPS) {
     const d = [l[0] - p[0], l[1] - p[1], l[2] - p[2]];
@@ -27,67 +25,7 @@ function lightAt(p: P3, n: P3): number {
     // (some of it comes back from the walls, so what looks away from the lamp is not black)
     sum += (k * (0.28 + 0.72 * Math.max(0, (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / r))) / (0.55 + 0.17 * r * r);
   }
-  return sum;
-}
-
-/** The faces of the inside, each corner with its own light. */
-class Lit {
-  private readonly position: number[] = [];
-  private readonly uv: number[] = [];
-  private readonly color: number[] = [];
-
-  constructor(private readonly place: (p: P3) => P3) {}
-
-  /**
-   * A face from the corner `o` along `u` and `v` (it looks along u × v), cut in pieces of about `cut` m so the
-   * light falls off over it. `paint` colors it.
-   */
-  face(o: P3, u: P3, v: P3, cell: Cell, paint: Rgb = [1, 1, 1], cut = 0.8) {
-    const [lu, lv] = [Math.hypot(...u), Math.hypot(...v)];
-    const n: P3 = [(u[1] * v[2] - u[2] * v[1]) / (lu * lv), (u[2] * v[0] - u[0] * v[2]) / (lu * lv), (u[0] * v[1] - u[1] * v[0]) / (lu * lv)];
-    const [nu, nv] = [Math.max(1, Math.round(lu / cut)), Math.max(1, Math.round(lv / cut))];
-    const at = (s: number, t: number): P3 => [o[0] + u[0] * s + v[0] * t, o[1] + u[1] * s + v[1] * t, o[2] + u[2] * s + v[2] * t];
-    for (let i = 0; i < nu; i++)
-      for (let j = 0; j < nv; j++) {
-        const corners = [[i / nu, j / nv], [(i + 1) / nu, j / nv], [(i + 1) / nu, (j + 1) / nv], [i / nu, (j + 1) / nv]];
-        const pictures = uvs({ cell, uv: corners.map(([s, t]): [number, number] => [s * lu, t * lv]) });
-        for (const k of [0, 1, 2, 0, 2, 3]) this.corner(at(corners[k][0], corners[k][1]), n, pictures[k], paint);
-      }
-  }
-
-  private corner(p: P3, n: P3, uv: [number, number], paint: Rgb) {
-    const l = lightAt(p, n);
-    this.position.push(...this.place(p));
-    this.uv.push(...uv);
-    this.color.push(...GARAGE.lamp.map((c, i) => c * paint[i] * l));
-  }
-
-  /** A closed box between two corners. */
-  box([x0, y0, z0]: P3, [x1, y1, z1]: P3, cell: Cell, paint?: Rgb) {
-    const [w, h, d] = [x1 - x0, y1 - y0, z1 - z0];
-    this.face([x0, y0, z1], [w, 0, 0], [0, h, 0], cell, paint);
-    this.face([x1, y0, z0], [-w, 0, 0], [0, h, 0], cell, paint);
-    this.face([x1, y0, z1], [0, 0, -d], [0, h, 0], cell, paint);
-    this.face([x0, y0, z0], [0, 0, d], [0, h, 0], cell, paint);
-    this.face([x0, y1, z1], [w, 0, 0], [0, 0, -d], cell, paint);
-    this.face([x0, y0, z0], [w, 0, 0], [0, 0, d], cell, paint);
-  }
-
-  /** Any geometry, on the garage's axes, in one color. */
-  solid(g: THREE.BufferGeometry, paint: Rgb) {
-    const part = g.index ? g.toNonIndexed() : g;
-    const [p, n] = [part.getAttribute('position'), part.getAttribute('normal')];
-    const [plain] = uvs({ cell: 'wood', uv: null });
-    for (let i = 0; i < p.count; i++) this.corner([p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)], plain, [paint[0] * 3, paint[1] * 3, paint[2] * 3]);
-  }
-
-  mesh(): THREE.Mesh {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.position, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.color, 3));
-    return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: houseAtlas().map, vertexColors: true }));
-  }
+  return [GARAGE.lamp[0] * sum, GARAGE.lamp[1] * sum, GARAGE.lamp[2] * sum];
 }
 
 /**
@@ -197,7 +135,7 @@ export function createGarage(site: GarageSite, ground: Ground): { group: THREE.G
     const [wx, wz] = fromGarage(site, x, z);
     return [wx, floor + y, wz];
   };
-  const lit = new Lit(place);
+  const lit = new Lit(place, lightAt);
   const [ia, ib] = [a - wall, b - wall];
   const concrete: Rgb = [0.64, 0.68, 0.63];
   lit.face([-a, 0, b + apron], [width, 0, 0], [0, 0, -(depth + apron)], 'plaster', concrete, 0.6);
@@ -303,7 +241,7 @@ export function createGarage(site: GarageSite, ground: Ground): { group: THREE.G
   }
   const covers = Object.fromEntries(
     (Object.keys(COVERS) as VehicleName[]).map((vehicle) => {
-      const cloth = new Lit(place);
+      const cloth = new Lit(place, lightAt);
       addCovered(cloth, vehicle);
       const mesh = cloth.mesh();
       farCull.add(mesh);

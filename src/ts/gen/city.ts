@@ -1,10 +1,10 @@
 import { seeded } from '../props/random';
 import type { CityData, Place, Road, River, Tower } from '../types';
-import { beachPolygon, boatsAlong, onBeach } from './coast';
+import { beachPolygon, boatsAlong, onBeach, pierFrom } from './coast';
 import { archProfile, DECK, deckProfile, selfOverlaps, towersOn } from './decks';
 import { fill, SIDEWALK, type Street } from './fill';
 import { closestOnSegment, dist, inPolygon, lerp, type P } from './geom';
-import { carve, GRADE, naturalTerrain, profiles, riverProfile, settleTowns, simplifyProfile, steepest } from './relief';
+import { carve, clearSea, GRADE, naturalTerrain, profiles, riverProfile, settleTowns, simplifyProfile, steepest } from './relief';
 import { deckWithRamps, heightOn, type Interchange, interchanges, RAMP, rampPieces, rampProfile, rampsAt, rampWay } from './ramps';
 import { isSky, type Skeleton, type SkeletonRoad } from './skeleton';
 import { buildStreets, laneWidth, skeletonWay, underWay } from './streets';
@@ -369,6 +369,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
         for (const t of towersOn(l.pts, l.y, way.towers, DECK.tower)) towers.push([r1(t.p[0]), r1(t.p[1]), Math.round(t.angle * 1000) / 1000, Math.round(t.top * 10) / 10, i]);
       log(`  ${way.name.padEnd(20)} arch over ${span.toFixed(0)} m of sea, ${Math.max(...l.y).toFixed(1)} m at its crest`);
     });
+    clearSea(ground, water, roads.filter((r) => r[7] === 0).map(([width, f]) => ({ pts: pts(f), half: width / 2 })));
     // the report, per skeleton road
     const byName = new Map<string, { climb: number; grade: number; cut: number; limit: number }>();
     let local = 0;
@@ -419,7 +420,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     roads,
     streetNames,
     // piers are walkways over the water, drawn as footbridges (deck, railings, a cyan line)
-    foot: sk.piers.map((pier) => [pier.width, flat(pier.pts), 1, 0]),
+    foot: sk.piers.map((pier) => [pier.width, flat(pierFrom(pier.pts, streets)), 1, 0]),
     walks,
     blds: filled.blds.map(([h, c, k]) => [h, flat(c), k]),
     parks: [...sk.districts.filter((d) => d.kind === 'park').map((d): [number, number[]] => [0, flat(d.ring)]), ...islandParts.parks],
@@ -434,7 +435,8 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     lamps: [],
     signs: filled.signs,
     garlands: filled.garlands,
-    boats,
+    // (none where the ground still stands over the water, beside a street at its edge)
+    boats: ground ? boats.filter(([x, z]) => ground.height(x, z) < -0.5) : boats,
     places,
     ...(entry ?? {}),
     ...(towers.length ? { towers } : {}),

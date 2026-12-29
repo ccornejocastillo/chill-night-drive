@@ -86,7 +86,7 @@ function windowGeometry(): THREE.BufferGeometry {
 
 /**
  * The boats (one instanced mesh, rocking in the vertex shader on `time`), a warm light at the top of
- * each mast, and lanterns along the piers (footbridges over the sea).
+ * each mast, and lanterns along the piers that are footbridges over the sea.
  */
 export class Boats {
   readonly group = new THREE.Group();
@@ -149,6 +149,12 @@ export class Boats {
     }
   }
 
+  /** More lights over the water (x, y, z each): their glow, `size` m wide, and their streaks. */
+  light(xyz: number[], color: number, size: number) {
+    this.group.add(this.points(xyz, color, size));
+    this.streak(xyz, color);
+  }
+
   /** The lights' long reflections on the water, as on the wet road. */
   private streak(xyz: number[], color: number) {
     const n = xyz.length / 3;
@@ -158,14 +164,14 @@ export class Boats {
     this.group.add(streaks.mesh);
   }
 
-  private points(xyz: number[], color: number): THREE.Points {
+  private points(xyz: number[], color: number, size = BOATS.lightSize): THREE.Points {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
     return new THREE.Points(
       g,
       new THREE.PointsMaterial({
         color,
-        size: BOATS.lightSize,
+        size,
         map: radialTexture([
           [0, 'rgba(255,255,255,1)'],
           [0.3, 'rgba(255,255,255,0.7)'],
