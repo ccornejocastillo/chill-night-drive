@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HEADLIGHTS, RELIEF } from '../config';
+import { HEADLIGHTS, RELIEF, VEHICLES, type VehicleSpec } from '../config';
 import { RELIEF_GLSL, reliefUniform } from '../city/relief';
 import { wetness } from '../city/wetness';
 import { SIDEWALK_REACH, type Surface } from '../city/surface';
@@ -100,6 +100,8 @@ export class Headlights {
   private readonly position: THREE.BufferAttribute;
   private readonly lit: THREE.BufferAttribute;
   private readonly heights: number[] = [];
+  /** From the vehicle's middle to its lamps, meters. */
+  private nose = 0;
   /** Where the sheet was last laid: x, z, heading and the level of the car. */
   private laid = [NaN, NaN, NaN, NaN];
 
@@ -133,9 +135,9 @@ export class Headlights {
         {
           nose: { value: new THREE.Vector2() },
           color: { value: new THREE.Vector3(...HEADLIGHTS.color) },
-          gain: { value: HEADLIGHTS.gain },
+          gain: { value: 0 },
           range: { value: range },
-          lampSide: { value: HEADLIGHTS.lampSide },
+          lampSide: { value: 0 },
           spread: { value: new THREE.Vector2(...HEADLIGHTS.spread) },
         },
       ]),
@@ -153,6 +155,16 @@ export class Headlights {
     // it is always right ahead of the camera, and its bounds change every frame
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
+    this.fit(VEHICLES.car);
+  }
+
+  /** The lamps of the vehicle the player drives now. */
+  fit({ lamps }: VehicleSpec) {
+    const { gain, lampSide } = this.mesh.material.uniforms;
+    gain.value = lamps.gain;
+    lampSide.value = lamps.side;
+    this.nose = lamps.nose;
+    this.laid = [NaN, NaN, NaN, NaN];
   }
 
   /**
@@ -163,7 +175,8 @@ export class Headlights {
     const [lx, lz, lh, ll] = this.laid;
     if (x === lx && z === lz && heading === lh && Object.is(level, ll)) return;
     this.laid = [x, z, heading, level];
-    const { rows, columns, nose, height } = HEADLIGHTS;
+    const { rows, columns, height } = HEADLIGHTS;
+    const { nose } = this;
     const fx = Math.cos(heading);
     const fz = Math.sin(heading);
     (this.mesh.material.uniforms.nose.value as THREE.Vector2).set(x + fx * nose, z + fz * nose);

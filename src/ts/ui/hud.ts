@@ -13,6 +13,8 @@ export interface HudActions {
   rain(): void;
   /** Opens the big map (fast travel). */
   map(): void;
+  /** Changes from the car to the motorcycle and back. */
+  vehicle(): void;
 }
 
 /**
@@ -23,6 +25,7 @@ export class Hud {
   private readonly panel = $('hud');
   private readonly pauseBtn = $('pause');
   private readonly rainBtn = $('rain');
+  private readonly motorcycleBtn = $('motorcycle');
   /** Whether the game has started (the shortcuts work from then on). */
   private started = false;
 
@@ -30,6 +33,7 @@ export class Hud {
     this.pauseBtn.addEventListener('click', actions.pause);
     this.rainBtn.addEventListener('click', actions.rain);
     $('openMap').addEventListener('click', actions.map);
+    this.motorcycleBtn.addEventListener('click', actions.vehicle);
     // the minimap opens the big map too (a tap on a phone)
     $('minimap').addEventListener('click', actions.map);
     $('hide').addEventListener('click', () => this.hide());
@@ -53,6 +57,7 @@ export class Hud {
       } else if (key === 'h') this.toggle();
       else if (key === 'l') actions.rain();
       else if (key === 'n') actions.map();
+      else if (key === 'v') actions.vehicle();
     });
   }
 
@@ -78,6 +83,10 @@ export class Hud {
   /** Toggle buttons keep their label and show their state with aria-pressed. */
   setPaused(on: boolean) {
     pressed(this.pauseBtn, on);
+  }
+
+  setRiding(on: boolean) {
+    pressed(this.motorcycleBtn, on);
   }
 
   setRaining(on: boolean) {

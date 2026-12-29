@@ -6,14 +6,17 @@
 import * as THREE from 'three';
 import { loadCity } from './city/load';
 import { Cockpit } from './cockpit/cockpit';
-import { LOOKS, type LookName } from './config';
+import { Handlebars } from './cockpit/handlebars';
+import { LOOKS, type LookName, MOTORCYCLE, type VehicleName, VEHICLES } from './config';
 import { bindKeyboard, bindTouchArrows, combine, isTouchScreen, Pad, readGamepads } from './drive/controls';
+import { rememberVehicle, startingVehicle } from './game/choice';
 import { Session } from './game/session';
 import { farCull } from './city/tiles';
 import { wetness } from './city/wetness';
 import { cabinLight } from './cockpit/light';
 import { Distance } from './scene/distance';
 import { waves } from './scene/nightMirror';
+import { eye } from './scene/eye';
 import { Film } from './scene/film';
 import { createPost } from './scene/post';
 import { DynamicScale, FrameCap, GpuTimer, gpuName, msaaSamples } from './scene/quality';
@@ -54,6 +57,7 @@ const distance = new Distance();
 distance.setScale(dynamic.scale);
 stage.scene.add(distance.group);
 const cockpit = new Cockpit($('cockpit'), stage.renderer.domElement);
+const handlebars = new Handlebars($('cockpit'));
 // `?overlays=0` drops the layers the browser blends over the whole screen (the grain, the vignette
 // and the cockpit's glints and sweeps), to measure what compositing them costs on a given machine
 const overlays = params.get('overlays') !== '0';
@@ -96,6 +100,11 @@ const hud = new Hud(
     rain() {
       weather.toggle();
       redraw();
+    },
+    vehicle() {
+      if (bigMap?.isOpen) return;
+      const next: VehicleName = session?.manual?.vehicle === 'motorcycle' ? 'car' : 'motorcycle';
+      if (session?.change(next)) rememberVehicle(next);
     },
     map() {
       const car = session?.manual?.car;
@@ -144,7 +153,7 @@ function fadeThrough(swap: () => void) {
 
 /** Starts the game once the city is built: the car stands at the city's start. */
 function startSession(w: World): Session {
-  const s = new Session({ drive: w.drive, input: playerInput, fade: fadeThrough });
+  const s = new Session({ drive: w.drive, input: playerInput, fade: fadeThrough, vehicle: startingVehicle(params) });
   s.start(w.start);
   return s;
 }
@@ -186,11 +195,25 @@ load().catch((err: unknown) => {
 
 const forward = new THREE.Vector3();
 
+/** What the screen shows: the vehicle whose cockpit and headlights are on. */
+let shownVehicle: VehicleName | null = null;
+
+/** Puts the player's vehicle on the screen: its cockpit and its headlights. */
+function dress(w: World, vehicle: VehicleName) {
+  if (vehicle === shownVehicle) return;
+  shownVehicle = vehicle;
+  $('cockpit').classList.toggle('riding', vehicle === 'motorcycle');
+  hud.setRiding(vehicle === 'motorcycle');
+  w.headlights.fit(VEHICLES[vehicle]);
+}
+
 /** Puts the world in step with the car: camera, cockpit, minimap, traffic lights, lamps and failing neon signs. */
 function follow(s: Session, w: World, now: number, dt: number) {
   const pilot = s.manual;
   if (!pilot) return;
+  dress(w, pilot.vehicle);
   pilot.placeCamera(stage.camera, dt);
+  eye.value = pilot.eyeHeight;
   const shown = s.running ? dt : 0;
   const cam = stage.camera;
   cam.getWorldDirection(forward);
@@ -201,7 +224,8 @@ function follow(s: Session, w: World, now: number, dt: number) {
   waves.value = s.clock;
   const { car } = pilot;
   const road = w.drive.roads[pilot.road];
-  cockpit.update(shown, pilot.steer, pilot.speed * 3.6, pilot.limit, light);
+  if (pilot.vehicle === 'motorcycle') handlebars.update(shown, pilot.steer, pilot.lean * (1 - MOTORCYCLE.lean.head), pilot.speed * 3.6, pilot.limit, light);
+  else cockpit.update(shown, pilot.steer, pilot.speed * 3.6, pilot.limit, light);
   minimap?.update(now, car.x, car.z, car.heading, road ? (w.drive.names[road[2]] ?? '') : '', pilot.limit);
   // traffic lights keep their own cycle: nothing turns green for the player
   w.signals.update(now, s.clock);

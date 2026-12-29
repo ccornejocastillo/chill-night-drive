@@ -11,11 +11,11 @@
   <div id="hud">
     <h1>Chill Night Drive</h1>
     <p>A night drive through Lowlight, an island city of our own.</p>
-    <p class="keys"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>WASD</kbd> drive · <kbd>Space</kbd> pause · <kbd>L</kbd> rain · <kbd>N</kbd> map · <kbd>H</kbd> or tap: show or hide this panel</p>
-    <div class="row"><button id="pause" type="button" aria-pressed="false">Pause</button><button id="rain" type="button" aria-pressed="false">Rain</button><button id="openMap" type="button">Map</button><button id="hide" type="button">Hide</button></div>
+    <p class="keys"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>WASD</kbd> drive · <kbd>Space</kbd> pause · <kbd>L</kbd> rain · <kbd>N</kbd> map · <kbd>V</kbd> car or motorcycle · <kbd>H</kbd> or tap: show or hide this panel</p>
+    <div class="row"><button id="pause" type="button" aria-pressed="false">Pause</button><button id="rain" type="button" aria-pressed="false">Rain</button><button id="openMap" type="button">Map</button><button id="motorcycle" type="button" aria-pressed="false">Motorcycle</button><button id="hide" type="button">Hide</button></div>
   </div>
   <div id="cockpit" aria-hidden="true">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">
+    <svg class="cabin" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">
       <image href="assets/cabin9.webp" x="0" y="0" width="1376" height="768"/>
       <!-- mirrors: a dark tint and fake receding lights, clipped to the mirror glass (traced from cabin9.webp) -->
       <clipPath id="rvClip"><path d="M828,117 L1070,117 L1079,126 L1080,171 L1071,180 L827,180 L818,171 L818,126 Z"/></clipPath>
@@ -51,9 +51,88 @@
          is (a mask made from it at load), so raised, lit edges catch it and recesses stay dark;
          never on the windows. The wheel, drawn over it, catches the light with a glint of its own
          that turns with it. -->
-    <div class="frame">
+    <div class="frame cabin">
       <div class="sweep"><div class="spot"></div></div>
       <div class="wheel"><img src="assets/wheel9.webp" alt="" width="512" height="512"><div class="glint"></div></div>
+    </div>
+    <!-- the motorcycle, in place of the car's cabin (cockpit/handlebars.ts). Provisional drawing, of our
+         own design: vectors until its art is made. The whole bike leans on the screen; the handlebars,
+         drawn around the steering head at (0, 0), turn on it. The needle and the metal's shine are layers
+         of their own, so nothing else is redrawn while riding. -->
+    <div class="frame bike">
+      <div class="lean">
+        <svg class="tank" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" width="1376" height="768">
+          <defs>
+            <linearGradient id="bkTank" x1="0" x2="1"><stop offset="0" stop-color="#05070d"/><stop offset="0.3" stop-color="#182338"/><stop offset="0.5" stop-color="#26364f"/><stop offset="0.7" stop-color="#182338"/><stop offset="1" stop-color="#05070d"/></linearGradient>
+          </defs>
+          <!-- the steering head and what lies under the clamp, down to the tank -->
+          <path d="M596,800 L618,610 L758,610 L780,800 Z" fill="#070b13"/>
+          <path d="M452,980 C450,840 520,726 612,704 C650,696 726,696 764,704 C856,726 926,840 924,980 Z" fill="url(#bkTank)"/>
+          <path d="M664,980 L672,700 L704,700 L712,980 Z" fill="#7d1f30" opacity="0.8"/>
+          <ellipse cx="688" cy="748" rx="38" ry="17" fill="#0a0e16"/>
+          <ellipse cx="688" cy="745" rx="33" ry="14" fill="#2b3a52"/>
+          <ellipse cx="688" cy="745" rx="10" ry="4.5" fill="#0a0e16"/>
+        </svg>
+        <div class="bars">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="-688 -640 1376 768" width="1376" height="768">
+            <defs>
+              <linearGradient id="bkGlove" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26324a"/><stop offset="1" stop-color="#0b101a"/></linearGradient>
+              <linearGradient id="bkSleeve" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#182236"/><stop offset="1" stop-color="#070a12"/></linearGradient>
+              <linearGradient id="bkBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c3a52"/><stop offset="0.5" stop-color="#141c2b"/><stop offset="1" stop-color="#070a11"/></linearGradient>
+              <radialGradient id="bkDial"><stop offset="0" stop-color="#101a24"/><stop offset="0.8" stop-color="#0c141d"/><stop offset="1" stop-color="#070b12"/></radialGradient>
+            </defs>
+            <!-- the mirrors' stems, from the bar's ends -->
+            <path d="M-546,-4 C-572,-6 -590,-20 -596,-44 M546,-4 C572,-6 590,-20 596,-44" fill="none" stroke="#1b2536" stroke-width="11" stroke-linecap="round"/>
+            <!-- the headlight's shell, seen from above and behind -->
+            <path d="M-92,-60 C-96,-132 -62,-172 0,-172 C62,-172 96,-132 92,-60 Z" fill="#0d1422"/>
+            <!-- fork tops and clamp -->
+            <path d="M-104,-18 L-86,-48 L86,-48 L104,-18 L84,30 L-84,30 Z" fill="#101827"/>
+            <circle cx="-78" cy="-8" r="21" fill="#0a0f19"/><circle cx="-78" cy="-10" r="15" fill="#24324a"/>
+            <circle cx="78" cy="-8" r="21" fill="#0a0f19"/><circle cx="78" cy="-10" r="15" fill="#24324a"/>
+            <!-- the bar -->
+            <path d="M-360,0 C-300,-10 -240,8 -150,20 L150,20 C240,8 300,-10 360,0" fill="none" stroke="#070a11" stroke-width="27"/>
+            <path d="M-360,0 C-300,-10 -240,8 -150,20 L150,20 C240,8 300,-10 360,0" fill="none" stroke="#1d2940" stroke-width="21"/>
+            <rect x="-64" y="4" width="36" height="34" rx="7" fill="#1a2436"/><rect x="28" y="4" width="36" height="34" rx="7" fill="#1a2436"/>
+        <g>
+          <!-- sleeve, lever, grip and glove; drawn for the left side, mirrored for the right -->
+          <path d="M-520,20 C-480,-6 -440,-8 -414,4 L-392,48 C-420,120 -500,230 -560,330 L-760,330 C-690,220 -590,90 -520,20 Z" fill="url(#bkSleeve)"/>
+          <path d="M-318,-34 C-380,-52 -470,-46 -520,-22" fill="none" stroke="#1b2536" stroke-width="9" stroke-linecap="round"/>
+          <rect x="-548" y="-21" width="206" height="38" rx="15" fill="#0b0f18"/>
+          <rect x="-348" y="-26" width="34" height="46" rx="8" fill="#121a28"/>
+          <path d="M-524,14 C-530,-24 -512,-44 -486,-45 L-418,-43 C-392,-42 -382,-26 -384,-2 C-386,32 -400,60 -426,64 L-486,64 C-512,62 -521,42 -524,14 Z" fill="url(#bkGlove)"/>
+          <path d="M-398,-20 C-376,-24 -356,-16 -354,0 C-354,14 -372,20 -396,18 Z" fill="#141c2a"/>
+          <path d="M-498,-43 C-503,-14 -502,20 -496,46 M-468,-45 C-472,-14 -471,20 -466,48 M-438,-44 C-440,-14 -440,20 -436,46" fill="none" stroke="#080c14" stroke-width="4"/>
+        </g>
+        <g transform="scale(-1 1)">
+          <!-- sleeve, lever, grip and glove; drawn for the left side, mirrored for the right -->
+          <path d="M-520,20 C-480,-6 -440,-8 -414,4 L-392,48 C-420,120 -500,230 -560,330 L-760,330 C-690,220 -590,90 -520,20 Z" fill="url(#bkSleeve)"/>
+          <path d="M-318,-34 C-380,-52 -470,-46 -520,-22" fill="none" stroke="#1b2536" stroke-width="9" stroke-linecap="round"/>
+          <rect x="-548" y="-21" width="206" height="38" rx="15" fill="#0b0f18"/>
+          <rect x="-348" y="-26" width="34" height="46" rx="8" fill="#121a28"/>
+          <path d="M-524,14 C-530,-24 -512,-44 -486,-45 L-418,-43 C-392,-42 -382,-26 -384,-2 C-386,32 -400,60 -426,64 L-486,64 C-512,62 -521,42 -524,14 Z" fill="url(#bkGlove)"/>
+          <path d="M-398,-20 C-376,-24 -356,-16 -354,0 C-354,14 -372,20 -396,18 Z" fill="#141c2a"/>
+          <path d="M-498,-43 C-503,-14 -502,20 -496,46 M-468,-45 C-472,-14 -471,20 -466,48 M-438,-44 C-440,-14 -440,20 -436,46" fill="none" stroke="#080c14" stroke-width="4"/>
+        </g>
+            <!-- the clock -->
+            <circle cx="0" cy="-84" r="80" fill="#0a0e17"/>
+            <circle cx="0" cy="-84" r="71" fill="url(#bkDial)" stroke="#2a3850" stroke-width="3"/>
+            <g id="bikeDial"></g>
+          </svg>
+          <div class="needle"></div>
+          <div class="hub"></div>
+          <div class="mirror left"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="56" fill="#141d2c"/><circle cx="60" cy="60" r="49" fill="#0e1a36"/><clipPath id="bkmL"><circle cx="60" cy="60" r="49"/></clipPath><g clip-path="url(#bkmL)" class="lights"></g></svg></div>
+          <div class="mirror right"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="56" fill="#141d2c"/><circle cx="60" cy="60" r="49" fill="#0e1a36"/><clipPath id="bkmR"><circle cx="60" cy="60" r="49"/></clipPath><g clip-path="url(#bkmR)" class="lights"></g></svg></div>
+          <!-- the edges that catch the street lamps -->
+          <svg class="shine" xmlns="http://www.w3.org/2000/svg" viewBox="-688 -640 1376 768" width="1376" height="768" fill="none" stroke="#8fd8ff" stroke-linecap="round">
+            <path d="M-84,-96 C-76,-142 -46,-166 0,-166 C46,-166 76,-142 84,-96" stroke-width="3" opacity="0.7"/>
+            <path d="M-72,-119 A80,80 0 0 1 72,-119" stroke-width="3"/>
+            <path d="M-340,-9 C-290,-16 -238,1 -152,13 L-68,13 M68,13 L152,13 C238,1 290,-16 340,-9" stroke-width="3"/>
+            <path d="M-500,-40 L-416,-38 M500,-40 L416,-38" stroke-width="2.5" opacity="0.6"/>
+            <path d="M-318,-38 C-380,-56 -470,-50 -520,-26 M318,-38 C380,-56 470,-50 520,-26" stroke-width="2.5" opacity="0.8"/>
+            <path d="M-646,-86 A54,54 0 0 1 -546,-86 M546,-86 A54,54 0 0 1 646,-86" stroke-width="3"/>
+          </svg>
+        </div>
+      </div>
     </div>
   </div>
   <div id="grain" class="film" aria-hidden="true" hidden></div>
@@ -72,8 +151,8 @@
   </div>
   <div id="intro" role="status" hidden>
     <p class="keys"><kbd>↑</kbd> accelerate · <kbd>↓</kbd> brake · <kbd>←</kbd> <kbd>→</kbd> steer <span class="or">(or <kbd>WASD</kbd>)</span></p>
-    <p class="keys"><kbd>N</kbd> map · <kbd>L</kbd> rain · <kbd>H</kbd> panel</p>
-    <p class="touch" hidden>Drive with the arrows at the bottom · tap the road for the panel</p>
+    <p class="keys"><kbd>V</kbd> car or motorcycle · <kbd>N</kbd> map · <kbd>L</kbd> rain · <kbd>H</kbd> panel</p>
+    <p class="touch" hidden>Drive with the arrows at the bottom · tap the road for the panel, with a motorcycle in it</p>
   </div>
   <div id="arrows" role="group" aria-label="Driving controls" hidden>
     <div class="pair left"><button type="button" data-dir="left" aria-label="Steer left">◀</button><button type="button" data-dir="right" aria-label="Steer right">▶</button></div>

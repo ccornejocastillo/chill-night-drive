@@ -1,14 +1,15 @@
 import { expect, test } from 'vitest';
 import { Surface } from '../city/surface';
 import { Terrain } from '../city/terrain';
-import { HEADLIGHTS } from '../config';
+import { HEADLIGHTS, VEHICLES } from '../config';
 import type { Road, TerrainData } from '../types';
 import { Headlights, rayReach, rowDistances } from './headlights';
 
 /** Flat land at 0 m, 400 × 400 m around the origin. */
 const FLAT_LAND: TerrainData = [-200, -200, 10, 41, 41, new Array<number>(41 * 41).fill(0)];
 const terrain = Terrain.from(FLAT_LAND);
-const { rows, columns, nose, height } = HEADLIGHTS;
+const { rows, columns, height } = HEADLIGHTS;
+const { nose } = VEHICLES.car.lamps;
 const MIDDLE = (columns - 1) / 2;
 
 /** The sheet's points of row `i`, column `j`: where it is and whether the light gets there. */
