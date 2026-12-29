@@ -6,7 +6,7 @@ import type { Ground } from '../city/surface';
 import type { Terrain } from '../city/terrain';
 import { farCull, tiledTriangles, tileOf } from '../city/tiles';
 import type { Flat, Road } from '../types';
-import type { CountrySites, Plant, Stretch } from './countrySites';
+import { type CountrySites, fieldPlants, type Plant, type Stretch } from './countrySites';
 import { streetSites } from './lamps';
 import { seeded } from './random';
 
@@ -20,8 +20,7 @@ const CELL = 256;
 
 const VERTEX = /* glsl */ `
 attribute vec3 aOffset;
-attribute vec4 aPlant; // width, height, picture, light of the lamps
-uniform float row;
+attribute vec4 aPlant; // width, height, picture (the bushes after the grass), light of the lamps
 uniform float far;
 uniform vec3 night;
 uniform vec3 lamp;
@@ -37,7 +36,9 @@ void main() {
   float grown = 1.0 - smoothstep(far * 0.7, far, length(rel));
   vec3 world = aOffset + right * (position.x * aPlant.x * (0.4 + 0.6 * grown)) + vec3(0.0, position.y * aPlant.y * grown, 0.0);
   float flip = step(0.5, fract(aPlant.z));
-  vUv = vec2((floor(aPlant.z) + mix(uv.x, 1.0 - uv.x, flip)) / ${PICTURES.toFixed(1)}, (row + uv.y) * 0.5);
+  float picture = floor(aPlant.z);
+  float bush = step(${PICTURES.toFixed(1)}, picture);
+  vUv = vec2((picture - bush * ${PICTURES.toFixed(1)} + mix(uv.x, 1.0 - uv.x, flip)) / ${PICTURES.toFixed(1)}, (1.0 - bush + uv.y) * 0.5);
   // the headlights: a beam that opens ahead of the vehicle and stays low
   vec2 ahead = -normalize(vec2(viewMatrix[0][2], viewMatrix[2][2]));
   float along = dot(rel, ahead);
@@ -79,11 +80,13 @@ function paintAtlas(): THREE.CanvasTexture {
       const near = i / blades;
       const x = CELL * (k + 0.5) + (random() - 0.5) * CELL * 0.86;
       const lean = (x - CELL * (k + 0.5)) * 0.22 + (random() - 0.5) * 56;
-      const tall = CELL * (0.45 + 0.5 * random()) * (1 - 0.25 * near);
+      const tall = CELL * (0.38 + 0.36 * random());
       const w = 3.5 + random() * 3.5;
-      // ragged feet, the near blades' lower
-      const foot = CELL - 26 * (1 - near) * random();
-      g.fillStyle = k === 2 ? hsl(62 + random() * 14, 24, 30 + near * 30) : hsl(100 + random() * 40, 22, 20 + near * 36);
+      // a clump stands on a round patch of ground, seen from a little above: its feet follow the near side
+      // of an oval, lowest in the middle, and the blades behind start higher (in a row they cut it straight)
+      const across = Math.min(1, Math.abs(x - CELL * (k + 0.5)) / (CELL * 0.44));
+      const foot = CELL - 2 - 62 * (1 - Math.sqrt(1 - across * across)) - 44 * (1 - near) - 12 * random();
+      g.fillStyle = k === 2 ? hsl(84 + random() * 14, 26, 28 + near * 32) : hsl(100 + random() * 40, 22, 20 + near * 36);
       const tip = Math.max(CELL * k + 4, Math.min(CELL * (k + 1) - 4, x + lean));
       g.beginPath();
       g.moveTo(x - w, foot);
@@ -101,6 +104,12 @@ function paintAtlas(): THREE.CanvasTexture {
     const cx = CELL * (k + 0.5);
     const masses = Array.from({ length: 5 }, (_, i) => ({ x: cx + (i - 2) * 34 + (random() - 0.5) * 16, y: CELL * 2 - 44 - (2 - Math.abs(i - 2)) * (24 + random() * 16), r: 46 + random() * 14 }));
     const hue = [132, 116, 146, 104][k];
+    // its foot is round too, as the grass's
+    g.save();
+    g.beginPath();
+    g.rect(cx - CELL / 2, CELL, CELL, CELL - 48);
+    g.ellipse(cx, CELL * 2 - 48, CELL * 0.45, 44, 0, 0, Math.PI * 2);
+    g.clip();
     for (const m of masses) {
       g.fillStyle = hsl(hue, 22, 13);
       g.beginPath();
@@ -117,6 +126,7 @@ function paintAtlas(): THREE.CanvasTexture {
       g.ellipse(x, y, 4 + random() * 4, 2.4 + random() * 2, random() * Math.PI, 0, Math.PI * 2);
       g.fill();
     }
+    g.restore();
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -125,16 +135,17 @@ function paintAtlas(): THREE.CanvasTexture {
 }
 
 /** How much light of the street lamps reaches (x, z), 0…1. The lamps' places are fixed on their streets. */
-function lampLight(roads: Road[], near: (road: number) => boolean): (x: number, z: number) => number {
+function lampLight(roads: Road[]): (x: number, z: number) => number {
   const cell = COUNTRY.light.lampRadius * 3;
   const grid = new Map<string, [number, number][]>();
   for (const { x, z, h, side, road } of streetSites(roads, LAMPS.spacing)) {
-    if (!near(road)) continue;
     // under the bulb: the arm reaches back over the edge of the road
     const d = side * (roads[road][0] / 2);
     const p: [number, number] = [x - Math.sin(h) * d, z + Math.cos(h) * d];
     const k = tileOf(p[0], p[1], cell);
-    grid.set(k, [...(grid.get(k) ?? []), p]);
+    const list = grid.get(k);
+    if (list) list.push(p);
+    else grid.set(k, [p]);
   }
   return (x, z) => {
     let sum = 0;
@@ -145,13 +156,13 @@ function lampLight(roads: Road[], near: (road: number) => boolean): (x: number, 
   };
 }
 
-/** The plants of one kind (`row` of the atlas), an instanced draw per tile. */
-function plants(list: Plant[], row: number, size: { aspect: number; far: number; tile: number }, map: THREE.Texture, terrain: Ground, lamps: (x: number, z: number) => number): THREE.Group {
+/** What every plant is drawn with, up to `far` m away. */
+function plantMaterial(far: number, map: THREE.Texture): THREE.ShaderMaterial {
   const { night, head, reach, lamp } = COUNTRY.light;
   const material = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
-      { map: { value: null }, row: { value: row }, far: { value: size.far }, night: { value: new THREE.Vector3(...night) }, lamp: { value: new THREE.Vector3(...lamp) }, head: { value: head }, reach: { value: reach } },
+      { map: { value: null }, far: { value: far }, night: { value: new THREE.Vector3(...night) }, lamp: { value: new THREE.Vector3(...lamp) }, head: { value: head }, reach: { value: reach } },
     ]),
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
@@ -163,44 +174,113 @@ function plants(list: Plant[], row: number, size: { aspect: number; far: number;
     depthWrite: true,
   });
   material.uniforms.map.value = map;
-  const base = new THREE.PlaneGeometry(1, 1);
-  base.translate(0, 0.5, 0);
+  return material;
+}
+
+const QUAD = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+
+/** Some grass and bushes near each other, as one instanced draw. */
+function plantMesh(grass: Plant[], bushes: Plant[], material: THREE.ShaderMaterial, terrain: Ground, lamps: (x: number, z: number) => number): THREE.Mesh {
+  const n = grass.length + bushes.length;
+  const offset = new Float32Array(n * 3);
+  const plant = new Float32Array(n * 4);
+  const box = new THREE.Box3();
+  const at = new THREE.Vector3();
+  const add = (p: Plant, i: number, aspect: number, first: number) => {
+    // a hand's breadth into the ground, so none floats on a slope
+    const y = terrain.height(p.x, p.z) - 0.06;
+    offset.set([p.x, y, p.z], i * 3);
+    // the picture, and in its fraction whether it is mirrored
+    plant.set([p.h * aspect, p.h, first + Math.min(PICTURES - 0.01, p.pick * PICTURES), lamps(p.x, p.z)], i * 4);
+    box.expandByPoint(at.set(p.x, y, p.z));
+  };
+  grass.forEach((p, i) => add(p, i, COUNTRY.grass.aspect, 0));
+  bushes.forEach((p, i) => add(p, grass.length + i, COUNTRY.bushes.aspect, PICTURES));
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.index = QUAD.index;
+  geometry.setAttribute('position', QUAD.getAttribute('position'));
+  geometry.setAttribute('uv', QUAD.getAttribute('uv'));
+  geometry.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offset, 3));
+  geometry.setAttribute('aPlant', new THREE.InstancedBufferAttribute(plant, 4));
+  geometry.instanceCount = n;
+  geometry.boundingSphere = box.expandByScalar(3).getBoundingSphere(new THREE.Sphere());
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
+/** The plants along the country roads, an instanced draw per tile. */
+function roadside(list: Plant[], bushes: boolean, map: THREE.Texture, terrain: Ground, lamps: (x: number, z: number) => number): THREE.Group {
+  const { far, tile: size } = bushes ? COUNTRY.bushes : COUNTRY.grass;
+  const material = plantMaterial(far, map);
   const tiles = new Map<string, Plant[]>();
   for (const p of list) {
-    const k = tileOf(p.x, p.z, size.tile);
+    const k = tileOf(p.x, p.z, size);
     const tile = tiles.get(k);
     if (tile) tile.push(p);
     else tiles.set(k, [p]);
   }
   const group = new THREE.Group();
   for (const tile of tiles.values()) {
-    const offset = new Float32Array(tile.length * 3);
-    const plant = new Float32Array(tile.length * 4);
-    const box = new THREE.Box3();
-    const at = new THREE.Vector3();
-    tile.forEach((p, i) => {
-      // a hand's breadth into the ground, so none floats on a slope
-      const y = terrain.height(p.x, p.z) - 0.06;
-      offset.set([p.x, y, p.z], i * 3);
-      // the picture, and in its fraction whether it is mirrored
-      const pick = p.pick * PICTURES;
-      plant.set([p.h * size.aspect, p.h, Math.min(PICTURES - 0.01, pick), lamps(p.x, p.z)], i * 4);
-      box.expandByPoint(at.set(p.x, y, p.z));
-    });
-    const geometry = new THREE.InstancedBufferGeometry();
-    geometry.index = base.index;
-    geometry.setAttribute('position', base.getAttribute('position'));
-    geometry.setAttribute('uv', base.getAttribute('uv'));
-    geometry.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offset, 3));
-    geometry.setAttribute('aPlant', new THREE.InstancedBufferAttribute(plant, 4));
-    geometry.instanceCount = tile.length;
-    geometry.boundingSphere = box.expandByScalar(3).getBoundingSphere(new THREE.Sphere());
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.renderOrder = 2;
-    farCull.add(mesh, size.far);
+    const mesh = plantMesh(bushes ? [] : tile, bushes ? tile : [], material, terrain, lamps);
+    farCull.add(mesh, far);
     group.add(mesh);
   }
   return group;
+}
+
+/**
+ * The grass of all the open country, planted around the camera as it goes: the island has room for
+ * millions of clumps, and only a few thousand are ever near. The same tile always gets the same plants.
+ */
+export class Fields {
+  readonly group = new THREE.Group();
+  /** The tiles planted so far; null where nothing grows. */
+  private readonly tiles = new Map<string, THREE.Mesh | null>();
+  private readonly material: THREE.ShaderMaterial;
+  private last: [number, number] | null = null;
+
+  constructor(
+    map: THREE.Texture,
+    private readonly terrain: Ground,
+    private readonly lamps: (x: number, z: number) => number,
+    private readonly open: (x: number, z: number) => number,
+    private readonly blocked: (x: number, z: number) => boolean,
+  ) {
+    this.material = plantMaterial(COUNTRY.field.far, map);
+  }
+
+  /** Plants what is missing around (x, z), the nearest tile first: one a frame, or all of them at once at the start and after a trip. */
+  update(x: number, z: number) {
+    const { tile, far } = COUNTRY.field;
+    const jumped = !this.last || Math.hypot(x - this.last[0], z - this.last[1]) > tile;
+    this.last = [x, z];
+    /** From (x, z) to the nearest point of a tile. */
+    const away = (i: number, j: number) => Math.hypot(Math.max(i * tile - x, 0, x - (i + 1) * tile), Math.max(j * tile - z, 0, z - (j + 1) * tile));
+    const missing: { i: number; j: number; d: number }[] = [];
+    for (let i = Math.floor((x - far) / tile); i <= Math.floor((x + far) / tile); i++)
+      for (let j = Math.floor((z - far) / tile); j <= Math.floor((z + far) / tile); j++) {
+        const d = away(i, j);
+        if (d < far && !this.tiles.has(`${i},${j}`)) missing.push({ i, j, d });
+      }
+    missing.sort((a, b) => a.d - b.d);
+    for (const { i, j } of jumped ? missing : missing.slice(0, 1)) {
+      const { grass, bushes } = fieldPlants(i, j, this.open, this.blocked);
+      const mesh = grass.length + bushes.length ? plantMesh(grass, bushes, this.material, this.terrain, this.lamps) : null;
+      if (mesh) this.group.add(mesh);
+      this.tiles.set(`${i},${j}`, mesh);
+    }
+    // the ones left well behind are taken away
+    for (const [k, mesh] of this.tiles) {
+      const [i, j] = k.split(',').map(Number);
+      if (away(i, j) < far + tile) continue;
+      if (mesh) {
+        this.group.remove(mesh);
+        mesh.geometry.dispose();
+      }
+      this.tiles.delete(k);
+    }
+  }
 }
 
 /** Dirt along both edges: ragged over the asphalt, wider and narrower past it, down to the ground. */
@@ -279,17 +359,23 @@ function poles(sites: CountrySites['poles'], terrain: Ground): THREE.Group {
   return group;
 }
 
-/** The countryside of `sites`; `posts` are the poles' places, for collisions. `road` is the roads' surface. */
-export function createCountry(sites: CountrySites, roads: Road[], names: string[], road: Ground, terrain: Terrain): { group: THREE.Group; posts: Flat } {
-  const group = new THREE.Group();
-  if (!sites.stretches.length) return { group, posts: [] };
+/**
+ * The countryside: that of `sites` along its roads, and the grass of all the open land (`fields`, to be
+ * updated every frame). `posts` are the poles' places, for collisions; `road` is the roads' surface.
+ */
+export function createCountry(
+  sites: CountrySites,
+  roads: Road[],
+  road: Ground,
+  terrain: Terrain,
+  open: (x: number, z: number) => number,
+  blocked: (x: number, z: number) => boolean,
+): { group: THREE.Group; posts: Flat; fields: Fields } {
   const map = paintAtlas();
-  const lamps = lampLight(roads, (r) => COUNTRY.roads.includes(names[roads[r][2]]));
-  group.add(
-    verge(sites.stretches, road, terrain),
-    plants(sites.grass, 1, COUNTRY.grass, map, terrain, lamps),
-    plants(sites.bushes, 0, COUNTRY.bushes, map, terrain, lamps),
-    poles(sites.poles, terrain),
-  );
-  return { group, posts: sites.poles.flatMap((p) => [p.x, p.z]) };
+  const lamps = lampLight(roads);
+  const { steep } = COUNTRY.field;
+  const fields = new Fields(map, terrain, lamps, open, (x, z) => blocked(x, z) || terrain.slope(x, z) > steep);
+  const group = new THREE.Group();
+  group.add(verge(sites.stretches, road, terrain), roadside(sites.grass, false, map, terrain, lamps), roadside(sites.bushes, true, map, terrain, lamps), poles(sites.poles, terrain), fields.group);
+  return { group, posts: sites.poles.flatMap((p) => [p.x, p.z]), fields };
 }

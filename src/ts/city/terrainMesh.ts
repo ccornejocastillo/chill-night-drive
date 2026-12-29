@@ -52,9 +52,9 @@ function terrainMaterial(key: string, extra = ''): THREE.MeshLambertMaterial {
 
 /**
  * The terrain mesh. `mask` cuts the channels out of the near tiles, as it does for the flat ground.
- * `meadow` is how much of each point is the countryside's grass (0…1). Returns the group to add to the scene.
+ * `open` is how much of each point is open country, green with grass (0…1). Returns the group to add to the scene.
  */
-export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMask, meadow: (x: number, z: number) => number = () => 0): THREE.Group {
+export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMask, open: (x: number, z: number) => number = () => 0): THREE.Group {
   const { cols, rows, cell, x0, z0, h } = terrain;
   // per grid point: color, glow and normal
   const color = new Float32Array(cols * rows * 3);
@@ -70,13 +70,13 @@ export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMas
     ...city.beach.map((f) => ({ ...box(f), c: sand, g: sandGlow })),
   ];
   const black = new THREE.Color(0, 0, 0);
-  const grassy = new THREE.Color(COUNTRY.meadow.color);
+  const grassy = new THREE.Color(COUNTRY.field.color);
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
       const x = x0 + c * cell;
       const z = z0 + r * cell;
-      const green = meadow(x, z);
+      const green = open(x, z);
       let col = green > 0 ? ground.clone().lerp(grassy, green) : ground;
       let gl = black;
       for (const a of areas)

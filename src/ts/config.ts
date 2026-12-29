@@ -567,7 +567,7 @@ export const TREES = {
   maxShift: 4.5,
 };
 
-/** The countryside along some roads (props/country*.ts): worn edges, grass, bushes, groves and wooden poles with cables. Meters. */
+/** The countryside (props/country*.ts): grass over all the open land and, along `roads`, worn edges, thicker plants, groves and wooden poles with cables. Meters. */
 export const COUNTRY = {
   roads: ['Orchard Road', 'River Road'],
   /** It starts this far out of a district. */
@@ -581,8 +581,13 @@ export const COUNTRY = {
   grass: { perMeter: 11, from: 0.8, reach: 15, height: [0.26, 0.68] as [number, number], aspect: 2.1, far: 120, tile: 60 },
   /** Bushes: one to every `every` m of each side, more or less. */
   bushes: { every: 6, from: 2.6, reach: 15, height: [0.7, 1.9] as [number, number], aspect: 1.35, far: 260, tile: 150 },
-  /** The land by the road is this color, fading into the dark ground `reach` m out. */
-  meadow: { color: 0x2a3b28, reach: 70 },
+  /**
+   * All the open country: the land is this color, coming up over `fade` m past the districts, with grass
+   * everywhere (`density` clumps to a square meter where it is thickest) and a bush here and there (their
+   * share of the plants). Planted around the camera as it goes, in tiles of `tile` m, up to `far` m away; none on ground
+   * steeper than `steep`, nor in parks smaller than `park` m² (the lawn of a roundabout).
+   */
+  field: { color: 0x2a3b28, fade: 40, density: 0.62, bushes: 0.014, height: [0.24, 0.62] as [number, number], far: 120, tile: 40, steep: 0.6, park: 5000 },
   /** Groves of round trees (species of `TREES.atlas`), with open country in between. */
   groves: { every: [55, 130] as [number, number], off: [13, 48] as [number, number], trees: [3, 8] as [number, number], radius: 9, species: [4, 4, 4, 9, 9, 2] },
   /** Wooden poles on one side of the road, and three cables that sag between them. */

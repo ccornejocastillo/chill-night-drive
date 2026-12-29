@@ -95,29 +95,46 @@ export const patches = (x: number, z: number) =>
   0.5 + 0.25 * (Math.sin(x * 0.071 + 1.7 * Math.sin(z * 0.043)) + Math.sin(z * 0.089 + 1.3 * Math.sin(x * 0.057)));
 
 /** The city's stretches of country road. */
-export function countryRoads(city: Pick<CityData, 'roads' | 'streetNames' | 'districts'>): Stretch[] {
+function countryRoads(city: Pick<CityData, 'roads' | 'streetNames' | 'districts'>): Stretch[] {
   const districts = (city.districts ?? []).map((d) => d[1]);
   return city.roads.filter((r) => COUNTRY.roads.includes(city.streetNames[r[2]])).flatMap((r) => countryStretches(r, districts));
 }
 
-/** How much the land at (x, z) is meadow, 0…1: all of it by the road, none from `COUNTRY.meadow.reach` m on, in patches. */
-export function meadow(stretches: Stretch[]): (x: number, z: number) => number {
-  const { reach } = COUNTRY.meadow;
-  const cell = reach;
-  const grid = new Map<string, Station[]>();
-  const key = (x: number, z: number) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
-  for (const { at } of stretches)
-    for (let i = 0; i < at.length; i += 5) {
-      const k = key(at[i].x, at[i].z);
-      const list = grid.get(k);
-      if (list) list.push(at[i]);
-      else grid.set(k, [at[i]]);
-    }
+/** How much (x, z) is open country, 0…1: none of it in a district or on a beach, all of it from `COUNTRY.field.fade` m past them on. */
+export function openCountry(city: Pick<CityData, 'districts' | 'parks' | 'beach'>): (x: number, z: number) => number {
+  const { fade, park } = COUNTRY.field;
+  const area = (f: Flat) => Math.abs(f.reduce((sum, v, i) => (i % 2 ? sum : sum + v * f[(i + 3) % f.length] - f[(i + 2) % f.length] * f[i + 1]), 0)) / 2;
+  const closed = [
+    ...(city.districts ?? []).map((d) => ({ f: d[1], margin: 0 })),
+    ...city.beach.map((f) => ({ f, margin: 4 })),
+    ...city.parks.map(([, f]) => ({ f, margin: 0 })).filter(({ f }) => area(f) < park),
+  ].map(({ f, margin }) => {
+    const [xs, zs] = [f.filter((_, i) => i % 2 === 0), f.filter((_, i) => i % 2)];
+    return { f, margin, x0: Math.min(...xs) - fade, x1: Math.max(...xs) + fade, z0: Math.min(...zs) - fade, z1: Math.max(...zs) + fade };
+  });
   return (x, z) => {
-    let d = reach;
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of grid.get(key(x + i * cell, z + j * cell)) ?? []) d = Math.min(d, Math.hypot(p.x - x, p.z - z));
-    return (1 - d / reach) ** 0.7 * (0.65 + 0.35 * patches(x, z));
+    let open = 1;
+    for (const c of closed) {
+      if (x < c.x0 || x > c.x1 || z < c.z0 || z > c.z1) continue;
+      open = Math.min(open, Math.max(0, toRing(x, z, c.f) - c.margin) / fade);
+    }
+    return Math.min(1, open);
   };
+}
+
+/** The plants of the tile (`i`, `j`) of open country, always the same ones. `open`, 0…1: how much of it is country. */
+export function fieldPlants(i: number, j: number, open: (x: number, z: number) => number, blocked: (x: number, z: number) => boolean): { grass: Plant[]; bushes: Plant[] } {
+  const { tile, density, bushes, height } = COUNTRY.field;
+  const random = seeded((Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0);
+  const out: { grass: Plant[]; bushes: Plant[] } = { grass: [], bushes: [] };
+  for (let n = Math.round(density * tile * tile); n > 0; n--) {
+    const [x, z, keep, h, pick, kind] = [(i + random()) * tile, (j + random()) * tile, random(), random(), random(), random()];
+    const thick = patches(x, z);
+    if (keep > (0.35 + 0.65 * thick) * open(x, z) || blocked(x, z)) continue;
+    if (kind < bushes) out.bushes.push({ x, z, h: COUNTRY.bushes.height[0] + h * (COUNTRY.bushes.height[1] - COUNTRY.bushes.height[0]), pick });
+    else out.grass.push({ x, z, h: (height[0] + h * (height[1] - height[0])) * (0.75 + 0.5 * thick), pick });
+  }
+  return out;
 }
 
 /** `blocked`: where nothing may stand (a carriageway, water, a building). */

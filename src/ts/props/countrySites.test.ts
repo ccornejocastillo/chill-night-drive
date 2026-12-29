@@ -3,7 +3,7 @@ import lowlight from '../../../data/lowlight/city.json';
 import { COUNTRY } from '../config';
 import { RoadFinder } from '../drive/roads';
 import type { CityData, Road } from '../types';
-import { countrySites, countryStretches, meadow } from './countrySites';
+import { countrySites, countryStretches, fieldPlants, openCountry } from './countrySites';
 
 const city = lowlight as unknown as CityData;
 const finder = new RoadFinder(city.roads);
@@ -43,9 +43,22 @@ test('cables join poles one span apart', () => {
   expect(sites.poles.filter((p) => p.joined).length).toBeGreaterThan(20);
 });
 
-test('the land is meadow by the road and dark ground far from it', () => {
-  const green = meadow(sites.stretches);
-  const p = sites.stretches[0].at[200];
-  expect(green(p.x, p.z)).toBeGreaterThan(0.6);
-  expect(green(p.x + 3000, p.z)).toBe(0);
+test('the open country starts past the districts', () => {
+  const open = openCountry({ districts: [['Town', [0, 0, 100, 0, 100, 100, 0, 100]]], parks: [], beach: [] });
+  expect(open(50, 50)).toBe(0);
+  expect(open(100 + COUNTRY.field.fade / 2, 50)).toBeCloseTo(0.5);
+  expect(open(400, 50)).toBe(1);
+});
+
+test('a tile of field always gets the same plants, inside it and off what is taken', () => {
+  const { tile } = COUNTRY.field;
+  const { grass, bushes } = fieldPlants(-3, 7, () => 1, (x) => x > -2.5 * tile);
+  expect(grass.length).toBeGreaterThan(100);
+  expect(bushes.length).toBeGreaterThan(0);
+  for (const p of [...grass, ...bushes]) {
+    expect(p.x >= -3 * tile && p.x <= -2.5 * tile).toBe(true);
+    expect(p.z >= 7 * tile && p.z <= 8 * tile).toBe(true);
+  }
+  expect(fieldPlants(-3, 7, () => 1, (x) => x > -2.5 * tile).grass).toEqual(grass);
+  expect(fieldPlants(-3, 7, () => 0, () => false).grass).toEqual([]);
 });
