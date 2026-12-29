@@ -186,7 +186,9 @@ void main() {
     shine += lamps[i].w * smoothstep(0.93, 0.97, dot(n, normalize(l + eye)));
   }
   float rim = smoothstep(0.62, 0.8, 1.0 - max(dot(n, eye), 0.0)) * smoothstep(-0.1, 0.5, n.y);
-  gl_FragColor = vec4(vColor * light + vColor * rim * vec3(0.16, 0.24, 0.36) + vec3(0.75, 0.85, 1.0) * shine * (0.08 + 0.5 * max(vColor.r, max(vColor.g, vColor.b))), 1.0);
+  // metal shines; leather and cloth hardly do
+  float pale = max(vColor.r, max(vColor.g, vColor.b));
+  gl_FragColor = vec4(vColor * light + vColor * rim * vec3(0.16, 0.24, 0.36) + vec3(0.75, 0.85, 1.0) * shine * (0.01 + 1.1 * pale * pale), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,

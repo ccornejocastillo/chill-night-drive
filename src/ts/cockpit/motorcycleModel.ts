@@ -11,8 +11,8 @@ const DARK = 0x1d222b;
 const BLACK = 0x12151b;
 const NAVY = 0x17212f;
 const RED = 0x86242d;
-const GLOVE = 0x4a2a22;
-const GLOVE_DARK = 0x2e1a17;
+const GLOVE = 0x3e2620;
+const GLOVE_DARK = 0x271715;
 const JACKET = 0x23262d;
 const RUBBER = 0x15171c;
 
@@ -57,15 +57,11 @@ function hand(s: Shape, m: THREE.Matrix4) {
   // the fingers wrap the grip from above and ahead
   for (let i = 0; i < 4; i++) {
     const z = gz + (i - 1.5) * 0.0235;
-    const thick = [0.0118, 0.0128, 0.0125, 0.0112][i];
-    add(new THREE.TorusGeometry(0.0275, thick, 10, 18, Math.PI * 1.25), GLOVE, [gx, gy, z], [0, 0, -0.7]);
-    // a padded knuckle on each
-    add(new THREE.SphereGeometry(0.5, 14, 10), GLOVE_DARK, [gx - 0.004, gy + 0.039, z], [0, 0, 0.25], [0.05, 0.02, 0.0225]);
+    const thick = [0.0128, 0.0136, 0.0133, 0.012][i];
+    add(new THREE.TorusGeometry(0.0295, thick, 9, 16, Math.PI * 1.3), GLOVE, [gx, gy, z], [0, 0, -0.75]);
   }
   // the back of the hand, the thumb under the grip, the cuff
-  add(new THREE.SphereGeometry(0.5, 20, 14), GLOVE, [gx - 0.045, gy + 0.018, gz], [0, 0, 0.35], [0.105, 0.05, 0.1]);
-  // ribs across the back, and the padded plate over it
-  for (const [dx, dy] of [[-0.028, 0.0405], [-0.044, 0.038], [-0.06, 0.0325]]) add(new THREE.CapsuleGeometry(0.0055, 0.052, 5, 10), GLOVE_DARK, [gx + dx, gy + dy, gz], [Math.PI / 2, 0, 0]);
+  add(new THREE.SphereGeometry(0.5, 20, 14), GLOVE, [gx - 0.06, gy + 0.012, gz + 0.002], [0, 0, 0.42], [0.1, 0.052, 0.094]);
   add(new THREE.CapsuleGeometry(0.0135, 0.045, 6, 12), GLOVE, [gx - 0.006, gy - 0.016, gz - 0.062], [1.25, 0, 0.5]);
   const wrist = new THREE.Vector3(gx - 0.115, gy - 0.004, gz + 0.012);
   const elbow = new THREE.Vector3(gx - 0.42, gy - 0.2, gz + 0.13);
