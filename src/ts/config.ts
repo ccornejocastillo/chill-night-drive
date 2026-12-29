@@ -180,6 +180,20 @@ export const BUILDINGS = {
   crownColor: 0x6fd8ff,
 };
 
+/**
+ * The houses (city/house.ts, city/houses.ts): how strong their lit windows are, how much of the rest shows
+ * by itself in the dark and in what color, and a porch's light on the ground and on the wall behind it, meters.
+ * What is too small to see from farther (eaves, porches, chimneys) is drawn within `far` m, in tiles of `tile` m.
+ */
+export const HOUSES = {
+  emissive: 1.7,
+  hint: 0.52,
+  night: '#6d86bd',
+  pool: { size: 10, wall: 6, inner: 'rgba(255, 160, 70, 0.34)', innerWall: 'rgba(255, 160, 70, 0.26)', outer: 'rgba(255, 150, 60, 0)' },
+  far: 170,
+  tile: 100,
+};
+
 /** Facades of the neon district's buildings (city/shophouse.ts). Shares are of the buildings, or of their bays, facing a street. */
 export const SHOPHOUSES = {
   /** A front is about this wide, meters: a wall takes as many as fit it. */
@@ -604,8 +618,6 @@ export const COUNTRY = {
   groves: { every: [55, 130] as [number, number], off: [13, 48] as [number, number], trees: [3, 8] as [number, number], radius: 9 },
   /** Wooden poles on one side of the road, `every` m or sooner in a bend (once it has turned `bend` radians), and three cables that sag between them. */
   poles: { every: 40, bend: 0.5, off: 3.4, height: 8.2, thick: 0.13, arm: 1.9, sag: 0.9, wood: 0x5a4534, glow: 0x0d0a08, cable: 0x05070c },
-  /** The houses (city/countryHouses.ts): how strong their lit windows are, how much of the rest shows by itself in the dark and in what color, and the light of a porch on the ground and on the wall behind it, meters. */
-  houses: { emissive: 1.7, hint: 0.52, night: '#6d86bd', pool: { size: 10, wall: 6, inner: 'rgba(255, 160, 70, 0.34)', innerWall: 'rgba(255, 160, 70, 0.26)', outer: 'rgba(255, 150, 60, 0)' } },
   /** What lights the plants: the night, the vehicle's headlights (how strong, and how far they fall off) and the street lamps near them. */
   light: { night: [0.115, 0.155, 0.225] as [number, number, number], head: 0.8, reach: 30, lamp: [0.85, 0.56, 0.27] as [number, number, number], lampRadius: 7 },
 };

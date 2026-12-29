@@ -1,16 +1,15 @@
 import * as THREE from 'three';
-import { COUNTRY, RELIEF } from '../config';
+import { HOUSES, RELIEF } from '../config';
 import { seeded } from '../props/random';
 import { radialTexture } from '../props/textures';
 import { SOFT_CLIP } from '../scene/softClip';
 import type { Building } from '../types';
-import { type Cell, CELLS, countryHouse, type Face, SPAN } from './countryHouse';
+import { type Cell, CELLS, centerOf, type Face, house, SPAN } from './house';
 import { toned } from './relief';
 import type { Terrain } from './terrain';
 import { farCull, tileOf } from './tiles';
 
-// Draws the country houses (docs/design.md §5.3): one atlas painted at load and one mesh per tile, and
-// the light of each porch on the ground in front of it.
+// Draws the houses (docs/design.md §5.2) with one atlas painted at load, and the light of their doors.
 
 /** The atlas: four materials across the top, and eight pictures under them. */
 const [WIDTH, HEIGHT] = [2048, 1024];
@@ -160,10 +159,10 @@ function paintAtlas(): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
   const d = dim.getContext('2d')!;
   d.drawImage(base, 0, 0);
   d.globalCompositeOperation = 'multiply';
-  d.fillStyle = COUNTRY.houses.night;
+  d.fillStyle = HOUSES.night;
   d.fillRect(0, 0, WIDTH, HEIGHT);
   e.globalCompositeOperation = 'lighter';
-  e.globalAlpha = COUNTRY.houses.hint;
+  e.globalAlpha = HOUSES.hint;
   e.drawImage(dim, 0, 0);
   const texture = (c: HTMLCanvasElement) => {
     const t = new THREE.CanvasTexture(c);
@@ -184,42 +183,91 @@ function uvs({ cell, uv }: Face): [number, number][] {
   return [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
 }
 
-/** The country houses among `houses`, one mesh per tile, and the light of their porches. `toRoad`: how far a point is from the nearest street. */
-export function createCountryHouses(houses: Building[], terrain: Terrain, toRoad: (x: number, z: number) => number): THREE.Group {
+/** Quads of the houses of a tile, packed small: there are some two hundred thousand of them. */
+class Quads {
+  private readonly position: number[] = [];
+  private readonly normal: number[] = [];
+  private readonly uv: number[] = [];
+  private readonly color: number[] = [];
+
+  add(f: Face) {
+    const [a, b, c, d] = f.at;
+    // by the diagonals, which also works for a gable, whose two upper corners are one
+    const [u, v] = [c.map((k, i) => k - a[i]), d.map((k, i) => k - b[i])];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const l = Math.hypot(...n) || 1;
+    const at = uvs(f);
+    for (let i = 0; i < 4; i++) {
+      this.position.push(...f.at[i]);
+      this.normal.push(...n.map((k) => Math.round((k / l) * 127)));
+      this.uv.push(...at[i].map((k) => Math.round(k * 65535)));
+      // (half of what they are: a light coat is over 1)
+      this.color.push(...f.tint.map((k) => Math.min(255, Math.round(k * 127))));
+    }
+  }
+
+  geometry(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.position, 3));
+    g.setAttribute('normal', new THREE.Int8BufferAttribute(this.normal, 3, true));
+    g.setAttribute('uv', new THREE.Uint16BufferAttribute(this.uv, 2, true));
+    g.setAttribute('color', new THREE.Uint8BufferAttribute(this.color, 3, true));
+    g.setIndex(Array.from({ length: this.position.length / 12 }, (_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)).flat());
+    return g;
+  }
+}
+
+/** Triangles of light, with where each corner is on the picture of a glow. */
+interface Sheet {
+  position: number[];
+  uv: number[];
+}
+
+/** What of a map is under a key, made the first time. */
+function under<T>(map: Map<string, T>, key: string, make: () => T): T {
+  let it = map.get(key);
+  if (!it) map.set(key, (it = make()));
+  return it;
+}
+
+/**
+ * The `houses`, some of them of the `country`: per tile, one mesh of what shows from afar and, in smaller
+ * tiles, one of the rest; and the light of their doors. `toStreet`: how far a point is from the nearest street.
+ */
+export function createHouses(houses: Building[], country: (b: Building) => boolean, terrain: Terrain, toStreet: (x: number, z: number) => number): THREE.Group {
   const group = new THREE.Group();
-  const { emissive, pool } = COUNTRY.houses;
+  const { emissive, pool, far, tile: small } = HOUSES;
   const { map, glow } = paintAtlas();
-  const material = new THREE.MeshLambertMaterial({ map, vertexColors: true, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: emissive });
+  const material = new THREE.MeshLambertMaterial({ map, color: new THREE.Color(2, 2, 2), vertexColors: true, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: emissive });
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${SOFT_CLIP}`)
+      // the walls' coat of paint is on what they show by themselves too (the panes have none: they are at 1)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb * 2.0;')
       .replace('#include <opaque_fragment>', 'outgoingLight = softClip(outgoingLight);\n#include <opaque_fragment>');
   };
-  const tiles = new Map<string, { position: number[]; uv: number[]; color: number[] }>();
-  type Sheet = { position: number[]; uv: number[] };
-  const pools: Sheet = { position: [], uv: [] };
-  const walls: Sheet = { position: [], uv: [] };
+  const whole = new Map<string, Quads>();
+  const fine = new Map<string, Quads>();
+  const lawns = new Map<string, Sheet>();
+  const walls = new Map<string, Sheet>();
+  const sheet = (): Sheet => ({ position: [], uv: [] });
   const ground = (x: number, z: number) => terrain.height(x, z);
   for (const b of houses) {
-    const [x, z] = [b[1][0], b[1][1]];
-    const { faces, light } = countryHouse(b, ground, toRoad, seeded((Math.imul(Math.round(x * 10), 73856093) ^ Math.imul(Math.round(z * 10), 19349663)) >>> 0));
-    const k = tileOf(x, z);
-    let tile = tiles.get(k);
-    if (!tile) tiles.set(k, (tile = { position: [], uv: [], color: [] }));
-    for (const f of faces) {
-      const at = uvs(f);
-      for (const i of [0, 1, 2, 0, 2, 3]) {
-        tile.position.push(...f.at[i]);
-        tile.uv.push(...at[i]);
-        tile.color.push(f.tint, f.tint, f.tint);
-      }
-    }
+    const [x, z] = centerOf(b[1]);
+    const rural = country(b);
+    const { faces, light } = house(b, rural, ground, toStreet, seeded((Math.imul(Math.round(x * 10), 73856093) ^ Math.imul(Math.round(z * 10), 19349663)) >>> 0));
+    const [big, near] = [under(whole, tileOf(x, z), () => new Quads()), under(fine, tileOf(x, z, small), () => new Quads())];
+    for (const f of faces) (f.fine ? near : big).add(f);
     if (!light) continue;
+    const wall = under(walls, tileOf(x, z), sheet);
     for (const i of [0, 1, 2, 0, 2, 3]) {
-      walls.position.push(...light.wall[i]);
-      walls.uv.push(...light.from[i].map((d) => 0.5 + d / pool.wall));
+      wall.position.push(...light.wall[i]);
+      wall.uv.push(...light.from[i].map((d) => 0.5 + d / pool.wall));
     }
+    // in town the street's own lights take over at the step
+    if (!rural) continue;
     // on the ground, following it
+    const lawn = under(lawns, tileOf(x, z), sheet);
     const N = 4;
     const at = (i: number, j: number): [number, number, number] => {
       const [px, pz] = [light.x + (i / N - 0.5) * pool.size, light.z + (j / N - 0.5) * pool.size];
@@ -228,32 +276,25 @@ export function createCountryHouses(houses: Building[], terrain: Terrain, toRoad
     for (let i = 0; i < N; i++)
       for (let j = 0; j < N; j++)
         for (const [p, q] of [[i, j], [i, j + 1], [i + 1, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) {
-          pools.position.push(...at(p, q));
-          pools.uv.push(p / N, q / N);
+          lawn.position.push(...at(p, q));
+          lawn.uv.push(p / N, q / N);
         }
   }
-  for (const { position, uv, color } of tiles.values()) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
-    g.computeVertexNormals();
-    const mesh = new THREE.Mesh(g, material);
-    farCull.add(mesh);
+  const add = (g: THREE.BufferGeometry, m: THREE.Material, reach?: number) => {
+    const mesh = new THREE.Mesh(g, m);
+    farCull.add(mesh, reach);
     group.add(mesh);
-  }
-  const sheet = ({ position, uv }: Sheet, inner: string) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    // (a hair nearer than what it lies on, however far away)
-    const light = new THREE.MeshBasicMaterial({ map: radialTexture([[0, inner], [1, pool.outer]]), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    return new THREE.Mesh(g, light);
   };
-  if (pools.position.length) {
-    const lawn = sheet(pools, pool.inner);
-    toned(lawn.material, RELIEF.pools);
-    group.add(lawn, sheet(walls, pool.innerWall));
-  }
+  for (const q of whole.values()) add(q.geometry(), material);
+  for (const q of fine.values()) add(q.geometry(), material, far);
+  // (a hair nearer than what it lies on, however far away)
+  const shine = (inner: string) => new THREE.MeshBasicMaterial({ map: radialTexture([[0, inner], [1, pool.outer]]), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  for (const [sheets, m] of [[lawns, toned(shine(pool.inner), RELIEF.pools)], [walls, shine(pool.innerWall)]] as const)
+    for (const { position, uv } of sheets.values()) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      add(g, m);
+    }
   return group;
 }
