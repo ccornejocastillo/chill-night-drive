@@ -1,8 +1,9 @@
 import { BIGMAP } from '../config';
 import { type CityData, ELEVATED, type Place } from '../types';
+import { avenues, type Box, type Letter, letters } from './avenueNames';
 
 // The big map (docs/design.md §5.7): the whole city, north up, with its districts, coves and
-// landmarks named and the car on it. Click a name, or any street, to travel there (fast travel).
+// landmarks named, its main avenues too, and the car on it. Click a name, or any street, to travel there (fast travel).
 
 /** A point on a street to travel to, with the street's direction there. */
 export interface Stop {
@@ -39,6 +40,8 @@ export function nearestStreet(city: Pick<CityData, 'roads'>, x: number, z: numbe
   return best;
 }
 
+const font = (weight: number, size: number) => `${weight} ${size}px "Space Grotesk", sans-serif`;
+
 export class BigMap {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -51,6 +54,9 @@ export class BigMap {
   private oz = 0;
   private car = { x: 0, z: 0, heading: 0 };
   private hover: Place | null = null;
+  private readonly avenues: ReturnType<typeof avenues>;
+  /** The avenues' names, as they fit in the window: each letter and where it goes. */
+  private streetNames: { name: string; at: Letter[] }[] = [];
   /** Called with where to travel; the map closes. */
   onTravel: (stop: Stop) => void = () => {};
   /** Called when the map closes (by travel or not). */
@@ -68,6 +74,7 @@ export class BigMap {
     this.ctx = ctx;
     this.hint = hint;
     this.places = city.places ?? [];
+    this.avenues = avenues(city);
     let [minX, maxX, minZ, maxZ] = [Infinity, -Infinity, Infinity, -Infinity];
     for (const [, f] of city.roads)
       for (let i = 0; i + 1 < f.length; i += 2) {
@@ -130,7 +137,27 @@ export class BigMap {
     this.scale = Math.min((w - 2 * pad) / (b.maxX - b.minX), (h - 2 * pad - 30) / (b.maxZ - b.minZ));
     this.ox = (w - (b.maxX - b.minX) * this.scale) / 2 - b.minX * this.scale;
     this.oz = (h - (b.maxZ - b.minZ) * this.scale) / 2 - b.minZ * this.scale;
+    this.nameAvenues();
     this.draw();
+  }
+
+  /** Finds room for the avenues' names, clear of the places' and of each other. */
+  private nameAvenues() {
+    const { ctx } = this;
+    const { size, spacing } = BIGMAP.avenues;
+    const taken: Box[] = [];
+    ctx.font = font(700, 12);
+    for (const [name, x, z, kind] of this.places)
+      if (kind !== 'beach') taken.push({ x: this.sx(x), y: this.sz(z) - (kind === 'cove' ? 7 : 0), w: ctx.measureText(name).width / 2 + 4, h: kind === 'cove' ? 14 : 8 });
+    ctx.font = font(500, size);
+    this.streetNames = [];
+    for (const { name, line } of this.avenues) {
+      const onScreen = line.map((v, i) => (i % 2 ? this.sz(v) : this.sx(v)));
+      const at = letters(onScreen, [...name].map((l) => ctx.measureText(l).width + spacing), size, taken);
+      if (!at) continue;
+      this.streetNames.push({ name, at });
+      for (const { x, y } of at) taken.push({ x, y, w: size / 2, h: size / 2 });
+    }
   }
 
   private sx = (x: number) => x * this.scale + this.ox;
@@ -199,9 +226,31 @@ export class BigMap {
       this.path(f, false);
       ctx.stroke();
     }
-    // names
+    // the avenues' names, along them, each on a break in its line
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.font = font(500, BIGMAP.avenues.size);
+    for (const { name, at } of this.streetNames) {
+      ctx.strokeStyle = c.land;
+      ctx.lineWidth = BIGMAP.avenues.size + 1;
+      ctx.lineCap = 'butt';
+      ctx.beginPath();
+      const [first, last] = [at[0], at[at.length - 1]];
+      const past = BIGMAP.avenues.size * 0.8;
+      ctx.moveTo(first.x - Math.cos(first.angle) * past, first.y - Math.sin(first.angle) * past);
+      for (const { x, y } of at) ctx.lineTo(x, y);
+      ctx.lineTo(last.x + Math.cos(last.angle) * past, last.y + Math.sin(last.angle) * past);
+      ctx.stroke();
+      ctx.fillStyle = c.avenue;
+      [...name].forEach((letter, k) => {
+        ctx.save();
+        ctx.translate(at[k].x, at[k].y);
+        ctx.rotate(at[k].angle);
+        ctx.fillText(letter, 0, 0);
+        ctx.restore();
+      });
+    }
+    // the places' names
     for (const p of this.places) {
       const [name, x, z, kind] = p;
       if (kind === 'beach') continue;
@@ -214,7 +263,7 @@ export class BigMap {
         ctx.arc(px, pz, hot ? 6 : 4, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.font = `${kind === 'district' ? 700 : 600} ${hot ? 15 : 12}px "Space Grotesk", sans-serif`;
+      ctx.font = font(kind === 'district' ? 700 : 600, hot ? 15 : 12);
       ctx.lineWidth = 3;
       ctx.strokeStyle = c.halo;
       const ty = kind === 'cove' ? pz - 13 : pz;
