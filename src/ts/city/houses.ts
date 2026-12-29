@@ -173,8 +173,12 @@ function paintAtlas(): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
   return { map: texture(base), glow: texture(light) };
 }
 
+let painted: ReturnType<typeof paintAtlas> | null = null;
+/** The atlas, painted the first time it is asked for. */
+export const houseAtlas = () => (painted ??= paintAtlas());
+
 /** Texture coordinates of a face's four corners. */
-function uvs({ cell, uv }: Face): [number, number][] {
+export function uvs({ cell, uv }: Pick<Face, 'cell' | 'uv'>): [number, number][] {
   const { x, y, size } = cellAt(cell);
   // in from the edge, so the picture next to it does not bleed in from far away (the materials run on past it)
   const pad = cell === 'lantern' || cell === 'wood' ? size * 0.3 : size === 512 ? 24 : 3;
@@ -184,7 +188,7 @@ function uvs({ cell, uv }: Face): [number, number][] {
 }
 
 /** Quads of the houses of a tile, packed small: there are some two hundred thousand of them. */
-class Quads {
+export class Quads {
   private readonly position: number[] = [];
   private readonly normal: number[] = [];
   private readonly uv: number[] = [];
@@ -217,6 +221,20 @@ class Quads {
   }
 }
 
+/** What the houses are made of: the atlas, lit by the night, with the panes that shine. */
+export function houseMaterial(): THREE.MeshLambertMaterial {
+  const { map, glow } = houseAtlas();
+  const material = new THREE.MeshLambertMaterial({ map, color: new THREE.Color(2, 2, 2), vertexColors: true, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: HOUSES.emissive });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${SOFT_CLIP}`)
+      // the walls' coat of paint is on what they show by themselves too (the panes have none: they are at 1)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb * 2.0;')
+      .replace('#include <opaque_fragment>', 'outgoingLight = softClip(outgoingLight);\n#include <opaque_fragment>');
+  };
+  return material;
+}
+
 /** Triangles of light, with where each corner is on the picture of a glow. */
 interface Sheet {
   position: number[];
@@ -236,16 +254,8 @@ function under<T>(map: Map<string, T>, key: string, make: () => T): T {
  */
 export function createHouses(houses: Building[], country: (b: Building) => boolean, terrain: Terrain, toStreet: (x: number, z: number) => number): THREE.Group {
   const group = new THREE.Group();
-  const { emissive, pool, far, tile: small } = HOUSES;
-  const { map, glow } = paintAtlas();
-  const material = new THREE.MeshLambertMaterial({ map, color: new THREE.Color(2, 2, 2), vertexColors: true, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: emissive });
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${SOFT_CLIP}`)
-      // the walls' coat of paint is on what they show by themselves too (the panes have none: they are at 1)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb * 2.0;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = softClip(outgoingLight);\n#include <opaque_fragment>');
-  };
+  const { pool, far, tile: small } = HOUSES;
+  const material = houseMaterial();
   const whole = new Map<string, Quads>();
   const fine = new Map<string, Quads>();
   const lawns = new Map<string, Sheet>();

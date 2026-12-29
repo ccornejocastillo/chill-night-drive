@@ -194,6 +194,29 @@ export const HOUSES = {
   tile: 100,
 };
 
+/**
+ * The player's garage, where the game starts (props/garageSite.ts, props/garage.ts), meters: beside `street`,
+ * on the side of the point `near`, its door to the road over a slab `apron` m long. The vehicle stands `inside`
+ * m behind the door, `bay` m to one side; a car under a cover fills the other. The land across the road is kept
+ * free of trees for `view` m. `lamp` is the color of the light inside: rosier than it looks, as the grading
+ * turns everything from orange to yellow cyan.
+ */
+export const GARAGE = {
+  street: 'River Road',
+  near: [1001, 1330] as [number, number],
+  width: 9.4,
+  depth: 10,
+  height: 3.15,
+  wall: 0.16,
+  door: 7.6,
+  lintel: 2.7,
+  apron: 6,
+  inside: 6.5,
+  bay: 1.95,
+  view: 160,
+  lamp: [1, 0.66, 0.77] as [number, number, number],
+};
+
 /** Facades of the neon district's buildings (city/shophouse.ts). Shares are of the buildings, or of their bays, facing a street. */
 export const SHOPHOUSES = {
   /** A front is about this wide, meters: a wall takes as many as fit it. */
