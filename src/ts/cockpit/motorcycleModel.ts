@@ -71,14 +71,14 @@ function bars(): Shape {
   plate.absarc(0.115, 0.022, 0.036, Math.PI / 2, -Math.PI / 2 + 0.4, true);
   plate.lineTo(0.05, -0.02);
   plate.quadraticCurveTo(0, -0.05, -0.05, -0.02);
-  const yoke = new THREE.ExtrudeGeometry(plate, { depth: 0.02, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 14 });
+  const yoke = new THREE.ExtrudeGeometry(plate, { depth: 0.02, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 9 });
   // the plate's own plane (its x across the bike, its y ahead) laid flat
   s.add(yoke, STEEL, new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)).setPosition(HEAD[0], HEAD[1], 0));
   s.rod([0.852, 0.99, 0], [0.852, 1.004, 0], 0.03, 0.03, DARK, 24);
   s.rod([0.852, 0.998, 0], [0.852, 1.018, 0], 0.022, 0.02, STEEL, 6);
   // the bar: low, straight in the middle, swept back to the grips
   const [gx, gy, gz] = GRIP;
-  s.pipe([[gx - 0.012, gy, -gz - 0.07], [gx + 0.012, gy, -gz + 0.09], [0.835, 1.052, -0.15], [0.865, 1.045, -0.07], [0.865, 1.045, 0.07], [0.835, 1.052, 0.15], [gx + 0.012, gy, gz - 0.09], [gx - 0.012, gy, gz + 0.07]], 0.0125, DARK, 60, 14);
+  s.pipe([[gx - 0.012, gy, -gz - 0.07], [gx + 0.012, gy, -gz + 0.09], [0.835, 1.052, -0.15], [0.865, 1.045, -0.07], [0.865, 1.045, 0.07], [0.835, 1.052, 0.15], [gx + 0.012, gy, gz - 0.09], [gx - 0.012, gy, gz + 0.07]], 0.0125, DARK, 36, 10);
   for (const m of [new THREE.Matrix4(), mirrored]) {
     const one = new Shape();
     // a leg of the fork and its cap, a riser and its clamp
@@ -89,19 +89,19 @@ function bars(): Shape {
     one.rod([0.865, 1.045, 0.031], [0.865, 1.045, 0.061], 0.0215, 0.0215, STEEL, 22);
     one.rod([0.852, 1.064, 0.046], [0.85, 1.07, 0.046], 0.0055, 0.0055, DARK, 10);
     // grip and end, switches, lever and its perch
-    one.rod([gx + 0.004, gy, gz - 0.07], [gx - 0.01, gy, gz + 0.07], 0.0175, 0.0175, RUBBER, 16);
+    one.rod([gx + 0.004, gy, gz - 0.07], [gx - 0.01, gy, gz + 0.07], 0.0175, 0.0175, RUBBER, 12);
     one.rod([gx - 0.01, gy, gz + 0.068], [gx - 0.012, gy, gz + 0.09], 0.016, 0.013, DARK, 16);
     one.box([gx + 0.02, gy + 0.002, gz - 0.1], [0.045, 0.04, 0.042], BLACK, [0, 0.12, 0]);
     one.box([gx - 0.006, gy + 0.01, gz - 0.1], [0.008, 0.014, 0.018], RED, [0, 0.12, 0]);
     one.rod([gx + 0.03, gy + 0.004, gz - 0.135], [gx + 0.032, gy + 0.004, gz - 0.16], 0.018, 0.018, BLACK, 16);
-    one.pipe([[gx + 0.05, gy + 0.004, gz - 0.14], [gx + 0.075, gy, gz - 0.09], [gx + 0.08, gy - 0.004, gz], [gx + 0.066, gy - 0.006, gz + 0.085]], 0.0055, STEEL, 24, 8);
+    one.pipe([[gx + 0.05, gy + 0.004, gz - 0.14], [gx + 0.075, gy, gz - 0.09], [gx + 0.08, gy - 0.004, gz], [gx + 0.066, gy - 0.006, gz + 0.085]], 0.0055, STEEL, 12, 6);
     one.egg([gx + 0.065, gy - 0.006, gz + 0.09], [0.017, 0.017, 0.017], STEEL);
     // the mirror's stem and shell
-    one.pipe([[gx - 0.012, gy, gz + 0.085], [gx + 0.0, gy + 0.01, gz + 0.118], [gx + 0.02, gy + 0.045, gz + 0.13]], 0.006, DARK, 16, 8);
+    one.pipe([[gx - 0.012, gy, gz + 0.085], [gx + 0.0, gy + 0.01, gz + 0.118], [gx + 0.02, gy + 0.045, gz + 0.13]], 0.006, DARK, 9, 7);
     const glass = new THREE.Vector3(gx + 0.0145, gy + 0.0985, gz + 0.1268);
-    one.rod(glass.clone().addScaledVector(FACING, -0.018).toArray(), glass.clone().addScaledVector(FACING, -0.002).toArray(), 0.048, 0.059, BLACK, 36);
+    one.rod(glass.clone().addScaledVector(FACING, -0.018).toArray(), glass.clone().addScaledVector(FACING, -0.002).toArray(), 0.048, 0.059, BLACK, 28);
     // a cable to behind the clock
-    one.pipe([[gx + 0.05, gy + 0.005, gz - 0.16], [0.85, 1.09, 0.15], [0.95, 1.05, 0.07], [0.97, 0.95, 0.03]], 0.0045, BLACK, 26, 7);
+    one.pipe([[gx + 0.05, gy + 0.005, gz - 0.16], [0.85, 1.09, 0.15], [0.95, 1.05, 0.07], [0.97, 0.95, 0.03]], 0.0045, BLACK, 18, 5);
     hand(one);
     one.copyInto(s, m);
   }
@@ -113,7 +113,7 @@ function bars(): Shape {
   const back = c.clone().addScaledVector(n, -0.05);
   s.rod([0.93, 0.99, 0], back.clone().addScaledVector(n, 0.01).toArray(), 0.022, 0.022, BLACK);
   s.rod(back.toArray(), c.clone().addScaledVector(n, -0.002).toArray(), 0.066, CLOCK_R + 0.004, BLACK, 40);
-  s.add(new THREE.TorusGeometry(CLOCK_R + 0.002, 0.0055, 10, 48), STEEL, new THREE.Matrix4().compose(c, AT_RIDER, new THREE.Vector3(1, 1, 1)));
+  s.add(new THREE.TorusGeometry(CLOCK_R + 0.002, 0.0055, 7, 40), STEEL, new THREE.Matrix4().compose(c, AT_RIDER, new THREE.Vector3(1, 1, 1)));
   s.egg([1.17, 0.95, 0], [0.17, 0.19, 0.19], BLACK);
   return s;
 }

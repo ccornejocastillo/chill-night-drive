@@ -29,9 +29,11 @@ type Outline = [number, number][];
 /** A box of the drawing with rounded corners, as an outline. */
 function box(x0: number, y0: number, x1: number, y1: number, r = 6): Outline {
   const out: Outline = [];
+  // small corners are bent once, large ones three times
+  const bends = r > 6 ? 3 : 1;
   for (const [cx, cy, a] of [[x1 - r, y0 + r, -90], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, 90], [x0 + r, y0 + r, 180]])
-    for (let k = 0; k <= 4; k++) {
-      const t = ((a + k * 22.5) * Math.PI) / 180;
+    for (let k = 0; k <= bends; k++) {
+      const t = ((a + (k * 90) / bends) * Math.PI) / 180;
       out.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]);
     }
   return out;
@@ -169,7 +171,7 @@ const RIM = 0.183;
 function wheel(): Shape {
   const s = new Shape();
   const R = RIM;
-  s.add(new THREE.TorusGeometry(R, 0.0135, 12, 64), WHEEL);
+  s.add(new THREE.TorusGeometry(R, 0.0135, 10, 48), WHEEL);
   for (const [a, w] of [[8, 0.04], [172, 0.04], [-52, 0.036], [-128, 0.036]]) {
     const t = (a * Math.PI) / 180;
     s.add(new THREE.BoxGeometry(R - 0.04, w, 0.014), WHEEL, new THREE.Matrix4().makeRotationZ(t).multiply(new THREE.Matrix4().makeTranslation(0.02 + R / 2, 0, -0.008)));

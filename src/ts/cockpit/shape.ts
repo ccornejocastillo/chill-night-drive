@@ -30,7 +30,7 @@ export class Shape {
   }
 
   /** A round bar from `a` to `b`, `ra` and `rb` thick at each end. */
-  rod(a: V3, b: V3, ra: number, rb: number, color: number, sides = 14): this {
+  rod(a: V3, b: V3, ra: number, rb: number, color: number, sides = Math.max(ra, rb) < 0.02 ? 9 : 14): this {
     const [p, q] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
     const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize());
     return this.add(new THREE.CylinderGeometry(rb, ra, p.distanceTo(q), sides), color, new THREE.Matrix4().compose(p.lerp(q, 0.5), turn, new THREE.Vector3(1, 1, 1)));
@@ -46,9 +46,10 @@ export class Shape {
     return this.add(new THREE.BoxGeometry(...size), color, place(at, turn));
   }
 
-  /** An egg: a ball `size` across on each axis. */
+  /** An egg: a ball `size` across on each axis; the small ones have fewer faces. */
   egg(at: V3, size: V3, color: number, turn: V3 = [0, 0, 0]): this {
-    return this.add(new THREE.SphereGeometry(0.5, 20, 14), color, place(at, turn, size));
+    const small = Math.max(...size) < 0.05;
+    return this.add(new THREE.SphereGeometry(0.5, small ? 10 : 16, small ? 7 : 10), color, place(at, turn, size));
   }
 
   /**
