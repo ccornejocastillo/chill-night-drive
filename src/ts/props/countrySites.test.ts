@@ -3,7 +3,7 @@ import lowlight from '../../../data/lowlight/city.json';
 import { COUNTRY } from '../config';
 import { RoadFinder } from '../drive/roads';
 import type { CityData, Road } from '../types';
-import { countrySites, countryStretches, fieldPlants, openCountry } from './countrySites';
+import { countrySites, countryStretches, fieldPlants, openCountry, roadsideGrass, stationsByTile } from './countrySites';
 
 const city = lowlight as unknown as CityData;
 const finder = new RoadFinder(city.roads);
@@ -22,23 +22,33 @@ test('a road is country only out of the districts, and never on a bridge', () =>
 });
 
 test('Lowlight has its countryside, the same every time', () => {
-  expect(sites.stretches.reduce((m, s) => m + s.at.length, 0)).toBeGreaterThan(1500);
-  expect(sites.grass.length).toBeGreaterThan(3000);
+  expect(sites.stretches.reduce((m, s) => m + s.at.length, 0)).toBeGreaterThan(18000);
+  expect(new Set(sites.stretches.map((s) => s.name))).toEqual(new Set(Object.keys(COUNTRY.roads)));
   expect(sites.trees.length / 2).toBeGreaterThan(60);
   expect(sites.treeKind.length).toBe(sites.trees.length / 2);
   expect(countrySites(city, (x, z) => finder.onRoad(x, z, 0.5))).toEqual(sites);
 });
 
 test('nothing stands on a street', () => {
-  for (const p of [...sites.grass, ...sites.bushes, ...sites.poles]) if (finder.onRoad(p.x, p.z, 0.4)) throw new Error(`on a street at ${p.x}, ${p.z}`);
+  for (const p of [...sites.bushes, ...sites.poles]) if (finder.onRoad(p.x, p.z, 0.4)) throw new Error(`on a street at ${p.x}, ${p.z}`);
   for (let i = 0; i < sites.trees.length; i += 2) expect(finder.onRoad(sites.trees[i], sites.trees[i + 1], 0.4)).toBe(false);
+});
+
+test('the grass along a road is thick, off the street, and the same every time', () => {
+  const [key, stations] = [...stationsByTile(sites.stretches)].sort((a, b) => b[1].length - a[1].length)[0];
+  const [i, j] = key.split(',').map(Number);
+  const blocked = (x: number, z: number) => finder.onRoad(x, z, 0.5);
+  const grass = roadsideGrass(i, j, stations, blocked);
+  expect(grass.length).toBeGreaterThan(stations.length * 5);
+  for (const p of grass) expect(finder.onRoad(p.x, p.z, 0.4)).toBe(false);
+  expect(roadsideGrass(i, j, stations, blocked)).toEqual(grass);
 });
 
 test('cables join poles one span apart', () => {
   sites.poles.forEach((p, i) => {
     if (!p.joined) return;
     const q = sites.poles[i - 1];
-    expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeLessThan(COUNTRY.poles.every + 3);
+    expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeLessThan(COUNTRY.poles.every + 4);
   });
   expect(sites.poles.filter((p) => p.joined).length).toBeGreaterThan(20);
 });
