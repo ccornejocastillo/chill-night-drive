@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import { HANDLEBARS } from '../config';
-import { dialTexture } from './dials';
+import { type Dial, dialAngle, dialTexture } from './dials';
 import { glove, sleeve, WRIST } from './hands';
 import { MirrorPicture } from './mirrors';
-import { needleAngle } from './handlebars';
 import { lightRide, outlineMaterial, place, Shape, solidMaterial, type V3 } from './shape';
 
 // The motorcycle as the rider sees it, in simple solids (docs/design.md §5.5): a café racer of our own.
@@ -124,6 +123,8 @@ const CLOCK_R = 0.084;
 const FACING = new THREE.Vector3(-0.86, 0.5, 0).normalize();
 const AT_RIDER = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), FACING.clone().cross(new THREE.Vector3(0, 0, 1)), FACING));
 
+const SPEEDO: Dial = { max: HANDLEBARS.speedo.maxKmh, from: HANDLEBARS.speedo.from, to: HANDLEBARS.speedo.to, tick: 10, long: 20, label: 40 };
+
 /** The dim street in the mirrors, behind its lights: the sky, and the road under it. */
 function dimStreet(g: CanvasRenderingContext2D) {
   for (const [y0, y1, top, bottom] of [[0, 57, '#141c30', '#33456a'], [57, 120, '#222c3a', '#151c26']] as const) {
@@ -153,7 +154,7 @@ export class MotorcycleModel {
     this.steering.add(turning);
 
     const at = new THREE.Vector3(...CLOCK);
-    const dial = new THREE.Mesh(new THREE.CircleGeometry(CLOCK_R, 48), new THREE.MeshBasicMaterial({ map: dialTexture({ ...HANDLEBARS.speedo, max: HANDLEBARS.speedo.maxKmh, tick: 10, long: 20, label: 40 }), side: THREE.DoubleSide, fog: false }));
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(CLOCK_R, 48), new THREE.MeshBasicMaterial({ map: dialTexture(SPEEDO), side: THREE.DoubleSide, fog: false }));
     dial.quaternion.copy(AT_RIDER);
     dial.position.copy(at).addScaledVector(FACING, 0.001);
     this.needle = new THREE.Mesh(new THREE.PlaneGeometry(0.0048, 0.062).translate(0, 0.022, 0), new THREE.MeshBasicMaterial({ color: 0xff3420, side: THREE.DoubleSide, fog: false }));
@@ -184,7 +185,7 @@ export class MotorcycleModel {
     // a touch nearer the eyes than it would be, so its clock can be read
     this.group.position.set(-0.08, 0.05, 0).applyQuaternion(this.group.quaternion).add(FLOOR.set(at.x, floor.y, at.z));
     this.steering.rotation.y = -turn;
-    this.needle.quaternion.copy(AT_RIDER).multiply(SPIN.setFromAxisAngle(AXIS, (-needleAngle(kmh) * Math.PI) / 180));
+    this.needle.quaternion.copy(AT_RIDER).multiply(SPIN.setFromAxisAngle(AXIS, (-dialAngle(SPEEDO, kmh) * Math.PI) / 180));
     this.needle.material.color.setHex(kmh > limitKmh + 1 ? 0xff7a6a : 0xff3420);
     for (const m of this.mirrors) m.update(dt, kmh / 3.6);
     lightRide(at.x, at.z, bulbs);

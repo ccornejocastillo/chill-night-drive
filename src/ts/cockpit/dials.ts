@@ -21,16 +21,34 @@ export const dialAngle = (d: Pick<Dial, 'max' | 'from' | 'to'>, v: number) => d.
 
 /** A gauge's face: green marks and numbers on black. */
 export function dialTexture(d: Dial): THREE.CanvasTexture {
-  const n = 512;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = n;
+  canvas.width = canvas.height = FACE;
   const g = canvas.getContext('2d')!;
+  paint(g, d);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  // the page's font may still be on its way: the numbers are painted again once it is here
+  void document.fonts.load(font(d)).then(() => {
+    paint(g, d);
+    map.needsUpdate = true;
+  });
+  return map;
+}
+
+/** Pixels across a face's picture. */
+const FACE = 512;
+
+const font = (d: Dial) => `600 ${d.size ?? 50}px 'Space Grotesk', system-ui, sans-serif`;
+
+function paint(g: CanvasRenderingContext2D, d: Dial) {
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = '#0d141a';
-  g.fillRect(0, 0, n, n);
-  g.translate(n / 2, n / 2);
+  g.fillRect(0, 0, FACE, FACE);
+  g.translate(FACE / 2, FACE / 2);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = `600 ${d.size ?? 50}px 'Space Grotesk', system-ui, sans-serif`;
+  g.font = font(d);
   const has = (v: number, every: number) => Math.abs(v / every - Math.round(v / every)) < 1e-6;
   for (let k = 0; k * d.tick <= d.max + 1e-6; k++) {
     const v = k * d.tick;
@@ -49,8 +67,4 @@ export function dialTexture(d: Dial): THREE.CanvasTexture {
       g.fillText(String(v), sin * 146, -cos * 146);
     }
   }
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  return map;
 }

@@ -14,66 +14,6 @@
     <p class="keys"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>WASD</kbd> drive · <kbd>Space</kbd> pause · <kbd>L</kbd> rain · <kbd>N</kbd> map · <kbd>V</kbd> car or motorcycle · <kbd>H</kbd> or tap: show or hide this panel</p>
     <div class="row"><button id="pause" type="button" aria-pressed="false">Pause</button><button id="rain" type="button" aria-pressed="false">Rain</button><button id="openMap" type="button">Map</button><button id="motorcycle" type="button" aria-pressed="false">Motorcycle</button><button id="hide" type="button">Hide</button></div>
   </div>
-  <div id="cockpit" aria-hidden="true">
-    <svg class="cabin" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">
-      <image href="assets/cabin9.webp" x="0" y="0" width="1376" height="768"/>
-      <!-- mirrors: a dark tint and fake receding lights, clipped to the mirror glass (traced from cabin9.webp) -->
-      <clipPath id="rvClip"><path d="M828,117 L1070,117 L1079,126 L1080,171 L1071,180 L827,180 L818,171 L818,126 Z"/></clipPath>
-      <g clip-path="url(#rvClip)">
-        <rect x="814" y="112" width="270" height="72" fill="#0a1226" opacity="0.5"/>
-        <g id="rvLights"></g>
-        <path d="M900,117 L940,117 L893,180 L853,180 Z" fill="#cfe8ff" opacity="0.06"/>
-      </g>
-      <clipPath id="smClip"><path d="M58,377 L176,372 L187,379 L190,440 L181,456 L62,458 L47,448 L43,392 Z"/></clipPath>
-      <g clip-path="url(#smClip)">
-        <rect x="40" y="368" width="154" height="94" fill="#0a1226" opacity="0.45"/>
-        <g id="smLights"></g>
-        <path d="M80,375 L110,373 L92,458 L62,458 Z" fill="#cfe8ff" opacity="0.06"/>
-      </g>
-      <!-- backlit gauges: a soft glow over each dial -->
-      <radialGradient id="dialGlow"><stop offset="0" stop-color="#5dffb0" stop-opacity="0.9"/><stop offset="0.75" stop-color="#5dffb0" stop-opacity="0.45"/><stop offset="1" stop-color="#5dffb0" stop-opacity="0"/></radialGradient>
-      <g style="mix-blend-mode: screen" opacity="0.12">
-        <circle cx="530" cy="495" r="52" fill="url(#dialGlow)"/>
-        <circle cx="661" cy="495" r="52" fill="url(#dialGlow)"/>
-      </g>
-      <!-- gauge needles: vectors, so they stay sharp; the wheel is drawn over them -->
-      <g id="needles" style="filter: drop-shadow(0 0 2px #ff6a3d)" stroke="#ff6a3d" stroke-width="3" stroke-linecap="round">
-        <line id="speedo" x1="530" y1="495" x2="530" y2="459"/>
-        <line id="tacho" x1="661" y1="495" x2="661" y2="459"/>
-        <circle cx="530" cy="495" r="4.5" fill="#1a1f27" stroke="none"/>
-        <circle cx="661" cy="495" r="4.5" fill="#1a1f27" stroke="none"/>
-      </g>
-    </svg>
-    <!-- over the drawing, in its 1376×768 frame (placed by cockpit.ts): the steering wheel, and the
-         street light falling into the cabin. Plain layers the compositor moves, so nothing is redrawn
-         while driving. The wheel is a perfect circle on the column's hub, squashed into the
-         perspective ellipse. The light is a soft spot, weighed by how light each part of the drawing
-         is (a mask made from it at load), so raised, lit edges catch it and recesses stay dark;
-         never on the windows. The wheel, drawn over it, catches the light with a glint of its own
-         that turns with it. -->
-    <div class="frame cabin">
-      <div class="sweep"><div class="spot"></div></div>
-      <div class="wheel"><img src="assets/wheel9.webp" alt="" width="512" height="512"><div class="glint"></div></div>
-    </div>
-    <!-- the motorcycle, in place of the car's cabin (cockpit/handlebars.ts): two drawings, the tank over
-         the handlebars. The whole bike leans on the screen, and the handlebars turn on the steering
-         head; the game draws the clock's numbers and needle and the lights in the mirrors over them.
-         Each drawing has a glint, masked by how light its parts are, for the street lamps' light. -->
-    <div class="frame bike">
-      <div class="lean">
-        <div class="bars">
-          <img src="assets/handlebars.webp" alt="" width="1544" height="756">
-          <div class="glint"></div>
-          <svg class="dial" viewBox="-60 -60 120 120" width="120" height="120"></svg>
-          <div class="needle"></div>
-          <div class="hub"></div>
-          <div class="mirror left"><svg viewBox="0 0 120 120" width="120" height="120"><linearGradient id="bkSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1024"/><stop offset="1" stop-color="#24345c"/></linearGradient><linearGradient id="bkRoad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101828"/><stop offset="1" stop-color="#070b13"/></linearGradient><clipPath id="bkmL"><circle cx="60" cy="60" r="55"/></clipPath><g clip-path="url(#bkmL)"><g class="back"><rect width="120" height="57" fill="url(#bkSky)"/><rect y="57" width="120" height="63" fill="url(#bkRoad)"/></g><g class="lights"></g></g></svg></div>
-          <div class="mirror right"><svg viewBox="0 0 120 120" width="120" height="120"><clipPath id="bkmR"><circle cx="60" cy="60" r="55"/></clipPath><g clip-path="url(#bkmR)"><g class="back"><rect width="120" height="57" fill="url(#bkSky)"/><rect y="57" width="120" height="63" fill="url(#bkRoad)"/></g><g class="lights"></g></g></svg></div>
-        </div>
-        <div class="tank"><img src="assets/tank.webp" alt="" width="900" height="522"><div class="glint"></div></div>
-      </div>
-    </div>
-  </div>
   <div id="grain" class="film" aria-hidden="true" hidden></div>
   <div id="vignette" class="film" aria-hidden="true" hidden></div>
   <div id="fade"></div>

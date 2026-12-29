@@ -12,7 +12,7 @@
 /* only the round map takes a click or a tap: it opens the big map (ui/hud.ts) */
 #minimap .map { position: relative; width: var(--size); height: var(--size); pointer-events: auto; }
 /* on the motorcycle the right hand is in that corner: the map goes to the top */
-#cockpit.riding ~ #minimap { top: max(14px, env(safe-area-inset-top)); bottom: auto; }
+body.riding #minimap { top: max(14px, env(safe-area-inset-top)); bottom: auto; }
 /* on a touchscreen the thumbs hold both bottom corners (steering on the left, the pedals on the
    right), so the map goes to the top right, smaller: about a fifth of the screen's width in
    portrait, a quarter of its height sideways */

@@ -36,7 +36,7 @@ function viewSize() {
 }
 
 /**
- * Frames the camera like the cockpit SVG (`preserveAspectRatio="xMidYMax slice"`): the full view is
+ * Frames the camera: the full view is
  * the FRAME scaled to cover the canvas, and the canvas shows its bottom-center part.
  */
 function frameCamera(camera: THREE.PerspectiveCamera, w: number, h: number) {

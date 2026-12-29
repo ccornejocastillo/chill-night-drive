@@ -101,7 +101,7 @@ export interface Post {
   setSize(width: number, height: number): void;
 }
 
-/** RenderPass → bloom → grading. The cockpit overlay (Phase 2) is HTML/SVG and is not graded. */
+/** RenderPass → bloom → grading. */
 export function createPost(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene,

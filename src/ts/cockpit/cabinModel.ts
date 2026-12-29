@@ -5,8 +5,8 @@ import { gloveOnWheel, sleeve } from './hands';
 import { MirrorPicture } from './mirrors';
 import { lightRide, outlineMaterial, Shape, solidMaterial, type V3 } from './shape';
 
-// The car's cabin as the driver sees it, in simple solids (docs/design.md §5.5): the 1980s sedan of the
-// drawing it replaces (`cabin9.webp`), its parts traced from it, each at its own distance. Axes from the
+// The car's cabin as the driver sees it, in simple solids (docs/design.md §5.5): a 1980s sedan, its parts
+// traced from the drawing the game had before (`cabin9.webp`, in git's history), each at its own distance. Axes from the
 // driver's eyes: +x ahead, +y up, +z right, meters.
 
 const CASE = 0x343b41;
@@ -120,6 +120,8 @@ function cabin(): Shape {
   panel(s, [[1098, 688], [1078, 680], [1100, 566], [1800, 560], [1800, 686]], 0.69, 0.03, SOFT);
   panel(s, box(1212, 580, 1288, 606, 6), 0.686, 0.01, DARK);
   panel(s, [[300, 1000], [300, 700], [1900, 700], [1900, 1000]], 0.8, 0.02, INK, undefined, 0);
+  // and between it and the door, or the street shows through
+  panel(s, [[262, 1000], [262, 530], [380, 530], [380, 1000]], 0.78, 0.01, INK, undefined, 0);
 
   // the steering column and its stalks
   panel(s, box(500, 545, 668, 688, 34), 0.52, 0.16, DARK, undefined, 0.008);
@@ -316,7 +318,7 @@ export class CabinModel {
     const point = (needle: THREE.Mesh, dial: Dial, v: number) => needle.quaternion.copy(FACE).multiply(SPIN.setFromAxisAngle(AXIS, (-dialAngle(dial, v) * Math.PI) / 180));
     point(this.speedo, SPEEDO, kmh);
     this.speedo.material.color.setHex(kmh > limitKmh + 1 ? 0xff7a6a : 0xff3420);
-    // it climbs through a gear every 20 km/h, as the drawing's
+    // it climbs through a gear every 20 km/h
     const gear = Math.min(5, 1 + Math.floor(kmh / 20));
     point(this.tacho, TACHO, 8 * (kmh < 2 ? 0.12 : 0.22 + Math.min(1, (kmh - (gear - 1) * 20) / 20) * 0.55));
     for (const m of this.mirrors) m.update(dt, kmh / 3.6);

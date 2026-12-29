@@ -1,7 +1,5 @@
 import * as THREE from 'three';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
 /** Warm street lights mostly, with a few colored signs. */
 const SIGN_COLORS = ['#ffd99a', '#ffc070', '#ffe1a3', '#ffd99a', '#b05cff', '#3df0ff', '#ff3dc8'];
 
@@ -16,7 +14,7 @@ interface Light {
 }
 
 export interface MirrorOptions {
-  /** Vanishing point inside the mirror, in cockpit-frame pixels. */
+  /** Vanishing point inside the mirror, in the frame's pixels. */
   vanish: [number, number];
   /** Projection scale: bigger = lights spread out more. */
   focal: number;
@@ -27,7 +25,7 @@ export interface MirrorOptions {
   bright?: number;
 }
 
-/** A light as it shows in the mirror: an ellipse, in cockpit-frame pixels. */
+/** A light as it shows in the mirror: an ellipse, in the frame's pixels. */
 interface Spot {
   cx: number;
   cy: number;
@@ -82,46 +80,20 @@ class RecedingLights {
   }
 }
 
-/** The lights in a drawn mirror, as ellipses in an SVG group. */
-export class MirrorLights {
-  private readonly receding: RecedingLights;
-  private readonly els: SVGEllipseElement[];
-
-  constructor(group: SVGGElement, o: MirrorOptions) {
-    this.receding = new RecedingLights(o);
-    this.els = this.receding.lights.map(() => group.appendChild(document.createElementNS(SVG_NS, 'ellipse')));
-  }
-
-  /** Moves every light away by `speed` m/s × `dt` s and redraws it. */
-  update(dt: number, speed: number) {
-    this.receding.move(speed * dt);
-    this.receding.lights.forEach((l, i) => {
-      const s = this.receding.spot(l);
-      const el = this.els[i];
-      el.setAttribute('fill', l.color);
-      el.setAttribute('cx', s.cx.toFixed(1));
-      el.setAttribute('cy', s.cy.toFixed(1));
-      el.setAttribute('rx', s.rx.toFixed(2));
-      el.setAttribute('ry', s.ry.toFixed(2));
-      el.setAttribute('opacity', s.opacity.toFixed(2));
-    });
-  }
-}
-
-/** The scene's color grading turns pale yellows cyan: redder ones that come out of it as warm as the drawn mirrors' lights. */
+/** The scene's color grading turns pale yellows cyan: redder ones that come out of it warm. */
 const BEFORE_GRADING: Record<string, string> = { '#ffd99a': '#ff9c74', '#ffc070': '#ff8a5c', '#ffe1a3': '#ffa684' };
 
-/** Pixels of a solid mirror's picture to one of the cockpit's frame. */
+/** Pixels of a mirror's picture to one of its frame. */
 const DETAIL = 2;
 
-/** The same lights in a solid mirror: a small picture for its glass, drawn again only while moving. */
+/** The lights in a mirror: a small picture for its glass, drawn again only while moving. */
 export class MirrorPicture {
   readonly map: THREE.CanvasTexture;
   private readonly receding: RecedingLights;
   private readonly g: CanvasRenderingContext2D;
 
   /**
-   * @param frame what the glass covers of the cockpit's frame: left, top, right, bottom
+   * @param frame what the glass covers of the frame its options are in: left, top, right, bottom
    * @param back paints the glass without its lights, in the frame's pixels
    */
   constructor(
