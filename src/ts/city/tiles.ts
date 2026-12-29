@@ -8,14 +8,17 @@ import { TILES } from '../config';
 /** Tile key of a point (`size`: for larger tiles than usual, meters). */
 export const tileOf = (x: number, z: number, size = TILES.size) => `${Math.floor(x / size)},${Math.floor(z / size)}`;
 
-/** Splits a flat triangle list (x, y, z per vertex, 9 numbers per triangle) by the tile of each triangle's first vertex. */
-export function splitTriangles(positions: number[]): number[][] {
+/**
+ * Splits a flat triangle list (x, y, z per vertex, 9 numbers per triangle) by the tile of each triangle's first vertex;
+ * or, given other `values` of the same triangles (`per` numbers each), splits those, in the same order.
+ */
+export function splitTriangles(positions: number[], values = positions, per = 9): number[][] {
   const tiles = new Map<string, number[]>();
   for (let i = 0; i + 8 < positions.length; i += 9) {
     const k = tileOf(positions[i], positions[i + 2]);
     let list = tiles.get(k);
     if (!list) tiles.set(k, (list = []));
-    for (let j = 0; j < 9; j++) list.push(positions[i + j]);
+    for (let j = 0; j < per; j++) list.push(values[(i / 9) * per + j]);
   }
   return [...tiles.values()];
 }
@@ -48,12 +51,14 @@ export class FarCull {
 /** The one far-cull of the scene: builders register their tiles here, the frame loop updates it. */
 export const farCull = new FarCull();
 
-/** A group of meshes, one per tile, from a flat triangle list; each is far-culled. */
-export function tiledTriangles(positions: number[], material: THREE.Material): THREE.Group {
+/** A group of meshes, one per tile, from a flat triangle list; each is far-culled. `across`: one more number per vertex, for the material's attribute of that name. */
+export function tiledTriangles(positions: number[], material: THREE.Material, across?: number[]): THREE.Group {
   const group = new THREE.Group();
-  for (const part of splitTriangles(positions)) {
+  const acrosses = across && splitTriangles(positions, across, 3);
+  for (const [i, part] of splitTriangles(positions).entries()) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(part, 3));
+    if (acrosses) g.setAttribute('across', new THREE.Float32BufferAttribute(acrosses[i], 1));
     g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, material);
     farCull.add(mesh);

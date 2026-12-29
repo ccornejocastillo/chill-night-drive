@@ -312,6 +312,8 @@ export const ROADS = {
   junctionMargin: 1.5,
   /** Lane markings fade into the asphalt between these distances from the camera, meters. */
   paintFade: [25, 80] as [number, number],
+  /** A lane line is drawn on a band this many times as wide, for its edges to blend (city/roads.ts). */
+  lineBand: 7,
   /** Lane paint, just bright enough for the bloom to start: it glows where the headlights add to it. */
   white: 0x9ea9b4,
   yellow: 0xc2a84c,
