@@ -94,9 +94,8 @@ export async function buildWorld(
     scene.add(createTerrain(terrain, city, mask));
   }
   await progress('Filling the water', 0.3);
-  const water = waterMaterial();
-  scene.add(createParksAndWater(city, mask, water, terrain));
-  scene.add(createChannels(city.rivers, water, terrain));
+  scene.add(createParksAndWater(city, mask, waterMaterial(true), terrain));
+  scene.add(createChannels(city.rivers, waterMaterial(false), terrain));
   await progress('Laying the streets', 0.4);
   // what is on the roads stands on their surface (level across, on its own profile); a sidewalk lies
   // level with its road

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DISTANCE } from '../config';
 import { seeded } from '../props/random';
+import { farLightList } from './nightMirror';
 
 const LIGHTS_VERTEX = /* glsl */ `
 attribute vec3 color;
@@ -26,30 +27,14 @@ void main() {
   gl_FragColor = vec4(vColor * (1.0 - r * r), 1.0);
 }`;
 
-/** A blanket of city lights on a ring around the camera, dense to the west, sparse toward the Andes. */
+/** The city lights on the horizon, as points that twinkle. */
 function farLights(): { points: THREE.Points; material: THREE.ShaderMaterial } {
-  const { candidates, ring, eastShare, maxHeight } = DISTANCE.lights;
-  const random = seeded(99);
-  const pos: number[] = [];
-  const col: number[] = [];
-  const size: number[] = [];
-  const phase: number[] = [];
-  for (let i = 0; i < candidates; i++) {
-    const th = random() * Math.PI * 2;
-    // 0 due east, 1 due west (x points east)
-    const west = (1 - Math.cos(th)) / 2;
-    if (random() > eastShare + (1 - eastShare) * west * west) continue;
-    const d = ring[0] + random() * (ring[1] - ring[0]);
-    const y = Math.pow(random(), 3) * maxHeight + (random() < 0.1 ? random() * 40 : 0);
-    pos.push(Math.cos(th) * d, y, Math.sin(th) * d);
-    // mostly sodium amber, some warm white, a few cool LEDs
-    const k = random();
-    const c = k < 0.6 ? [1, 0.62 + random() * 0.15, 0.3] : k < 0.88 ? [1, 0.88, 0.7] : [0.7, 0.85, 1];
-    const b = 0.5 + random() * 0.8;
-    col.push(c[0] * b, c[1] * b, c[2] * b);
-    size.push(1.2 + Math.pow(random(), 4) * 3.2);
-    phase.push(random() * 100);
-  }
+  const random = seeded(100);
+  const lights = farLightList();
+  const pos = lights.flatMap(({ x, y, z }) => [x, y, z]);
+  const col = lights.flatMap(({ color }) => color);
+  const size = lights.map((l) => l.size);
+  const phase = lights.map(() => random() * 100);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BUILDINGS, SHOPHOUSES, WET } from '../config';
+import { BUILDINGS, MIRROR, SHOPHOUSES, WET } from '../config';
+import { AROUND, mirrorUniforms, NIGHT_SKY } from '../scene/nightMirror';
 import { SOFT_CLIP } from '../scene/softClip';
 import type { Building, BuildingKind, Flat, NeonSign } from '../types';
 import type { Roof } from '../props/rooftops';
@@ -10,11 +11,47 @@ import { ShophouseFacades, type ShopWindow, shophouseGeometry, shophouseTexture,
 import { Terrain } from './terrain';
 import { farCull, tileOf } from './tiles';
 
-/** Facades at least this rough are matte: Lambert shading looks the same at night and costs less than Standard. */
+/** Facades at least this rough are matte; the others are glass, and mirror the night. */
 const MATTE = 0.8;
 
 /** A bay of a tower or an office by a street, with the light of its lobby and of the floors over it. */
 export type LitBay = Bay & { lobby: THREE.Color; floors: THREE.Color };
+
+const GLASS_VARYINGS = /* glsl */ `
+#ifdef GLASS
+  varying vec3 vWall;
+  varying vec3 vOut;
+#endif`;
+
+// (buildings stand unturned in the world, so their normals are the world's)
+const GLASS_VERTEX = /* glsl */ `
+#ifdef GLASS
+  vWall = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  vOut = normal;
+#endif`;
+
+/** GLSL: `glassMirror()`, what a glass wall shows of the night: the sky, and a street of towers opposite. */
+const GLASS_MIRROR = /* glsl */ `
+#ifdef GLASS
+  uniform sampler2D towers;
+  ${NIGHT_SKY}
+  ${AROUND}
+  // pane is the facade's own color there: the panes are a little lighter than the frames, which mirror nothing
+  vec3 glassMirror(float pane) {
+    if (vOut.y > 0.5) return vec3(0.0);
+    vec3 look = normalize(vWall - cameraPosition);
+    float front = abs(dot(look, vOut));
+    float shine = mix(${MIRROR.glass.front.toFixed(3)}, ${MIRROR.glass.glance.toFixed(3)}, pow(1.0 - front, 2.0));
+    vec3 back = reflect(look, vOut);
+    // each pane, some 1.6 m wide and a floor high, hangs a little askew, so the picture breaks from one to the next
+    vec2 at = floor(vec2(vWall.x + vWall.z, vWall.y * 0.5) * 0.62);
+    float askew = (fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * ${(2 * MIRROR.glass.tilt).toFixed(3)};
+    float up = clamp(back.y + askew, 0.0, 1.0);
+    vec4 opposite = texture2D(towers, vec2(around(back) + askew * 0.3 + (vWall.x + vWall.z) * 0.002, up));
+    // looking down on it, the glass shows the dark street
+    return shine * smoothstep(0.008, 0.015, pane) * smoothstep(-0.15, 0.05, back.y) * (nightSky(up) * opposite.a + opposite.rgb * opposite.rgb * ${MIRROR.glass.towers.toFixed(3)});
+  }
+#endif`;
 
 type Rgba = (alpha: number) => string;
 
@@ -301,16 +338,17 @@ export function createBuildings(
       for (const b of walls) bays.push({ ...b, lobby: lobbies[b.bay], floors: floors[b.bay] });
     }
     const look = { color: style.color, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: style.emissive };
-    // matte facades get the cheaper Lambert shading; glass offices and towers keep their sheen
-    const material =
-      style.roughness >= MATTE
-        ? new THREE.MeshLambertMaterial(look)
-        : new THREE.MeshStandardMaterial({ ...look, roughness: style.roughness, metalness: style.roughness < 0.5 ? 0.4 : 0 });
-    // the lit windows are far brighter than the screen can show: they keep their color
+    // every facade gets the cheap Lambert shading; the glass of offices and towers mirrors the night over it
+    const glass = style.roughness < MATTE;
+    const material = new THREE.MeshLambertMaterial(look);
+    if (glass) material.defines = { GLASS: '' };
     material.onBeforeCompile = (shader) => {
+      if (glass) shader.uniforms.towers = mirrorUniforms().towers;
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${GLASS_VARYINGS}`).replace('#include <project_vertex>', `#include <project_vertex>\n${GLASS_VERTEX}`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${SOFT_CLIP}`)
-        .replace('#include <opaque_fragment>', 'outgoingLight = softClip(outgoingLight);\n#include <opaque_fragment>');
+        .replace('#include <common>', `#include <common>\n${SOFT_CLIP}\n${GLASS_VARYINGS}\n${GLASS_MIRROR}`)
+        // the lit windows are far brighter than the screen can show: they keep their color
+        .replace('#include <opaque_fragment>', '#ifdef GLASS\n  outgoingLight += glassMirror(sampledDiffuseColor.b);\n#endif\noutgoingLight = softClip(outgoingLight);\n#include <opaque_fragment>');
     };
     for (const list of tiles.values()) {
       const mesh = new THREE.Mesh(mergeGeometries(list), material);
