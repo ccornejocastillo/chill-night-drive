@@ -76,14 +76,18 @@ export class Session {
     return true;
   }
 
+  /** Sits in another vehicle at once, on the spot, with no fade: while choosing one, before the drive. */
+  sit(vehicle: VehicleName) {
+    if (!this.manual || vehicle === this.manual.vehicle) return;
+    this.vehicle = vehicle;
+    const { x, z, heading } = this.manual.car;
+    this.takeWheel({ x, z, heading });
+  }
+
   /** Changes to another vehicle, behind a fade, stopped where the player is. Returns whether it started. */
   change(vehicle: VehicleName): boolean {
     if (!this.manual || this.fading || vehicle === this.manual.vehicle) return false;
-    this.fadeThrough(() => {
-      this.vehicle = vehicle;
-      const { x, z, heading } = this.manual!.car;
-      this.takeWheel({ x, z, heading });
-    });
+    this.fadeThrough(() => this.sit(vehicle));
     return true;
   }
 

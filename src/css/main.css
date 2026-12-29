@@ -90,6 +90,17 @@ canvas { display: block; }
 #hud input:focus-visible { outline: 2px solid #5ad8ff; outline-offset: 1px; }
 #hud #linkMsg { margin-top: 6px; font-size: 12px; color: #ffb4a0; }
 #hud #linkMsg:empty { display: none; }
+/* The question at the start: motorcycle or car, over the windshield, so the vehicle shows under it */
+#picker { position: fixed; inset: 0 0 auto; margin: max(5vh, 14px) auto 0; width: max-content; max-width: calc(100vw - 24px); padding: 16px 18px 12px; border: 1px solid rgba(90, 216, 255, 0.3); border-radius: 14px; background: rgba(3, 8, 20, 0.72); color: #a9c7e0; text-align: center; }
+#picker::backdrop { background: rgba(3, 6, 13, 0.25); }
+#picker h2 { margin: 0 0 12px; font-size: 18px; font-weight: 600; color: #fff; }
+#picker .vehicles { display: flex; justify-content: center; gap: 12px; }
+#picker button { flex: 1 1 0; max-width: 210px; display: grid; align-content: start; gap: 4px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(90, 216, 255, 0.3); background: rgba(90, 216, 255, 0.07); color: #a9c7e0; font: inherit; font-size: 13px; cursor: pointer; }
+#picker button b { font-size: 16px; font-weight: 600; color: #d8f3ff; }
+#picker button:focus { outline: 2px solid #5ad8ff; outline-offset: 1px; background: rgba(90, 216, 255, 0.24); color: #d8f3ff; }
+#picker p { margin: 10px 0 0; font-size: 12px; color: #7f9db4; }
+#picker kbd { font: inherit; padding: 1px 6px; border-radius: 5px; background: rgba(90, 216, 255, 0.16); color: #d8f3ff; }
+@media (pointer: coarse) { #picker .keys { display: none; } }
 /* The card at the start: how to drive, at the top of the windshield; fades in and out */
 #intro {
   position: fixed;
