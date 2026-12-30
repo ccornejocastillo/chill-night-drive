@@ -51,6 +51,14 @@ if (horizonLights > 0.0) {
   return material;
 }
 
+/** The rectangle around some polygons. */
+function sheet(polygons: number[][]): number[] {
+  let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const f of polygons)
+    for (let i = 0; i + 1 < f.length; i += 2) [x0, z0, x1, z1] = [Math.min(x0, f[i]), Math.min(z0, f[i + 1]), Math.max(x1, f[i]), Math.max(z1, f[i + 1])];
+  return [x0, z0, x1, z0, x1, z1, x0, z1];
+}
+
 /**
  * Parks (by kind), beaches and open water: flat polygons just above the ground. On a city with
  * relief, parks and beaches are colors of the terrain mesh instead (terrainMesh.ts), and each water
@@ -61,8 +69,12 @@ export function createParksAndWater(city: CityData, mask: ChannelMask, water: TH
   const { parks, beach } = STREETSCAPE;
   if (!terrain.isFlat) {
     const levels = new Map<number, number[]>();
+    // the sea of an island is one sheet under the land: its pieces in `water` fan out from the coast, and leave
+    // gaps in the coves
+    if (city.land?.length) levels.set(0, flatPolygons([sheet(city.water)], STREETSCAPE.water.height));
     city.water.forEach((flat, i) => {
       const level = city.waterLevel?.[i] ?? 0;
+      if (level === 0 && city.land?.length) return;
       levels.set(level, flatPolygons([flat], STREETSCAPE.water.height + level, levels.get(level) ?? []));
     });
     for (const list of levels.values()) group.add(meshFromTriangles(list, water));

@@ -70,6 +70,11 @@ export class Surface implements Ground {
     for (const [w, flat, bridge] of foot) if (bridge) this.add(flat, w, new Array<number>(flat.length / 2).fill(footbridgeHeight(flat, terrain)), 0);
   }
 
+  /** Adds a deck of its own (a wooden pier's), `ys` high at each of its line's points. */
+  lay(flat: number[], w: number, ys: number[]) {
+    if (!this.terrain.isFlat) this.add(flat, w, ys, 0);
+  }
+
   private add(flat: number[], w: number, ys: number[], layer: number) {
     const deck: Deck = { flat, half: w / 2 + 0.5, ys, layer };
     if (layer === 1) this.elevated = true;

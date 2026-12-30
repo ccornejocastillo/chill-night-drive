@@ -111,6 +111,8 @@ export class Headlights {
   private readonly heights: number[] = [];
   /** From the vehicle's middle to its lamps, meters. */
   private nose = 0;
+  /** The smooth floors (`smooth`): middle, way (a unit vector), half width, and from where to where. */
+  private readonly floors: number[][] = [];
   /** Where the sheet was last laid: x, z, heading and the level of the car. */
   private laid = [NaN, NaN, NaN, NaN];
 
@@ -180,9 +182,7 @@ export class Headlights {
 
   /** A smooth floor, which shows none of the street's relief: its middle, the way it faces (a unit vector), half its width, and from where to where it goes that way. */
   smooth(x: number, z: number, fx: number, fz: number, half: number, from: number, to: number) {
-    const { floorAt, floorSize } = this.mesh.material.uniforms;
-    (floorAt.value as THREE.Vector4).set(x, z, fx, fz);
-    (floorSize.value as THREE.Vector3).set(half, from, to);
+    this.floors.push([x, z, fx, fz, half, from, to]);
   }
 
   /**
@@ -193,6 +193,14 @@ export class Headlights {
     const [lx, lz, lh, ll] = this.laid;
     if (x === lx && z === lz && heading === lh && Object.is(level, ll)) return;
     this.laid = [x, z, heading, level];
+    // the smooth floor nearest to the car, if there is any
+    const far = ([fx, fz, ux, uz, , from, to]: number[]) => Math.hypot(x - fx - (ux * (from + to)) / 2, z - fz - (uz * (from + to)) / 2);
+    if (this.floors.length) {
+      const [ox, oz, ux, uz, ...size] = this.floors.reduce((a, b) => (far(b) < far(a) ? b : a));
+      const { floorAt, floorSize } = this.mesh.material.uniforms;
+      (floorAt.value as THREE.Vector4).set(ox, oz, ux, uz);
+      (floorSize.value as THREE.Vector3).set(size[0], size[1], size[2]);
+    }
     const { rows, columns, height } = HEADLIGHTS;
     const { nose } = this;
     const fx = Math.cos(heading);
