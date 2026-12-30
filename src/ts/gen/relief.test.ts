@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Terrain } from '../city/terrain';
 import lowlight from '../../../data/lowlight/city.json';
 import type { CityData } from '../types';
-import { carve, clearSea, profiles, RELIEF, riverProfile, settleTowns, steepest } from './relief';
+import { carve, clearSea, profiles, settleBeaches, RELIEF, riverProfile, settleTowns, steepest } from './relief';
 import type { P } from './geom';
 
 /** A square grid `size` m across (400 by default), 10 m cells, rising 0.3 m per meter eastwards (30%: too steep for any road). */
@@ -30,6 +30,28 @@ describe('profiles', () => {
       { pts: [j, [200, 380]], grade: 0.12 },
     ]);
     expect(a.y[a.y.length - 1]).toBeCloseTo(b.y[0]);
+  });
+});
+
+describe('settleBeaches', () => {
+  // the coast is at x = 200, the sand 30 m wide west of it, on a cliff 20 m high
+  const sand: P[] = [[200, 100], [200, 300], [170, 300], [170, 100]];
+  const settled = (h: number) => {
+    const t = new Terrain(0, 0, 10, 41, 41, new Float32Array(41 * 41).fill(h));
+    settleBeaches(t, [sand], ([x]) => Math.abs(x - 200));
+    return t;
+  };
+
+  it('brings the sand down to the water, with a bank behind it up to the land', () => {
+    const t = settled(20);
+    expect(t.height(200, 200)).toBeLessThan(1);
+    expect(t.height(170, 200)).toBeLessThan(3);
+    expect(t.height(150, 200)).toBeGreaterThan(t.height(170, 200) + 5);
+    expect(t.height(100, 200)).toBe(20);
+  });
+
+  it('never raises the ground', () => {
+    expect(settled(0.3).height(180, 200)).toBeCloseTo(0.3);
   });
 });
 

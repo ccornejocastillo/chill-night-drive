@@ -10,7 +10,7 @@ import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { type Ground, SIDEWALK_REACH, Surface } from '../city/surface';
 import { createTerrain } from '../city/terrainMesh';
-import { CAR, COUNTRY, DRIVE, GARAGE, PIERS, STRUCTURES, TRACKS, type VehicleName, WET } from '../config';
+import { CAR, COUNTRY, DRIVE, GARAGE, PIERS, RAILWAY, STRUCTURES, TRACKS, type VehicleName, WET } from '../config';
 import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, DECKS, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
@@ -26,6 +26,7 @@ import { NeonLights } from '../props/neon';
 import { Rooftops } from '../props/rooftops';
 import { createPier } from '../props/pier';
 import { seeded } from '../props/random';
+import { createRailway } from '../props/railway';
 import { createTracks } from '../props/tracks';
 import { driveway, inClearingView, type Lane } from '../props/trackSites';
 import { gatePosts, moored, onPier, pierDecks, pierSite, pierSpec, pierWalls, platform } from '../props/pierSite';
@@ -128,6 +129,10 @@ export async function buildWorld(
   const surface = new Surface(terrain, city.roads, city.foot, city.roadY);
   const piers = wooden.map(({ f, spec }) => pierSite(f, spec, (x, z) => surface.height(x, z), (x, z) => terrain.height(x, z)));
   for (const p of piers) for (const { flat, width, ys } of pierDecks(p)) surface.lay(flat, width, ys);
+  // the railway is one more surface to drive on
+  const rails = city.rails ?? [];
+  for (const [, flat, ys] of rails) surface.lay(flat, RAILWAY.width, ys);
+  const railway = new RoadFinder(rails.map(([, flat]): Road => [RAILWAY.width, flat, 0, 1, 0, 0, 0, 0]));
   scene.add(createSidewalks(city, mask, terrain, terrain.isFlat ? null : (x, z) => surface.street(x, z, SIDEWALK_REACH)));
   scene.add(createBridges(city, terrain));
   // the pillars under the decks, and the towers and cables of the cable-stayed bridges
@@ -154,18 +159,18 @@ export async function buildWorld(
     // (the garage's own house has its path)
     if (terrain.isFlat || !isHouse(b) || open(x, z) <= 0 || (garage && Math.hypot(garage.x - x, garage.z - z) < 30)) continue;
     const { door } = house(b, true, (px, pz) => terrain.height(px, pz), (px, pz) => anyRoad.distance(px, pz, 60), seeded(houseSeed(b)));
-    const lane = driveway(door, (px, pz) => anyRoad.edge(px, pz, TRACKS.drive.far + 10, atGrade), (px, pz) => terrain.height(px, pz), (px, pz) => built.free(px, pz, 1) && waterOnly.free(px, pz, 1));
+    const lane = driveway(door, (px, pz) => anyRoad.edge(px, pz, TRACKS.drive.far + 10, atGrade), (px, pz) => terrain.height(px, pz), (px, pz) => built.free(px, pz, 1) && waterOnly.free(px, pz, 1) && !railway.onRoad(px, pz, 2));
     if (lane) lanes.push(lane);
   }
   const worn = new RoadFinder(lanes.map(({ width, flat }): Road => [width, flat, 0, 1, 0, 0, 0, 0]));
   const rests = (city.tracks ?? []).filter((t) => t[3]).map(([, , f, r]) => ({ x: f[f.length - 2], z: f[f.length - 1], r }));
   const onTrack = (x: number, z: number) => worn.onRoad(x, z, 0.7) || rests.some((c) => Math.hypot(c.x - x, c.z - z) < c.r);
-  const blocked = (x: number, z: number) => lot(x, z) || onTrack(x, z) || piers.some((p) => onPier(p, x, z, 0.6)) || roads.at(x, z) || mask.holeAt(x, z) || !waterOnly.free(x, z, 0.01);
+  const blocked = (x: number, z: number) => lot(x, z) || onTrack(x, z) || railway.onRoad(x, z, 0.9) || piers.some((p) => onPier(p, x, z, 0.6)) || roads.at(x, z) || mask.holeAt(x, z) || !waterOnly.free(x, z, 0.01);
   // the countryside: its groves are planted with the city's own trees
   const taken = (x: number, z: number) => blocked(x, z) || !built.free(x, z, 1.5);
   // the views from the garage's door and from the clearings are kept clear of trees
   const inSight = (x: number, z: number) => (garage !== null && inView(garage, x, z)) || (city.tracks ?? []).some((t) => inClearingView(t, x, z));
-  const sites = countrySites(city, (x, z) => taken(x, z) || terrain.slope(x, z) > COUNTRY.field.steep || inSight(x, z));
+  const sites = countrySites(city, (x, z) => taken(x, z) || railway.onRoad(x, z, 3.4) || terrain.slope(x, z) > COUNTRY.field.steep || inSight(x, z));
   const seen = city.treeKind.map((_, i) => !inSight(city.trees[i * 2], city.trees[i * 2 + 1]));
   const planted = { trees: city.trees.filter((_, i) => seen[i >> 1]), treeKind: city.treeKind.filter((_, i) => seen[i]) };
   const trees = createTrees({ ...city, trees: [...planted.trees, ...sites.trees], treeKind: [...planted.treeKind, ...(sites.treeKind as CityData['treeKind'])] }, blocked, terrain);
@@ -175,6 +180,8 @@ export async function buildWorld(
   const beaches = new Obstacles(city.beach, extent);
   const tracks = createTracks(lanes, city.tracks ?? [], surface, open, (x, z) => !beaches.free(x, z, 0.01));
   scene.add(tracks.group);
+  const line = createRailway(city, surface, (x, z) => terrain.height(x, z), (x, z) => anyRoad.onRoad(x, z, 1.6) || worn.onRoad(x, z, 1.2) || mask.holeAt(x, z), (x, z) => mask.holeAt(x, z));
+  scene.add(line.group);
   await progress('Lighting the streets', 0.65);
   // lamps on an elevated deck stand on it; the street under a deck has none where the deck is overhead
   // where a ramp leaves an elevated road the two share a surface: neither puts a lamp in the other's lanes
@@ -253,13 +260,14 @@ export async function buildWorld(
   ]);
   const onDeck = (x: number, z: number, margin: number) => bridges.onRoad(x, z, margin) || piers.some((p) => onPier(p, x, z, margin));
   const onBridge = (x: number, z: number) => onDeck(x, z, 0.5);
-  const onRoad = (x: number, z: number) => anyRoad.onRoad(x, z, 0.5) || onBridge(x, z);
-  // off the road, ground too steep (a cutting's side, the volcano's flank) stops the car too
-  const steep = (x: number, z: number) => !terrain.isFlat && terrain.slope(x, z) > DRIVE.steep && !onRoad(x, z);
+  const onRoad = (x: number, z: number) => anyRoad.onRoad(x, z, 0.5) || railway.onRoad(x, z, 0.2) || onBridge(x, z);
+  // off the road, ground too steep (a cutting's side, the volcano's flank) stops the car too; a dirt track across a
+  // slope does not
+  const steep = (x: number, z: number) => !terrain.isFlat && terrain.slope(x, z) > DRIVE.steep && !onRoad(x, z) && !worn.onRoad(x, z, 1);
   const obstacles = new Obstacles(
     [...city.blds.map((b) => b[1]), ...seawallFootprints(city.seawalls ?? []), ...(garage ? garageWalls(garage) : []), ...piers.flatMap(pierWalls)],
     extent,
-    (x, z) => (mask.holeAt(x, z) && !onBridge(x, z)) || steep(x, z),
+    (x, z) => (mask.holeAt(x, z) && !onBridge(x, z) && !railway.onRoad(x, z, 0.2)) || steep(x, z),
     city.water,
     // the whole car must be over a road or bridge to be over the water (a car on a bridge keeps
     // between its railings): measured to the road's very edge
@@ -272,6 +280,7 @@ export async function buildWorld(
   obstacles.addPoints(structures.posts, STRUCTURES.pillar.size * 0.75);
   obstacles.addPoints(structures.legs, STRUCTURES.tower.leg * 0.75);
   obstacles.addPoints(tracks.posts, 0.2);
+  obstacles.addPoints(line.posts, CAR.poleRadius);
   for (const p of piers) obstacles.addPoints(gatePosts(p), PIERS.gate.post);
   if (welcome) obstacles.addPoints(welcome.posts, CAR.poleRadius);
   for (const { plinth } of statues) obstacles.addPoints([plinth.x, plinth.z], plinth.radius);

@@ -71,6 +71,8 @@ export const RELIEF = {
   reach: 60,
   /** Passes of averaging over the embankments, to soften the creases between them. */
   soften: 4,
+  /** A beach lies `edge` m over the sea at the water and rises gently inland; behind it the ground climbs no steeper than `bank` (`settleBeaches`). */
+  beach: { edge: 0.5, slope: 0.07, bank: 0.5 },
   /** Past the coast the ground is down on the sea floor within `reach` m, starting `road` m from any road's edge (`clearSea`). */
   bluff: { reach: 18, road: 6 },
 };
@@ -236,6 +238,8 @@ export interface Carve {
   pts: P[];
   y: number[];
   half: number;
+  /** How far past its edges the ground is never above it, if not `RELIEF.footprint`, meters. */
+  footprint?: number;
 }
 
 /**
@@ -260,7 +264,7 @@ export function carve(t: Terrain, lines: Carve[]) {
         const c = closestOnSegment(p, a, b);
         const score = c.d - line.half;
         const y = line.y[s] + (line.y[s + 1] - line.y[s]) * c.t;
-        if (score <= RELIEF.footprint) under[i] = Math.min(under[i], y);
+        if (score <= (line.footprint ?? RELIEF.footprint)) under[i] = Math.min(under[i], y);
         if (score < best[i]) {
           best[i] = score;
           target[i] = y;
@@ -291,6 +295,26 @@ export function carve(t: Terrain, lines: Carve[]) {
         if (flat[i] || best[i] === Infinity) continue;
         t.h[i] = (h[i] * 4 + h[i - 1] + h[i + 1] + h[i - t.cols] + h[i + t.cols]) / 8;
       }
+  }
+}
+
+/**
+ * Brings the beaches down to the sea: a coast that is a cliff left its sand hanging on it. The ground behind
+ * them comes down too, to a bank up to where it was. It only ever lowers the ground.
+ */
+export function settleBeaches(t: Terrain, beaches: P[][], coastDistance: (p: P, max: number) => number) {
+  const { edge, slope, bank } = RELIEF.beach;
+  const most = t.h.reduce((a, b) => Math.max(a, b), 0);
+  for (const ring of beaches) {
+    // (the back of the sand: how high it gets)
+    const back = edge + slope * Math.max(...ring.map((p) => coastDistance(p, 100)));
+    each(t, bbox(ring, (most - back) / bank), (i, p) => {
+      let far = Infinity;
+      if (inPolygon(p, ring)) far = 0;
+      else ring.forEach((a, k) => (far = Math.min(far, closestOnSegment(p, a, ring[(k + 1) % ring.length]).d)));
+      const top = far === 0 ? edge + slope * coastDistance(p, 100) : back + bank * far;
+      if (t.h[i] > top) t.h[i] = top;
+    });
   }
 }
 
@@ -345,6 +369,8 @@ export interface ProfileRoad {
   grade: number;
   /** Half the road's width, meters: a junction is level as far as the widest road meeting there reaches (plus `RELIEF.levelMargin`). */
   half?: number;
+  /** Halfway between cutting everything its grade does not allow and filling it, as a railway is laid; a road follows the ground more closely, cutting the crests. */
+  balanced?: boolean;
 }
 
 /** The solved profile of a road: dense points, heights, the natural ground under each, and where the road's own points are among them. */
@@ -595,6 +621,13 @@ export function profiles(ground: Terrain, roads: ProfileRoad[]): Profile[] {
       for (let k = Math.max(0, i - half); k <= Math.min(pts.length - 1, i + half); k++, n++) s += surface[k];
       return s / n;
     });
+    if (r.balanced) {
+      const [cut, fill] = [y.slice(), y.slice()];
+      const g = (i: number, j: number) => r.grade * 0.98 * dist(pts[i], pts[j]);
+      for (let i = 1; i < pts.length; i++) [cut[i], fill[i]] = [Math.min(cut[i], cut[i - 1] + g(i, i - 1)), Math.max(fill[i], fill[i - 1] - g(i, i - 1))];
+      for (let i = pts.length - 2; i >= 0; i--) [cut[i], fill[i]] = [Math.min(cut[i], cut[i + 1] + g(i, i + 1)), Math.max(fill[i], fill[i + 1] - g(i, i + 1))];
+      for (let i = 0; i < pts.length; i++) y[i] = (cut[i] + fill[i]) / 2;
+    }
     // pinned: each junction's height, level as far as the widest road there reaches
     const fixed = new Map<number, number>();
     for (const pin of pinsOf[ri]) {
