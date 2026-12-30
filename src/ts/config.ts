@@ -987,8 +987,8 @@ export const DRIVE = {
   rideLookGrade: 0.15,
   rideJump: 4,
   gravity: 0.5,
-  /** Ground steeper than this (rise over run) stops the car off the road. */
-  steep: 0.35,
+  /** Ground steeper than this (rise over run) stops the car off the road: over the banks the generator makes (`RELIEF.embankment`, 0.5), so only cliffs do. */
+  steep: 0.6,
   /** km/h when a road has no maxspeed. */
   defaultLimit: 50,
   /** Max body roll in curves, radians. */

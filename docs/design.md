@@ -299,7 +299,7 @@ It then carves the ground along every road (below), lakes and rivers.
   - The car's height comes from `Surface`.
   - The camera pitches with the road, smoothed over about 10 m, and keeps its 8° look down.
   - Gravity along the slope adds or takes a little speed (half of the real value, so a hill is felt without stalling the car).
-  - Obstacles get a height range. The deck's railings stop only cars on the deck, the pillars only cars below, and the tunnel walls only cars inside. Ground steeper than 35% blocks the car off the road.
+  - Obstacles get a height range. The deck's railings stop only cars on the deck, the pillars only cars below, and the tunnel walls only cars inside. Ground steeper than 60% (`DRIVE.steep`) blocks the car off the road: a cliff does, a road's 1:2 bank does not.
 - **Maps.** The big map gets a hillshade with a faint contour every 20 m, drawn once at load. Both maps draw elevated roads above everything with a dark outline, and tunnels dashed.
 - **Far lights.** The lamps of the mountain roads are drawn as small glowing points at any distance (one instanced mesh), so the switchbacks of Volcano Pass read as a lit zigzag on the dark volcano from the city.
 

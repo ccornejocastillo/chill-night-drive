@@ -1,3 +1,4 @@
+import { DRIVE } from '../config';
 import { describe, expect, it } from 'vitest';
 import { Terrain } from '../city/terrain';
 import lowlight from '../../../data/lowlight/city.json';
@@ -130,4 +131,9 @@ describe('Lowlight', () => {
     for (let i = 0; i < t.h.length; i++) top = Math.max(top, t.h[i]);
     expect(top).toBeGreaterThan(100);
   });
+});
+
+it('leaves banks beside the roads that a car can climb', () => {
+  expect(1 / RELIEF.embankment).toBeLessThan(DRIVE.steep);
+  expect(RELIEF.beach.bank).toBeLessThan(DRIVE.steep);
 });
