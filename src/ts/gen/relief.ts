@@ -238,6 +238,8 @@ export interface Carve {
   pts: P[];
   y: number[];
   half: number;
+  /** How far past its edges the ground is never above it, if not `RELIEF.footprint`, meters. */
+  footprint?: number;
 }
 
 /**
@@ -262,7 +264,7 @@ export function carve(t: Terrain, lines: Carve[]) {
         const c = closestOnSegment(p, a, b);
         const score = c.d - line.half;
         const y = line.y[s] + (line.y[s + 1] - line.y[s]) * c.t;
-        if (score <= RELIEF.footprint) under[i] = Math.min(under[i], y);
+        if (score <= (line.footprint ?? RELIEF.footprint)) under[i] = Math.min(under[i], y);
         if (score < best[i]) {
           best[i] = score;
           target[i] = y;
@@ -367,6 +369,8 @@ export interface ProfileRoad {
   grade: number;
   /** Half the road's width, meters: a junction is level as far as the widest road meeting there reaches (plus `RELIEF.levelMargin`). */
   half?: number;
+  /** Halfway between cutting everything its grade does not allow and filling it, as a railway is laid; a road follows the ground more closely, cutting the crests. */
+  balanced?: boolean;
 }
 
 /** The solved profile of a road: dense points, heights, the natural ground under each, and where the road's own points are among them. */
@@ -617,6 +621,13 @@ export function profiles(ground: Terrain, roads: ProfileRoad[]): Profile[] {
       for (let k = Math.max(0, i - half); k <= Math.min(pts.length - 1, i + half); k++, n++) s += surface[k];
       return s / n;
     });
+    if (r.balanced) {
+      const [cut, fill] = [y.slice(), y.slice()];
+      const g = (i: number, j: number) => r.grade * 0.98 * dist(pts[i], pts[j]);
+      for (let i = 1; i < pts.length; i++) [cut[i], fill[i]] = [Math.min(cut[i], cut[i - 1] + g(i, i - 1)), Math.max(fill[i], fill[i - 1] - g(i, i - 1))];
+      for (let i = pts.length - 2; i >= 0; i--) [cut[i], fill[i]] = [Math.min(cut[i], cut[i + 1] + g(i, i + 1)), Math.max(fill[i], fill[i + 1] - g(i, i + 1))];
+      for (let i = 0; i < pts.length; i++) y[i] = (cut[i] + fill[i]) / 2;
+    }
     // pinned: each junction's height, level as far as the widest road there reaches
     const fixed = new Map<number, number>();
     for (const pin of pinsOf[ri]) {

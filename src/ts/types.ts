@@ -89,6 +89,10 @@ export type Boat = [x: number, z: number, angle: number, length: number];
  */
 export type TerrainData = [x0: number, z0: number, cell: number, cols: number, rows: number, dh: number[]];
 
+/** The railway: its line and its height at each of its points. */
+export type Rail = [name: string, flat: Flat, ys: number[]];
+/** Where the railway crosses a street at grade: the line's direction there (radians) and the street (index into `roads`). */
+export type RailCross = [x: number, z: number, angle: number, road: number];
 /** A dirt track from a road's edge to a place off the streets; `clearing` is the radius of the round one at its end (0: none). */
 export type Track = [name: string, width: number, flat: Flat, clearing: number];
 
@@ -113,6 +117,8 @@ export interface CityData {
   garlands?: Garland[];
   boats?: Boat[];
   tracks?: Track[];
+  rails?: Rail[];
+  railCross?: RailCross[];
   places?: Place[];
   /** Where the game starts (generated cities); without it the car starts at the first road's start. */
   start?: Start;

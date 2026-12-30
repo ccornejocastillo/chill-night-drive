@@ -787,6 +787,42 @@ export const TRACKS = {
   sign: { inside: 1.6, aside: 1.3, width: 1.9, height: 0.36, bottom: 1.35 },
 };
 
+/** The railway (props/railwaySite.ts, props/railway.ts). Meters; heights over the line's own, which is the streets' where they cross. */
+export const RAILWAY = {
+  /** What a car drives on along the line: its width. */
+  width: 3.8,
+  /** How much of the street's relief its stones and panels take. */
+  relief: 0.4,
+  bed: {
+    step: 5,
+    height: -0.02,
+    /** Points across it, from its middle, and whether they are on the ground. */
+    across: [[-2.7, true], [-1.6, false], [1.6, false], [2.7, true]] as [number, boolean][],
+    /** Its picture's length along the line, and the stones' colors (rosier than they look, as all that is warm). */
+    tile: 2.6,
+    /** The moon on it, so it shows from the road. */
+    moon: 0x4a5568,
+    stones: ['#3f3b44', '#4e4851', '#312e36', '#5c545c', '#443e44'],
+    sleeper: { every: 0.65, length: 2.5, width: 0.25, colors: ['#8f868c', '#857c83', '#978e93', '#8a8086'] },
+  },
+  /** The rails: half the distance between them, how wide, their top (flush with the panels), and how far they are more than a picture. */
+  rail: { gauge: 0.75, width: 0.08, top: 0.155, color: 0x7d93ad, far: 60, tileSize: 48 },
+  /** Its bridge over a river: the girders' distance from the middle, how far over and under the line they reach, their thickness and colors. */
+  bridge: { aside: 2.6, over: 0.75, under: 1.1, thick: 0.1, color: 0x2c343e, rib: 0x434d59 },
+  /** The masts: the farthest apart, how far from the middle of the line, and how far the wire may stray from it between two. */
+  mast: { every: 46, off: 2.95, stray: 0.5, height: 7.1, thick: 0.17, color: 0x4d5762, glow: 0x10151c },
+  /** The wires: the one the train touches, the one it hangs from and how much that sags, and the ones between both, every so often. */
+  wire: { contact: 5.4, carrier: 6.7, sag: 0.75, hang: 7.5, color: 0x07090d },
+  /** Where a street or a dirt track goes over: strips along the line, from and to so far from its middle, in their colors; and how far past the way's edges. Over the lane paint. */
+  panel: {
+    height: 0.145,
+    street: { more: 1.1, strips: [[-1.5, -1.42, 0x6a7078], [-1.42, -0.81, 0x24282f], [-0.81, -0.62, 0x05070a], [-0.62, -0.02, 0x272b32], [-0.02, 0.02, 0x0b0d11], [0.02, 0.62, 0x24282f], [0.62, 0.81, 0x05070a], [0.81, 1.42, 0x272b32], [1.42, 1.5, 0x6a7078]] as [number, number, number][] },
+    track: { more: 0.4, strips: [[-1.45, -1.14, 0x4a383b], [-1.12, -0.83, 0x55423f], [-0.83, -0.61, 0x070607], [-0.61, -0.31, 0x4d3a3d], [-0.29, 0, 0x584447], [0.02, 0.31, 0x493639], [0.33, 0.61, 0x524043], [0.61, 0.83, 0x070607], [0.83, 1.12, 0x4d3a3d], [1.14, 1.45, 0x564245]] as [number, number, number][] },
+  },
+  /** The crossed boards that warn of the line: how far back from it, how far from the way's side, how high their middle and how long. */
+  warning: { back: 4.2, aside: 0.9, height: 2.5, size: 1.25, pale: 0xd8d0d4, red: 0xc01f2e, post: 0x4b525b, glow: 0x15151a },
+};
+
 /** A wooden pier (`PIERS.coves`). Meters. */
 export interface PierSpec {
   /** From where the skeleton draws its start: how far inland it begins, and how far out it ends. */
@@ -877,6 +913,8 @@ export const BIGMAP = {
     avenue: '#c3d3e8',
     pier: '#b08a60',
     track: '#8f7a68',
+    rail: '#ff7a86',
+    sleeper: '#141a24',
     label: '#e8f2ff',
     landmark: '#9fe0b0',
     cove: '#5ad8ff',
@@ -1149,6 +1187,7 @@ export const MINIMAP = {
     road: '#2c6f94',
     mainRoad: '#58a8cc',
     track: '#a8887a',
+    rail: '#ff7a86',
     car: '#ffffff',
   },
 };

@@ -31,6 +31,7 @@ export class Minimap {
   /** Roads batched by stroke width (rounded to 1 m), minor and main apart. */
   private readonly roads: { width: number; main: boolean; over: boolean; path: Path2D }[] = [];
   private readonly tracks = new Path2D();
+  private readonly rails = new Path2D();
   private readonly rivers: { width: number; path: Path2D }[] = [];
   /** Canvas pixels per CSS pixel. */
   private density = 1;
@@ -88,6 +89,7 @@ export class Minimap {
     for (const [, flat] of city.parks) pathOf(flat, true, this.parks);
     for (const flat of city.water) pathOf(flat, true, this.water);
     for (const [, , flat] of city.tracks ?? []) pathOf(flat, false, this.tracks);
+    for (const [, flat] of city.rails ?? []) pathOf(flat, false, this.rails);
     for (const [width, flat] of city.rivers) this.rivers.push({ width, path: pathOf(flat) });
     const batches = new Map<string, { width: number; main: boolean; over: boolean; path: Path2D }>();
     for (const [width, flat, , , , main, , deck] of city.roads) {
@@ -193,6 +195,9 @@ export class Minimap {
     ctx.setLineDash([(3 * d) / k, (3 * d) / k]);
     ctx.stroke(this.tracks);
     ctx.setLineDash([]);
+    ctx.strokeStyle = c.rail;
+    ctx.lineWidth = (1.4 * d) / k;
+    ctx.stroke(this.rails);
     for (const r of this.roads) {
       ctx.strokeStyle = r.main ? c.mainRoad : c.road;
       ctx.lineWidth = Math.max(minW, r.width * 0.8);

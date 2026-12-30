@@ -2,6 +2,7 @@ import { describe, expect, it, test } from 'vitest';
 import lowlight from '../../../data/lowlight/city.json';
 import { Terrain } from '../city/terrain';
 import { DRIVE, PIERS, TRACKS } from '../config';
+import { cityExtent, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
 import type { CityData, Road } from '../types';
 import { pierSite, pierSpec } from './pierSite';
@@ -24,6 +25,11 @@ describe("the city's tracks", () => {
   it('are never too steep to drive', () => {
     for (const [name, , f] of tracks)
       for (let i = 0; i + 3 < f.length; i += 2) expect(Math.abs(ground(f[i + 2], f[i + 3]) - ground(f[i], f[i + 1])) / Math.hypot(f[i + 2] - f[i], f[i + 3] - f[i + 1]), name).toBeLessThan(DRIVE.steep);
+  });
+
+  it('go through no building', () => {
+    const built = new Obstacles(city.blds.map((b) => b[1]), cityExtent(city.roads, 40));
+    for (const [name, , f] of tracks) for (let i = 0; i < f.length; i += 2) expect(built.free(f[i], f[i + 1], 1.5), name).toBe(true);
   });
 
   it('lead to the piers that are off the streets', () => {
