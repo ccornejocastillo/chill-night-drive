@@ -1,6 +1,6 @@
-import { SOUND, type VehicleName, VEHICLES } from '../config';
+import { GATES, SOUND, type VehicleName, VEHICLES } from '../config';
 import type { Engine } from '../drive/engine';
-import { engineLoop, windLoop } from './loops';
+import { bellLoop, engineLoop, windLoop } from './loops';
 
 /** One vehicle's sound: the engine, at two speeds that cross over, through its muffler; and the air and the tires. */
 class Voice {
@@ -77,6 +77,7 @@ const loop = (context: BaseAudioContext, buffer: AudioBuffer): AudioBufferSource
 export class EngineMix {
   readonly out: GainNode;
   private readonly voices: Record<VehicleName, Voice>;
+  private readonly bell: GainNode;
 
   constructor(private readonly context: BaseAudioContext) {
     this.out = context.createGain();
@@ -87,12 +88,22 @@ export class EngineMix {
       v.out.gain.value = 0;
       v.out.connect(this.out);
     }
+    // the level crossings' bell, softened by the air
+    this.bell = context.createGain();
+    this.bell.gain.value = 0;
+    const air = context.createBiquadFilter();
+    air.type = 'lowpass';
+    air.frequency.value = 2600;
+    const ring = loop(context, bufferOf(context, bellLoop(SOUND.bell, context.sampleRate)));
+    ring.connect(air).connect(this.bell).connect(this.out);
+    ring.start();
     this.out.connect(context.destination);
   }
 
-  update(vehicle: VehicleName, engine: Engine, speed: number, volume: number, at = this.context.currentTime) {
+  update(vehicle: VehicleName, engine: Engine, speed: number, volume: number, bell = 0, at = this.context.currentTime) {
     for (const [name, v] of Object.entries(this.voices)) v.out.gain.setTargetAtTime(name === vehicle ? 1 : 0, at, 0.05);
     this.voices[vehicle].update(engine, speed, at);
+    this.bell.gain.setTargetAtTime(bell * GATES.bell.volume * SOUND.vehicles[vehicle].outside, at, 0.15);
     this.out.gain.setTargetAtTime(volume, at, 0.08);
   }
 }
@@ -136,7 +147,7 @@ export class EngineSound {
   }
 
   /** Every frame, also while the game stands still (`playing` false): then it fades out and stops working. */
-  update(now: number, playing: boolean, vehicle: VehicleName, engine: Engine, speed: number) {
+  update(now: number, playing: boolean, vehicle: VehicleName, engine: Engine, speed: number, bell = 0) {
     const { context, mix } = this;
     if (!context || !mix) return;
     const heard = playing && this.on;
@@ -151,7 +162,7 @@ export class EngineSound {
         return;
       }
     }
-    mix.update(vehicle, engine, speed, heard ? SOUND.volume : 0);
+    mix.update(vehicle, engine, speed, heard ? SOUND.volume : 0, bell);
   }
 }
 

@@ -9,7 +9,7 @@ import { Beams } from '../props/beams';
 import { Streaks } from '../props/wet';
 import type { Road } from '../types';
 import { createModels, type Lamp, type Model } from './models';
-import { type Kind, type Player, TrafficSim, type Vehicle } from './sim';
+import { type Gate, type Kind, type Player, TrafficSim, type Vehicle } from './sim';
 
 /** Draws one kind of car: its body, painted per instance. */
 function bodies({ geometry }: Model): THREE.InstancedMesh {
@@ -100,9 +100,10 @@ export class Traffic {
     roads: Road[],
     signals: TrafficSignals,
     private readonly surface: Surface,
+    gates: Gate[] = [],
     seed = Math.floor(Math.random() * 2 ** 31),
   ) {
-    this.sim = new TrafficSim(roads, signals.lights, (i, t) => signals.phase(i, t), seeded(seed));
+    this.sim = new TrafficSim(roads, signals.lights, (i, t) => signals.phase(i, t), seeded(seed), gates);
     for (const kind of Object.keys(this.models) as Kind[]) this.group.add((this.bodies[kind] = bodies(this.models[kind])));
     // four lamps a car, and a roof sign
     this.lamps = dynamic(new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), TRAFFIC.max * 5));

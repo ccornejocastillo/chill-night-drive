@@ -834,6 +834,34 @@ export const RAILWAY = {
   warning: { back: 4.2, aside: 0.9, height: 2.5, size: 1.25, pale: 0xd8d0d4, red: 0xc01f2e, post: 0x4b525b, glow: 0x15151a },
 };
 
+/**
+ * The trains, all one way: one every so many seconds, how fast (m/s) and how long. Not drawn yet: they only close
+ * the level crossings.
+ */
+export const TRAINS = { every: 210, speed: 16, length: 62 };
+
+/** The level crossings' barriers (props/railTraffic.ts, props/levelCrossings.ts), a half one for each way. Meters and seconds. */
+export const GATES = {
+  /** The lights blink for `warn` s before the train; after `lag` the barriers come down, in `lower`; they go up `clear` after its end, in `raise`. */
+  warn: 17,
+  lag: 3,
+  lower: 5,
+  clear: 1.5,
+  raise: 4,
+  /** Drawn, and heard, only this near. */
+  far: 420,
+  /** The arm: its height, how far it goes up (radians), its size, and the length of each stripe. */
+  arm: { height: 1.02, up: 1.42, thick: 0.1, stripe: 0.62, pale: 0x9a949b, red: 0x9c1826, box: 0x39424d, glow: 0x12141a },
+  /** The two lights under the crossed boards, how often they swap (s), and the small ones along the arm. */
+  lights: { height: 1.72, apart: 0.36, radius: 0.13, blink: 0.55, on: 0xff2034, off: 0x140407, board: 0x0b0d12, glare: 1.5, small: 0.055, along: [0.35, 0.68, 0.97] },
+  /** The white line where cars stop: how far before the barrier, and how wide. */
+  line: { before: 1, width: 0.4, color: 0xaab4c0 },
+  /** Cars keep this far from the line's middle past the crossing, and wait before it if there is no room there. */
+  room: 3.2,
+  /** Its bell: how loud beside it, and how far it is heard. */
+  bell: { volume: 0.3, far: 130 },
+};
+
 /** A wooden pier (`PIERS.coves`). Meters. */
 export interface PierSpec {
   /** From where the skeleton draws its start: how far inland it begins, and how far out it ends. */
@@ -1130,6 +1158,13 @@ export const ENGINES: Record<VehicleName, EngineSpec> = {
   motorcycle: { idle: 1050, limit: 7000, gears: [10, 15.5, 20.5, 25.5, 30, 34], up: [2700, 4800], down: 1700, slip: 1300, shift: 0.16, inertia: 0.09, start: 0.6 },
 };
 
+/** A bell: a strike every `every` s, `strikes` to a loop, and its notes: Hz, seconds to die away, strength. */
+export interface BellVoice {
+  every: number;
+  strikes: number;
+  notes: [number, number, number][];
+}
+
 /** What an engine sounds like (sound/loops.ts). */
 export interface EngineVoice {
   /** The crank's angles at which a cylinder fires, of the 720° of a cycle, and how strong each cylinder is. */
@@ -1149,6 +1184,8 @@ export interface EngineVoice {
  */
 export const SOUND = {
   volume: 0.55,
+  /** The level crossings' bell: a strike every so many seconds, and its notes (Hz, how long each lasts, how strong). */
+  bell: { every: 0.44, strikes: 8, notes: [[690, 0.3, 1], [1015, 0.2, 0.5], [1730, 0.1, 0.28], [2480, 0.05, 0.12]] } as BellVoice,
   vehicles: {
     // an old four-cylinder, heard from inside: even, and muffled
     car: {
@@ -1159,6 +1196,8 @@ export const SOUND = {
       idle: 0.34,
       pull: 0.85,
       wind: 0.5,
+      // what is heard of the world outside
+      outside: 0.6,
     },
     // a big parallel twin with its cranks at 270°: it fires unevenly, like a V-twin, a gallop at low speed
     motorcycle: {
@@ -1169,8 +1208,9 @@ export const SOUND = {
       idle: 0.42,
       pull: 1,
       wind: 0.85,
+      outside: 1,
     },
-  } as Record<VehicleName, { voice: EngineVoice; layers: [number, number]; muffled: number; open: number; idle: number; pull: number; wind: number }>,
+  } as Record<VehicleName, { voice: EngineVoice; layers: [number, number]; muffled: number; open: number; idle: number; pull: number; wind: number; outside: number }>,
 };
 
 /** The motorcycle's clock and mirrors (cockpit/motorcycleModel.ts). */

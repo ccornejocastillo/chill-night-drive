@@ -256,6 +256,7 @@ function follow(s: Session, w: World, now: number, dt: number) {
   minimap?.update(now, car.x, car.z, car.heading, road ? (w.drive.names[road[2]] ?? '') : '', pilot.limit);
   // traffic lights keep their own cycle: nothing turns green for the player
   w.signals.update(now, s.clock);
+  w.gates.update(s.clock, cam.position.x, cam.position.z);
   w.lamps.around(car.x, car.z);
   w.fields.update(cam.position.x, cam.position.z);
   w.traffic.update(shown, s.clock, car, cam.position);
@@ -324,7 +325,7 @@ function tick(now: number) {
   hud.setRaining(weather.raining);
   if (session && world) {
     session.step(dt);
-    if (session.manual) sound.update(now, running, session.manual.vehicle, session.manual.engine, session.manual.speed);
+    if (session.manual) sound.update(now, running, session.manual.vehicle, session.manual.engine, session.manual.speed, world.gates.bell);
     const car = session.manual?.car;
     intro.update(now, car ? Math.hypot(car.x - world.start.x, car.z - world.start.z) : 0);
     // while the view stands still (paused, or loading), the vehicle and the minimap do too

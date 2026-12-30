@@ -1,4 +1,4 @@
-import { CAR, SIGNALS, TRAFFIC } from '../config';
+import { CAR, GATES, SIGNALS, TRAFFIC } from '../config';
 import type { Road } from '../types';
 import { type Junction, type Lane, type Path, StreetNetwork } from './network';
 
@@ -41,11 +41,32 @@ export interface Vehicle {
   waiting: number;
 }
 
+/** A level crossing of a street: where, the street, how far before it cars stop (going along the street's points, and against them), and whether they must now. */
+export interface Gate {
+  x: number;
+  z: number;
+  road: number;
+  back: [number, number];
+  shut: (t: number) => boolean;
+}
+
+/** A level crossing as one lane meets it, in meters along the lane: where cars stop, and where they are clear of it. */
+interface Stop {
+  at: number;
+  past: number;
+  gate: Gate;
+}
+
 /** Below this length of street between two junctions a car does not stop there: it waits until it can cross both. */
 const SHORT = 18;
 
 /** A curve across a junction passes the player's middle at least this far, or the driver waits, meters. */
 const CLEAR_OF_PLAYER = 2.4;
+
+/** The longest car, meters. */
+const LONGEST = Math.max(...Object.values(TRAFFIC.kinds).map((k) => k.length));
+
+const NONE: Stop[] = [];
 
 /** A car standing this long (s) before a junction it could cross gives its turn up. */
 const HELD_UP = 6;
@@ -57,6 +78,7 @@ export class TrafficSim {
   private readonly spots: { lane: Lane; at: number; x: number; z: number; weight: number }[] = [];
   private last: { x: number; z: number } | null = null;
   private nextSpawn = 0;
+  private readonly stops = new Map<Path, Stop[]>();
 
   /**
    * `phase` tells where a traffic light is in its cycle (seconds from the start of its green) at a
@@ -67,8 +89,10 @@ export class TrafficSim {
     lights: (readonly [number, number, number])[],
     private readonly phase: (light: number, t: number) => number,
     private readonly random: () => number,
+    private readonly gates: Gate[] = [],
   ) {
     this.network = new StreetNetwork(roads, lights, (SIGNALS.green + SIGNALS.amber + SIGNALS.red) / 2);
+    for (const lane of this.network.lanes) this.waitBefore(lane);
     for (const lane of this.network.lanes) {
       if (lane.length < 30) continue;
       const weight = roads[lane.road][5] ? TRAFFIC.mainShare : 1;
@@ -84,6 +108,48 @@ export class TrafficSim {
         done += l;
       }
     }
+  }
+
+  /** Where a lane has a level crossing too near the junction after it for a car to wait between both, the wait for the junction is before the crossing. */
+  private waitBefore(lane: Lane) {
+    for (const g of this.gates) {
+      if (g.road !== lane.road) continue;
+      const m = lane.middle;
+      const i = m.findIndex(([x, z]) => Math.hypot(x - g.x, z - g.z) < 0.5);
+      if (i < 0) continue;
+      let left = 0;
+      for (let k = i; k + 1 < m.length; k++) left += Math.hypot(m[k + 1][0] - m[k][0], m[k + 1][1] - m[k][1]);
+      if (left - lane.stop < GATES.room + LONGEST) lane.stop = left + this.back(g, lane) + GATES.line.before;
+    }
+  }
+
+  /** How far before a crossing a lane's barrier is. */
+  private back(g: Gate, lane: Lane): number {
+    const f = this.roads[lane.road][1];
+    const index = ([x, z]: [number, number]) => {
+      let best = 0;
+      for (let i = 0; i < f.length; i += 2) if (Math.hypot(f[i] - x, f[i + 1] - z) < Math.hypot(f[best] - x, f[best + 1] - z)) best = i;
+      return best;
+    };
+    return g.back[index(lane.middle[0]) <= index(lane.middle[1]) ? 0 : 1];
+  }
+
+  /** The level crossings on a lane's path. */
+  private stopsOn(p: Path): Stop[] {
+    if (!p.lane || !this.gates.length) return NONE;
+    const known = this.stops.get(p);
+    if (known) return known;
+    const lane = p.lane;
+    const out: Stop[] = [];
+    for (const g of this.gates) {
+      if (g.road !== lane.road || !lane.middle.some(([x, z]) => Math.hypot(x - g.x, z - g.z) < 0.5)) continue;
+      let i = 0;
+      for (let k = 1; k < p.x.length; k++) if (Math.hypot(p.x[k] - g.x, p.z[k] - g.z) < Math.hypot(p.x[i] - g.x, p.z[i] - g.z)) i = k;
+      const back = this.back(g, lane) + GATES.line.before;
+      out.push({ at: p.s[i] - back, past: p.s[i] + back, gate: g });
+    }
+    this.stops.set(p, out);
+    return out;
   }
 
   /** Moves every car `dt` seconds on; `t` is the game clock (the traffic lights'). */
@@ -139,6 +205,7 @@ export class TrafficSim {
       const ahead = (spot.x - player.x) * Math.cos(player.heading) + (spot.z - player.z) * Math.sin(player.heading) > 0;
       if (!jumped && ahead !== this.random() < TRAFFIC.ahead) continue;
       if (this.cars.some((c) => Math.hypot(c.x - spot.x, c.z - spot.z) < TRAFFIC.apart)) continue;
+      if (this.gates.some((g) => Math.hypot(g.x - spot.x, g.z - spot.z) < 14)) continue;
       this.spawn(spot.lane, spot.at);
       k++;
     }
@@ -238,6 +305,23 @@ export class TrafficSim {
 
     this.meetPlayer(c, player, follow);
 
+    // level crossings: stop before one that closes, or where there is no room past it
+    offset = 0;
+    let shut = Infinity;
+    for (const p of c.route) {
+      if (offset - nose > TRAFFIC.look || shut < Infinity) break;
+      for (const { at, past, gate } of this.stopsOn(p)) {
+        const left = offset + at - nose;
+        // over the line there is no going back; nor for one too near to stop when the lights begin
+        if (left < -1.2 || left < ((v * v) / (2 * brake)) * 0.7 - 0.5) continue;
+        const full = () => this.cars.some((o) => o !== c && o.route[0] === p && o.speed < 2 && o.s > c.s && o.s - o.length / 2 > at && o.s - o.length / 2 < past + c.length);
+        if (!gate.shut(t) && !full()) continue;
+        follow(Math.max(0.3, left + standstill), 0);
+        shut = Math.min(shut, offset + at);
+      }
+      offset += p.length;
+    }
+
     // junctions: ask to cross when it is time to brake for the line, and stop there if the answer is no
     offset = 0;
     for (let k = 0; k + 1 < c.route.length; k++) {
@@ -253,11 +337,12 @@ export class TrafficSim {
       // past the line there is no going back
       if (held && left < 0) continue;
       const color = this.color(p.lane, t);
-      const pass = color === 'green' || (color === 'amber' && left < braking * 0.8);
+      // (nor is one asked for from behind a closed level crossing)
+      const pass = (color === 'green' || (color === 'amber' && left < braking * 0.8)) && shut > offset;
       // nor does a car that is held up before the line (behind the player, say) keep the others waiting
       const heldUp = c.waiting > HELD_UP;
       if (held && (!pass || heldUp)) this.release(c, curve);
-      if (pass && !(held && heldUp) && (held || (left < braking + 10 && this.ask(c, k, offset, player)))) continue;
+      if (pass && !(held && heldUp) && (held || (left < braking + 10 && this.ask(c, k, offset, player, t)))) continue;
       if (left > -1.5 || !held) follow(Math.max(0.3, left + standstill - 0.6), 0);
       break;
     }
@@ -324,7 +409,7 @@ export class TrafficSim {
    * car crossing it gets in the way, the street after it has room, and (if that street is too short to
    * wait in) the next junction can be had too.
    */
-  private ask(c: Vehicle, k: number, end: number, player: Player): boolean {
+  private ask(c: Vehicle, k: number, end: number, player: Player, t: number): boolean {
     const got: { junction: Junction; path: Path; until: number }[] = [];
     let offset = end;
     for (let i = k; i + 2 < c.route.length; i += 2) {
@@ -336,6 +421,8 @@ export class TrafficSim {
       if (this.playerOn(c, curve, player)) return false;
       // room to leave the junction clear
       if (this.cars.some((o) => o !== c && o.route[0] === to && o.speed < 2 && o.s - o.length / 2 < c.length + 2)) return false;
+      // nor into a level crossing that is closed right after it
+      if (this.stopsOn(to).some((s) => s.at < c.length + 1.5 && s.gate.shut(t))) return false;
       if (!c.crossing.some((x) => x.path === curve)) got.push({ junction, path: curve, until: c.driven + offset - c.s + c.length / 2 + 0.5 });
       if (to.length >= SHORT) break;
       offset += to.length;
