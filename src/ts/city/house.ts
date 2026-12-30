@@ -28,6 +28,8 @@ export interface Face {
 
 export interface House {
   faces: Face[];
+  /** The foot of the door's steps, and the way the door looks (a unit vector). */
+  door: { x: number; z: number; ux: number; uz: number };
   /** The porch's lantern: the ground in front of it, where it shines, and the wall around it: corners as a face's, and how far each is from the lantern, sideways and up, meters. Null when it is off. */
   light: { x: number; z: number; wall: Face['at']; from: [number, number][] } | null;
 }
@@ -142,14 +144,14 @@ export function house([height, flat]: Building, country: boolean, ground: Height
   const pane = (): Cell => (random() < lit ? (['litA', 'litB', 'litC'] as const)[Math.floor(random() * 3)] : 'dark');
 
   let side = f;
-  const door = Math.floor(random() * 3) - 1;
+  const slot = Math.floor(random() * 3) - 1;
   let doorAt = 0;
   for (let k = 0; k < 4; k++, side = side.turned()) {
     side.front(0, side.a * 2, country ? floor : low, eaves, side.b, walls, true);
     const slots = Math.max(2, Math.round((side.a * 2) / 3));
     for (let n = 0; n < slots; n++) {
       const x = ((n + 0.5) / slots - 0.5) * side.a * 2;
-      const isDoor = k === 0 && n === Math.min(slots - 1, Math.max(0, Math.round((slots - 1) / 2 + door)));
+      const isDoor = k === 0 && n === Math.min(slots - 1, Math.max(0, Math.round((slots - 1) / 2 + slot)));
       // the back and the sides have fewer
       if (!isDoor && (k === 0 || random() < 0.6)) side.front(x, 1.95, floor + 0.8, floor + 2.3, side.b + 0.05, pane());
       if (upstairs && (k === 0 || random() < 0.5)) side.front(x, 1.95, floor + 2.95, floor + 4.4, side.b + 0.05, pane());
@@ -174,7 +176,9 @@ export function house([height, flat]: Building, country: boolean, ground: Height
     roof.box([x - 0.32, eaves, z - 0.32], [x + 0.32, top, z + 0.32], 'stone');
     roof.box([x - 0.4, top, z - 0.4], [x + 0.4, top + 0.12, z + 0.4], 'stone', 0.7);
   }
-  if (!lit || (!country && random() < 0.55)) return { faces: out, light: null };
+  const [dx, , dz] = f.at(doorAt, 0, b + 1.75);
+  const door = { x: dx, z: dz, ux: (front.mx - cx) / front.half, uz: (front.mz - cz) / front.half };
+  if (!lit || (!country && random() < 0.55)) return { faces: out, door, light: null };
   const step = f.at(doorAt, 0, b + 2.6);
   // on the wall, as far as it goes: the light is a picture on a face, and may not stick out past a corner
   const [half, y] = [HOUSES.pool.wall / 2, floor + 1.85];
@@ -182,8 +186,14 @@ export function house([height, flat]: Building, country: boolean, ground: Height
   const corners = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([i, j]) => [Math.max(-a, Math.min(a, x + i * half)), Math.max(floor, Math.min(eaves, y + j * half))]);
   // behind the door and the windows, which stand out against it
   const wall = corners.map(([u, v]) => f.at(u, v, b + 0.025)) as Face['at'];
-  return { faces: out, light: { x: step[0], z: step[2], wall, from: corners.map(([u, v]) => [u - x, v - y]) } };
+  return { faces: out, door, light: { x: step[0], z: step[2], wall, from: corners.map(([u, v]) => [u - x, v - y]) } };
 }
+
+/** The seed of a house's own randomness, by where it stands. */
+export const houseSeed = ([, f]: Building): number => {
+  const [x, z] = centerOf(f);
+  return (Math.imul(Math.round(x * 10), 73856093) ^ Math.imul(Math.round(z * 10), 19349663)) >>> 0;
+};
 
 /** The color of the walls over their material: cream, gray, dusty blue, green or red, lighter or darker. */
 function paint(random: () => number): Tint {

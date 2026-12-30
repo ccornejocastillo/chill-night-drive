@@ -89,6 +89,9 @@ export type Boat = [x: number, z: number, angle: number, length: number];
  */
 export type TerrainData = [x0: number, z0: number, cell: number, cols: number, rows: number, dh: number[]];
 
+/** A dirt track from a road's edge to a place off the streets; `clearing` is the radius of the round one at its end (0: none). */
+export type Track = [name: string, width: number, flat: Flat, clearing: number];
+
 export interface CityData {
   roads: Road[];
   streetNames: string[];
@@ -109,6 +112,7 @@ export interface CityData {
   signs?: NeonSign[];
   garlands?: Garland[];
   boats?: Boat[];
+  tracks?: Track[];
   places?: Place[];
   /** Where the game starts (generated cities); without it the car starts at the first road's start. */
   start?: Start;

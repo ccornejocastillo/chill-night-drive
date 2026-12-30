@@ -773,6 +773,20 @@ export const BOATS = {
   streaks: 1.4,
 };
 
+/** The dirt tracks (props/trackSites.ts, props/tracks.ts). Meters. */
+export const TRACKS = {
+  color: 0x8a7258,
+  /** A row of points every so often along one, and those across it: how far out (1 its edge), how much of the dirt shows over the ground, and how light it is. */
+  step: 1,
+  across: [[-1.28, 0, 1], [-0.95, 0.75, 0.75], [-0.62, 1, 1], [-0.34, 0.95, 0.9], [0, 0.42, 0.75], [0.34, 0.95, 0.9], [0.62, 1, 1], [0.95, 0.75, 0.75], [1.28, 0, 1]] as [number, number, number][],
+  /** From the road to a country house's door: between these distances, and on no slope over `steep`. */
+  drive: { from: 4, far: 70, width: 2.1, steep: 0.3 },
+  /** How far ahead of a clearing no tree stands. */
+  view: 60,
+  /** The sign where a track leaves the road: so far down it, so far out from its side, the board's sizes and its lower edge. */
+  sign: { inside: 1.6, aside: 1.3, width: 1.9, height: 0.36, bottom: 1.35 },
+};
+
 /** A wooden pier (`PIERS.coves`). Meters. */
 export interface PierSpec {
   /** From where the skeleton draws its start: how far inland it begins, and how far out it ends. */
@@ -862,6 +876,7 @@ export const BIGMAP = {
     main: '#9fb3cc',
     avenue: '#c3d3e8',
     pier: '#b08a60',
+    track: '#8f7a68',
     label: '#e8f2ff',
     landmark: '#9fe0b0',
     cove: '#5ad8ff',
@@ -1133,6 +1148,7 @@ export const MINIMAP = {
     water: '#0d4f94',
     road: '#2c6f94',
     mainRoad: '#58a8cc',
+    track: '#a8887a',
     car: '#ffffff',
   },
 };

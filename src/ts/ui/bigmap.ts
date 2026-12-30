@@ -219,6 +219,15 @@ export class BigMap {
         this.path(f, false);
         ctx.stroke();
       }
+    // the dirt tracks, dashed
+    ctx.strokeStyle = c.track;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([2, 2.5]);
+    for (const [, , f] of city.tracks ?? []) {
+      this.path(f, false);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
     ctx.strokeStyle = c.pier;
     for (const [w, f, bridge] of city.foot) {
       if (!bridge) continue;
