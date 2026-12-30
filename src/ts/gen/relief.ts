@@ -71,6 +71,8 @@ export const RELIEF = {
   reach: 60,
   /** Passes of averaging over the embankments, to soften the creases between them. */
   soften: 4,
+  /** A beach lies `edge` m over the sea at the water and rises gently inland; behind it the ground climbs no steeper than `bank` (`settleBeaches`). */
+  beach: { edge: 0.5, slope: 0.07, bank: 0.5 },
   /** Past the coast the ground is down on the sea floor within `reach` m, starting `road` m from any road's edge (`clearSea`). */
   bluff: { reach: 18, road: 6 },
 };
@@ -291,6 +293,26 @@ export function carve(t: Terrain, lines: Carve[]) {
         if (flat[i] || best[i] === Infinity) continue;
         t.h[i] = (h[i] * 4 + h[i - 1] + h[i + 1] + h[i - t.cols] + h[i + t.cols]) / 8;
       }
+  }
+}
+
+/**
+ * Brings the beaches down to the sea: a coast that is a cliff left its sand hanging on it. The ground behind
+ * them comes down too, to a bank up to where it was. It only ever lowers the ground.
+ */
+export function settleBeaches(t: Terrain, beaches: P[][], coastDistance: (p: P, max: number) => number) {
+  const { edge, slope, bank } = RELIEF.beach;
+  const most = t.h.reduce((a, b) => Math.max(a, b), 0);
+  for (const ring of beaches) {
+    // (the back of the sand: how high it gets)
+    const back = edge + slope * Math.max(...ring.map((p) => coastDistance(p, 100)));
+    each(t, bbox(ring, (most - back) / bank), (i, p) => {
+      let far = Infinity;
+      if (inPolygon(p, ring)) far = 0;
+      else ring.forEach((a, k) => (far = Math.min(far, closestOnSegment(p, a, ring[(k + 1) % ring.length]).d)));
+      const top = far === 0 ? edge + slope * coastDistance(p, 100) : back + bank * far;
+      if (t.h[i] > top) t.h[i] = top;
+    });
   }
 }
 

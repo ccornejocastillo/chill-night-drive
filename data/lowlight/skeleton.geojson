@@ -106,6 +106,8 @@
  "geometry": {"type": "LineString", "coordinates": [[-0.0098330,0.0149195],[-0.0098904,0.0150668],[-0.0099263,0.0152613],[-0.0098724,0.0153834]]}},
 {"type": "Feature", "properties": {"kind": "track", "name": "Crater Lake", "clearing": 6.5},
  "geometry": {"type": "LineString", "coordinates": [[-0.0066226,-0.0002339],[-0.0065909,0.0000329],[-0.0067471,0.0002802],[-0.0067702,0.0005191],[-0.0067683,0.0007135]]}},
+{"type": "Feature", "properties": {"kind": "track", "name": "North Cove Beach"},
+ "geometry": {"type": "LineString", "coordinates": [[-0.0060007,0.0154648],[-0.0062343,0.0156908],[-0.0065397,0.0158898],[-0.0068990,0.0160345],[-0.0072943,0.0159893]]}},
 {"type": "Feature", "properties": {"kind": "track", "name": "West Cove Beach"},
  "geometry": {"type": "LineString", "coordinates": [[-0.0223203,-0.0016125],[-0.0223984,-0.0016446],[-0.0224523,-0.0017176],[-0.0225170,-0.0017584],[-0.0225718,-0.0017867]]}},
 {"type": "Feature", "properties": {"kind": "track", "name": "South Cove Beach"},

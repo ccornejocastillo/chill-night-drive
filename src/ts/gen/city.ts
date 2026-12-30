@@ -5,7 +5,7 @@ import { trackFrom } from './tracks';
 import { archProfile, DECK, deckProfile, selfOverlaps, towersOn } from './decks';
 import { fill, SIDEWALK, type Street } from './fill';
 import { closestOnSegment, dist, inPolygon, lerp, type P } from './geom';
-import { carve, clearSea, GRADE, naturalTerrain, profiles, riverProfile, settleTowns, simplifyProfile, steepest } from './relief';
+import { carve, clearSea, GRADE, naturalTerrain, profiles, riverProfile, settleBeaches, settleTowns, simplifyProfile, steepest } from './relief';
 import { deckWithRamps, heightOn, type Interchange, interchanges, RAMP, rampPieces, rampProfile, rampsAt, rampWay } from './ramps';
 import { isSky, type Skeleton, type SkeletonRoad } from './skeleton';
 import { buildStreets, laneWidth, skeletonWay, underWay } from './streets';
@@ -253,6 +253,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     // the districts on hills, rising gently from the flat ones (downtown, the neon district, the harbor)
     const ringsOf = (kinds: string[]) => sk.districts.filter((d) => kinds.includes(d.kind)).map((d) => d.ring);
     settleTowns(ground, ringsOf(['residential']), ringsOf(['downtown', 'neon', 'harbor']));
+    settleBeaches(ground, beaches, (p, max) => water.coastDistance(p, max));
     carve(ground, sk.rivers.map((r) => ({ ...riverProfile(ground, r.pts), half: r.width / 2 })));
     const onGround = roads.map((r, i) => i).filter((i) => roads[i][7] === 0 && !isRamp.has(i));
     const solved = profiles(
