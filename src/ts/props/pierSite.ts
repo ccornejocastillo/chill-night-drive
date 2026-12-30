@@ -1,9 +1,9 @@
 import type { Height } from '../city/drape';
-import { PIERS } from '../config';
+import { PIERS, type PierSpec } from '../config';
 import type { Boat, CityData, Flat, Foot } from '../types';
 
 // Where a wooden pier is and what of it one can stand on or bump into (docs/design.md §5.7). Pure geometry, tested
-// on its own; pier.ts draws it. A pier's axes: x to the right of who walks out, z along it from the shore.
+// on its own; pier.ts draws it. A pier's axes: x to the right of who walks out, z along it from its start.
 
 /** A pier's place: where it starts, the way it goes out (a unit vector), its length and its deck's height every `STEP` m. */
 export interface PierSite {
@@ -12,32 +12,59 @@ export interface PierSite {
   fx: number;
   fz: number;
   length: number;
+  spec: PierSpec;
   ys: number[];
+  /** Where the footbridge it takes the place of ended. */
+  drawn: number;
 }
 
 /** The deck's height is worked out at points this far apart, m. */
-const STEP = 2;
+const STEP = 0.5;
 
-/** Whether a footpath is a pier of wood: a footbridge that ends at one of `PIERS.coves`. */
-export function isWooden([, f, bridge]: Foot, places: CityData['places']): boolean {
+/** What a pier is like, if a footpath is one of wood: a footbridge that ends at one of `PIERS.coves`. */
+export function pierSpec([, f, bridge]: Foot, places: CityData['places']): PierSpec | null {
   const [x, z] = [f[f.length - 2], f[f.length - 1]];
-  return bridge === 1 && (places ?? []).some(([name, px, pz, kind]) => kind === 'cove' && PIERS.coves.includes(name) && Math.hypot(px - x, pz - z) < 2);
+  const cove = bridge === 1 && (places ?? []).find(([name, px, pz, kind]) => kind === 'cove' && name in PIERS.coves && Math.hypot(px - x, pz - z) < 2);
+  return cove ? PIERS.coves[cove[0]] : null;
 }
 
 /** Lays a pier from the street, whose height `street` gives, down to its deck over the water; it never sinks into the ground. */
-export function pierSite([, f]: Foot, street: Height, ground: Height): PierSite {
-  const [x, z, ex, ez] = [f[0], f[1], f[f.length - 2], f[f.length - 1]];
-  const length = Math.hypot(ex - x, ez - z);
-  const [fx, fz] = [(ex - x) / length, (ez - z) / length];
-  const ys: number[] = [];
-  for (let s = 0; s < length + STEP; s += STEP) {
-    // the highest ground under the walkway's width, and a little ahead
-    let land = -Infinity;
-    for (const along of [s - 1, s, s + 1]) for (const across of [-1, 0, 1]) land = Math.max(land, ground(x + fx * along + fz * across * 1.6, z + fz * along - fx * across * 1.6));
-    const from = s === 0 ? street(x, z) : ys[ys.length - 1] - PIERS.grade * STEP;
-    ys.push(s === 0 ? from : Math.max(PIERS.deck, land + 0.12, from));
-  }
-  return { x, z, fx, fz, length, ys };
+export function pierSite([, f]: Foot, spec: PierSpec, street: Height, ground: Height): PierSite {
+  const [sx, sz, ex, ez] = [f[0], f[1], f[f.length - 2], f[f.length - 1]];
+  const far = Math.hypot(ex - sx, ez - sz);
+  const [fx, fz] = [(ex - sx) / far, (ez - sz) / far];
+  const [x, z] = [sx - fx * spec.back, sz - fz * spec.back];
+  const length = spec.back + Math.min(spec.out, far);
+  // the highest ground across a width, a little before and past `s`
+  const land = (s: number, half: number) => {
+    let most = -Infinity;
+    for (const along of [s - 1, s, s + 1]) for (const side of [-1, -0.5, 0, 0.5, 1]) most = Math.max(most, ground(x + fx * along + fz * side * half, z + fz * along - fx * side * half));
+    return most + 0.12;
+  };
+  const start = street(x, z);
+  const { lookout } = spec;
+  const ys = [start];
+  if (lookout) {
+    // level on the lookout, over the ground everywhere under it; then flights of stairs with a landing after each
+    let top = -Infinity;
+    for (let s = lookout.from + 1; s <= lookout.from + lookout.length; s += STEP) top = Math.max(top, land(s, lookout.width / 2));
+    let [flight, rest] = [0, 0];
+    for (let s = STEP; s < length + STEP; s += STEP) {
+      const before = ys[ys.length - 1];
+      if (s <= lookout.from) ys.push(start + ((top - start) * s) / lookout.from);
+      else if (s <= lookout.from + lookout.length) ys.push(top);
+      else if (rest > 0) {
+        rest -= STEP;
+        ys.push(before);
+      } else {
+        const down = Math.min(PIERS.stairs.grade * STEP, before - PIERS.deck);
+        flight += down;
+        ys.push(before - down);
+        if (flight >= PIERS.stairs.flight) [flight, rest] = [0, PIERS.stairs.landing];
+      }
+    }
+  } else for (let s = STEP; s < length + STEP; s += STEP) ys.push(Math.max(PIERS.deck, land(s, spec.width / 2), ys[ys.length - 1] - PIERS.grade * STEP));
+  return { x, z, fx, fz, length, spec, ys, drawn: spec.back + far };
 }
 
 /** A point of a pier's axes, in the city. */
@@ -49,56 +76,88 @@ export function toPier(s: PierSite, x: number, z: number): [x: number, z: number
   return [dx * s.fz - dz * s.fx, dx * s.fx + dz * s.fz];
 }
 
-/** The deck's height `z` m from the shore. */
+/** The deck's height `z` m from its start. */
 export function deckAt({ ys }: PierSite, z: number): number {
   const k = Math.max(0, Math.min(ys.length - 1.001, z / STEP));
   const i = Math.floor(k);
   return ys[i] + (ys[i + 1] - ys[i]) * (k - i);
 }
 
-/** Whether (x, z) is on the pier, or within `margin` m of it. */
+/** The platform the vehicles get to (the lookout, or the one at the end): where it starts and ends, and half its width. */
+export function platform({ spec, length }: PierSite): { from: number; to: number; half: number } {
+  const { lookout, head } = spec;
+  if (lookout) return { from: lookout.from, to: lookout.from + lookout.length, half: lookout.width / 2 };
+  return { from: length - head.length, to: length, half: head.width / 2 };
+}
+
+/** Whether (x, z) is on what of the pier the vehicles get to, or within `margin` m of it. */
 export function onPier(s: PierSite, x: number, z: number, margin: number): boolean {
   const [u, v] = toPier(s, x, z);
-  if (v > s.length + margin) return false;
-  if (v >= -0.5 && Math.abs(u) <= PIERS.width / 2 + margin) return true;
-  return v >= s.length - PIERS.head.length - margin && Math.abs(u) <= PIERS.head.width / 2 + margin;
+  const { from, to, half } = platform(s);
+  if (v > to + margin) return false;
+  if (v >= -0.5 && Math.abs(u) <= s.spec.width / 2 + margin) return true;
+  return v >= from - margin && Math.abs(u) <= half + margin;
 }
 
 /** The pier as decks a car's surface is made of: lines, their widths and their heights. */
 export function pierDecks(s: PierSite): { flat: Flat; width: number; ys: number[] }[] {
-  const { width, length } = PIERS.head;
-  const n = Math.ceil(s.length / STEP);
-  const walk = Array.from({ length: n + 1 }, (_, i) => Math.min(s.length, i * STEP));
-  const mid = s.length - length / 2;
+  const { from, to, half } = platform(s);
+  const walk = Array.from({ length: Math.ceil(to / 2) + 1 }, (_, i) => Math.min(to, i * 2));
+  const mid = (from + to) / 2;
   return [
-    { flat: walk.flatMap((v) => fromPier(s, 0, v)), width: PIERS.width, ys: walk.map((v) => deckAt(s, v)) },
-    { flat: [...fromPier(s, -width / 2, mid), ...fromPier(s, width / 2, mid)], width: length, ys: [deckAt(s, mid), deckAt(s, mid)] },
+    { flat: walk.flatMap((v) => fromPier(s, 0, v)), width: s.spec.width, ys: walk.map((v) => deckAt(s, v)) },
+    { flat: [...fromPier(s, -half, mid), ...fromPier(s, half, mid)], width: to - from, ys: [deckAt(s, mid), deckAt(s, mid)] },
   ];
 }
 
-/** What on a pier stops a vehicle: the ropes along the walkway, the hut and the crates; the water around it does the rest. */
+/** A bench's length, and where the row of them stands from a platform's far edge. */
+export const BENCH = { length: 1.75, back: 1.5 };
+
+/** The benches: how far to a side each begins, and where along the pier. */
+export function benches(s: PierSite): [x: number, z: number][] {
+  const list = s.spec.benches.map((x): [number, number] => [x, s.length - BENCH.back]);
+  const { lookout, width } = s.spec;
+  if (!lookout) return list;
+  // on a lookout, one to each side of the stairs
+  const out = lookout.from + lookout.length - BENCH.back;
+  const gap = (lookout.width / 2 - width / 2 - BENCH.length) / 2;
+  return [...list, [-lookout.width / 2 + gap, out], [width / 2 + gap, out]];
+}
+
+/** What on a pier stops a vehicle: the ropes, the benches, the hut and the crates; the water around it does the rest. */
 export function pierWalls(s: PierSite): Flat[] {
   const box = (x0: number, x1: number, z0: number, z1: number): Flat => [...fromPier(s, x0, z0), ...fromPier(s, x1, z0), ...fromPier(s, x1, z1), ...fromPier(s, x0, z1)];
-  const near = s.length - PIERS.head.length;
   const { hut, crates, gate } = PIERS;
-  const half = PIERS.width / 2;
-  return [
-    ...[-1, 1].map((side) => box(side * half - 0.03, side * half + 0.03, gate.at, near)),
-    box(hut.side - hut.width / 2, hut.side + hut.width / 2, near + hut.from, near + hut.from + hut.depth),
-    box(crates.side - crates.half[0], crates.side + crates.half[0], near + crates.from - crates.half[1], near + crates.from + crates.half[1]),
-  ];
+  const { from, to, half: wide } = platform(s);
+  const half = s.spec.width / 2;
+  const walls = [-1, 1].map((side) => box(side * half - 0.03, side * half + 0.03, gate.at, from));
+  // (a lookout's ropes go all around it, and across the stairs)
+  if (s.spec.lookout)
+    walls.push(...[-1, 1].flatMap((side) => [box(side * wide - 0.03, side * wide + 0.03, from, to), box(Math.min(side * half, side * wide), Math.max(side * half, side * wide), from - 0.03, from + 0.03)]), box(-wide, wide, to - 0.03, to + 0.03));
+  for (const [x, z] of benches(s)) if (z > from && z < to) walls.push(box(x, x + BENCH.length, z - 0.1, z + 0.38));
+  if (s.spec.fishing)
+    walls.push(
+      box(hut.side - hut.width / 2, hut.side + hut.width / 2, from + hut.from, from + hut.from + hut.depth),
+      box(crates.side - crates.half[0], crates.side + crates.half[0], from + crates.from - crates.half[1], from + crates.from + crates.half[1]),
+    );
+  return walls;
 }
 
 /** The two posts at the entrance. */
 export const gatePosts = (s: PierSite): Flat => [-1, 1].flatMap((side) => fromPier(s, side * (PIERS.gate.gap / 2 + PIERS.gate.post), PIERS.gate.at));
 
-/** A boat as it lies by a pier: one moored along it a little off its ropes, none (null) where the platform is; any other as it was. */
+/** A boat as it lies by a pier: one moored along it a little off its ropes, none (null) where the platform is or past the end; any other as it was. */
 export function moored(s: PierSite, boat: Boat): Boat | null {
   const [x, z, angle, length] = boat;
   const [u, v] = toPier(s, x, z);
-  if (v < 0 || v > s.length + length / 2 || Math.abs(u) > PIERS.head.width / 2 + length / 2) return boat;
-  if (v > s.length - PIERS.head.length - length / 2 - 0.5) return null;
+  const { width, head } = s.spec;
   // (its beam is a third of its length)
-  const off = PIERS.width / 2 + length * 0.17 + 0.6;
+  const off = width / 2 + length * 0.17 + 0.6;
+  // what was moored along the footbridge, farther out than this pier goes
+  if (Math.abs(u) < off + 1 && v > s.length + length / 2 && v < s.drawn) return null;
+  if (v < 0 || v > s.length + length / 2 || Math.abs(u) > head.width / 2 + length / 2) return boat;
+  if (v > s.length - head.length - length / 2 - 0.5) return null;
+  // the big ones are the fishermen's: elsewhere they would hide the sea
+  if (!s.spec.fishing && length > PIERS.small) return null;
   return Math.abs(u) >= off ? boat : [...fromPier(s, u < 0 ? -off : off, v), angle, length];
 }

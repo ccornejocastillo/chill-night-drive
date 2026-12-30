@@ -4,16 +4,20 @@ import { Terrain } from '../city/terrain';
 import { CAR, MOTORCYCLE, PIERS } from '../config';
 import { carBody, Obstacles } from '../drive/obstacles';
 import type { Boat, CityData, Foot } from '../types';
-import { deckAt, fromPier, gatePosts, isWooden, moored, onPier, pierSite, pierWalls, toPier } from './pierSite';
+import { deckAt, fromPier, gatePosts, moored, onPier, pierSite, pierSpec, pierWalls, platform, toPier } from './pierSite';
 
 const city = lowlight as unknown as CityData;
 const terrain = Terrain.from(city.terrain);
-const foot = city.foot.find((f) => isWooden(f, city.places))!;
-const site = pierSite(foot, () => 5.5, (x, z) => terrain.height(x, z));
+const ground = (x: number, z: number) => terrain.height(x, z);
+/** The pier of a cove, from a street or a field at the ground's height, or at `start`. */
+const pier = (cove: string, start?: number) => {
+  const foot = city.foot.find((f) => pierSpec(f, city.places) === PIERS.coves[cove])!;
+  return pierSite(foot, PIERS.coves[cove], (x, z) => start ?? ground(x, z), ground);
+};
+const site = pier('West Cove', 5.5);
 
-test('West Cove has its wooden pier, and only the coves listed have one', () => {
-  expect(foot).toBeDefined();
-  expect(city.foot.filter((f) => isWooden(f, city.places)).length).toBe(PIERS.coves.length);
+test('every cove has its wooden pier', () => {
+  expect(city.foot.filter((f) => pierSpec(f, city.places)).length).toBe(Object.keys(PIERS.coves).length);
 });
 
 test('its axes go there and back', () => {
@@ -62,10 +66,33 @@ describe('who may go out on it', () => {
   });
 });
 
+describe('the pier on the cliff', () => {
+  const north = pier('North Cove');
+  const { from, to, half } = platform(north);
+
+  it('has a level lookout over the ground, and stairs down to the water', () => {
+    expect(deckAt(north, from + 1)).toBeCloseTo(deckAt(north, to));
+    expect(deckAt(north, to)).toBeGreaterThan(20);
+    expect(deckAt(north, north.length)).toBeCloseTo(PIERS.deck);
+    // the whole platform at its foot is down
+    expect(deckAt(north, north.length - north.spec.head.length)).toBeCloseTo(PIERS.deck);
+    for (let s = from + 1; s < north.length; s += 0.5) expect(deckAt(north, s)).toBeGreaterThan(terrain.height(...fromPier(north, 0, s)));
+  });
+
+  it('keeps the motorcycle on the lookout', () => {
+    const o = new Obstacles(pierWalls(north), { minX: -1e5, maxX: 1e5, minZ: -1e5, maxZ: 1e5 });
+    const free = carBody(o, MOTORCYCLE.length, MOTORCYCLE.width);
+    const heading = Math.atan2(north.fz, north.fx);
+    expect(free(...fromPier(north, 0, (from + to) / 2), heading)).toBe(true);
+    expect(free(...fromPier(north, 0, to), heading)).toBe(false);
+    expect(free(...fromPier(north, half, (from + to) / 2), heading)).toBe(false);
+  });
+});
+
 test('boats lie off its ropes, and none under the platform', () => {
   const at = (u: number, v: number): Boat => [...fromPier(site, u, v), 0, 8];
   const near = moored(site, at(2, 40))!;
-  expect(toPier(site, near[0], near[1])[0]).toBeGreaterThan(PIERS.width / 2 + 8 * 0.17);
+  expect(toPier(site, near[0], near[1])[0]).toBeGreaterThan(site.spec.width / 2 + 8 * 0.17);
   expect(moored(site, at(3, site.length - 3))).toBeNull();
   const far = at(30, 40);
   expect(moored(site, far)).toBe(far);
@@ -73,5 +100,5 @@ test('boats lie off its ropes, and none under the platform', () => {
 
 test('a footbridge elsewhere stays a footbridge', () => {
   const bridge: Foot = [3, [0, 0, 50, 0], 1, 0];
-  expect(isWooden(bridge, city.places)).toBe(false);
+  expect(pierSpec(bridge, city.places)).toBeNull();
 });

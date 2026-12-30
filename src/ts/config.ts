@@ -767,25 +767,46 @@ export const BOATS = {
   // (rosier than they look: the grading turns yellows cyan)
   light: 0xffb9bb,
   /** Cabin windows, lit warm, and the streaks of all these lights on the water (as WET's gains). */
-  window: 0xe09a9c,
+  window: 0xc08486,
   lightSize: 0.9,
   lantern: { spacing: 10, height: 1.6, color: 0xffc070 },
   streaks: 1.4,
 };
 
-/**
- * The wooden piers (props/pierSite.ts, props/pier.ts), by the cove they are in; a pier without an entry here is
- * still drawn as a footbridge. Meters.
- */
+/** A wooden pier (`PIERS.coves`). Meters. */
+export interface PierSpec {
+  /** From where the skeleton draws its start: how far inland it begins, and how far out it ends. */
+  back: number;
+  out: number;
+  /** The walkway's width. */
+  width: number;
+  /** The platform at its end: how wide across the pier, and how long. */
+  head: { width: number; length: number };
+  /** The benches at its end: how far to a side each begins. */
+  benches: number[];
+  /** Whether the fishermen have their hut and crates on it. */
+  fishing: boolean;
+  /** On a cliff: a platform at the top, `from` its start, where the vehicles stay; stairs go down from it. */
+  lookout?: { from: number; width: number; length: number };
+}
+
+/** The wooden piers (props/pierSite.ts, props/pier.ts), by the cove they are in; a pier without an entry here is still drawn as a footbridge. Meters. */
 export const PIERS = {
-  /** The coves whose pier is of wood. */
-  coves: ['West Cove'],
-  /** The walkway's width, and the deck's height over the water; from the street it comes down to it at this grade. */
-  width: 3.2,
+  coves: {
+    // the fishermen's: the longest
+    'West Cove': { back: 0, out: 90, width: 3.2, head: { width: 12, length: 8 }, benches: [0.6, 3.2], fishing: true },
+    // for a walk from the beach
+    'South Cove': { back: 0, out: 46, width: 3, head: { width: 10, length: 6 }, benches: [-4.6, -2.4, 0.6, 2.8], fishing: false },
+    // a lookout on the cliff, and a landing at its foot
+    'North Cove': { back: 5.5, out: 51, width: 2.6, head: { width: 8, length: 6 }, benches: [1], fishing: false, lookout: { from: 1.5, width: 7.4, length: 8 } },
+  } as Record<string, PierSpec>,
+  /** The deck's height over the water; from the street it comes down to it at this grade. */
   deck: 1.35,
   grade: 0.15,
-  /** The platform at its end: how wide across the pier, and how long. */
-  head: { width: 12, length: 8 },
+  /** Stairs: how steep, and a landing `landing` m long every `flight` m down. */
+  stairs: { grade: 0.8, flight: 5.6, landing: 1.6 },
+  /** The longest boat moored along a pier with no fishermen. */
+  small: 7,
   /** The posts at the entrance leave this much between them: the motorcycle passes, the car does not. */
   gate: { at: 1.2, gap: 1.5, post: 0.11 },
   /** Between the posts that hold the ropes, and how high they are. */

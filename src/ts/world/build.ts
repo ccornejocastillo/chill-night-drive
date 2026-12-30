@@ -25,7 +25,7 @@ import { Boats } from '../props/boats';
 import { NeonLights } from '../props/neon';
 import { Rooftops } from '../props/rooftops';
 import { createPier } from '../props/pier';
-import { gatePosts, isWooden, moored, onPier, pierDecks, pierSite, pierWalls } from '../props/pierSite';
+import { gatePosts, moored, onPier, pierDecks, pierSite, pierSpec, pierWalls, platform } from '../props/pierSite';
 import { createShopSigns, createWindowStreaks } from '../props/shops';
 import { TrafficSignals } from '../props/signals';
 import { createTrees } from '../props/trees';
@@ -119,10 +119,11 @@ export async function buildWorld(
   // what is on the roads stands on their surface (level across, on its own profile); a sidewalk lies
   // level with its road
   // the wooden piers are drawn on their own (props/pier.ts), not as footbridges
-  const wooden = city.foot.filter((f) => !terrain.isFlat && isWooden(f, city.places));
-  city = { ...city, foot: city.foot.filter((f) => !wooden.includes(f)) };
+  const specs = city.foot.map((f) => (terrain.isFlat ? null : pierSpec(f, city.places)));
+  const wooden = city.foot.flatMap((f, i) => (specs[i] ? [{ f, spec: specs[i] }] : []));
+  city = { ...city, foot: city.foot.filter((_, i) => !specs[i]) };
   const surface = new Surface(terrain, city.roads, city.foot, city.roadY);
-  const piers = wooden.map((f) => pierSite(f, (x, z) => surface.height(x, z), (x, z) => terrain.height(x, z)));
+  const piers = wooden.map(({ f, spec }) => pierSite(f, spec, (x, z) => surface.height(x, z), (x, z) => terrain.height(x, z)));
   for (const p of piers) for (const { flat, width, ys } of pierDecks(p)) surface.lay(flat, width, ys);
   scene.add(createSidewalks(city, mask, terrain, terrain.isFlat ? null : (x, z) => surface.street(x, z, SIDEWALK_REACH)));
   scene.add(createBridges(city, terrain));
@@ -138,9 +139,9 @@ export async function buildWorld(
   // the end of the map, a little past the outermost streets (else the car could not use their outer lane)
   const extent = cityExtent(city.roads, 40);
   const waterOnly = new Obstacles([], extent, undefined, city.water);
-  // the garage's lot is kept free of everything, and the land in front of its door of trees
+  // the garage's lot and the piers are kept free of everything, and the land in front of its door of trees
   const lot = (x: number, z: number) => garage !== null && onLot(garage, x, z, 0.8);
-  const blocked = (x: number, z: number) => lot(x, z) || roads.at(x, z) || mask.holeAt(x, z) || !waterOnly.free(x, z, 0.01);
+  const blocked = (x: number, z: number) => lot(x, z) || piers.some((p) => onPier(p, x, z, 0.6)) || roads.at(x, z) || mask.holeAt(x, z) || !waterOnly.free(x, z, 0.01);
   // the countryside: its groves are planted with the city's own trees
   const built = new Obstacles(city.blds.map((b) => b[1]), extent);
   const taken = (x: number, z: number) => blocked(x, z) || !built.free(x, z, 1.5);
@@ -198,7 +199,7 @@ export async function buildWorld(
     scene.add(pier.mesh);
     boats.light(pier.lanterns, PIERS.lanterns.glow, PIERS.lanterns.size);
     boats.light(pier.beacon, 0xff2a3c, 0.9);
-    headlights.smooth(site.x, site.z, site.fx, site.fz, PIERS.head.width / 2, 0.3, site.length);
+    headlights.smooth(site.x, site.z, site.fx, site.fz, platform(site).half, 0.3, platform(site).to);
   });
   const statues = (city.statues ?? []).map((s) => createStatue(s, surface));
   for (const s of statues) scene.add(s.group);
