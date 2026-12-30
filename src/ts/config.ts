@@ -820,6 +820,11 @@ export const RAILWAY = {
   rail: { gauge: 0.75, width: 0.08, top: 0.155, color: 0x7d93ad, far: 60, tileSize: 48 },
   /** Its bridge over a river: the girders' distance from the middle, how far over and under the line they reach, their thickness and colors. */
   bridge: { aside: 2.6, over: 0.75, under: 1.1, thick: 0.1, color: 0x2c343e, rib: 0x434d59 },
+  /**
+   * The tunnel's mouths (props/portal.ts), set in the hills of `HILL` (gen/rails.ts): half the block's width, its height
+   * and depth; the arch, half as wide as `arch`, straight up to `spring`; how far in the dark is, and the colors.
+   */
+  portal: { half: 5.2, high: 7.7, deep: 17, arch: 2.75, spring: 3.45, dark: 2.6, stone: 0x3a4049, pale: 0x59616c, soot: 0x0b0d11, black: 0x020306 },
   /** The masts: the farthest apart, how far from the middle of the line, and how far the wire may stray from it between two. */
   mast: { every: 46, off: 2.95, stray: 0.5, height: 7.1, thick: 0.17, color: 0x4d5762, glow: 0x10151c },
   /** The wires: the one the train touches, the one it hangs from and how much that sags, and the ones between both, every so often. */
@@ -834,11 +839,31 @@ export const RAILWAY = {
   warning: { back: 4.2, aside: 0.9, height: 2.5, size: 1.25, pale: 0xd8d0d4, red: 0xc01f2e, post: 0x4b525b, glow: 0x15151a },
 };
 
-/**
- * The trains, all one way: one every so many seconds, how fast (m/s) and how long. Not drawn yet: they only close
- * the level crossings.
- */
-export const TRAINS = { every: 210, speed: 16, length: 62 };
+/** The body of the Coast Line's trains (props/trainModel.ts): how many cars, their length and the gap between them, their sizes over the rails, how far the bogies are from the middle, how much the cab leans back, and the wire's height. */
+const TRAIN_BODY = { count: 3, car: 20, gap: 0.9, width: 2.85, floor: 0.95, eaves: 3.35, roof: 3.78, bogie: 6.9, rake: 0.45, wire: 5.24 };
+
+/** The trains, all one way: one every so many seconds, how fast (m/s) and how long. The line goes on in a tunnel from one end to the other. Meters. */
+export const TRAINS = {
+  every: 210,
+  speed: 16,
+  length: TRAIN_BODY.count * TRAIN_BODY.car + (TRAIN_BODY.count - 1) * TRAIN_BODY.gap,
+  body: TRAIN_BODY,
+  /** Drawn only this near. */
+  far: 460,
+  colors: { shell: 0x5b6674, under: 0x39424e, dark: 0x0e1116, metal: 0x68727e, glow: 0x0a0d12 },
+  /** The paint of its sides and fronts, and what is lit inside, from the ceiling down; `bright`, how much, and `night`, how much the paint shows by itself. */
+  picture: {
+    base: '#7d8a9a', band: '#d9dfe6', stripe: '#b3202e', skirt: '#2a313b', seam: '#1b2028', glass: '#0b0f16',
+    inside: ['#ffffff', '#dfeefa', '#b4cfe4', '#7f9cb6'], seat: 'rgba(120, 24, 36, 0.85)', people: ['#131a26', '#1d2433', '#26202b', '#0f1620'], sign: '#ff8c96', bright: 0.85, night: 0.26,
+  },
+  /** Its lamps: how far from the middle and how high, their colors, and how far ahead the light shows. */
+  lamps: { aside: 0.92, height: 1.45, head: 0xf2f6ff, tail: 0xd01a28, glare: 3.4, beam: 16, beamGain: 1.6 },
+  /** The windows' reflections on the wet road: so many to each side of a car. */
+  spill: { each: 4, height: 2.4, color: 0xcfe6f6, gain: 0.55 },
+  /** How far before its front the player is already moved aside. */
+  push: 9,
+  sound: { volume: 0.9, far: 190 },
+};
 
 /** The level crossings' barriers (props/railTraffic.ts, props/levelCrossings.ts), a half one for each way. Meters and seconds. */
 export const GATES = {
@@ -1158,6 +1183,15 @@ export const ENGINES: Record<VehicleName, EngineSpec> = {
   motorcycle: { idle: 1050, limit: 7000, gears: [10, 15.5, 20.5, 25.5, 30, 34], up: [2700, 4800], down: 1700, slip: 1300, shift: 0.16, inertia: 0.09, start: 0.6 },
 };
 
+/** A train going by: how many cars to a loop, the seconds each takes, its wheels over a joint (when, how strong), and how loud the rumble is; and the notes of a knock: Hz, seconds to die away, strength. */
+export interface TrainVoice {
+  cars: number;
+  beat: number;
+  joints: [number, number][];
+  rumble: number;
+  knock: [number, number, number][];
+}
+
 /** A bell: a strike every `every` s, `strikes` to a loop, and its notes: Hz, seconds to die away, strength. */
 export interface BellVoice {
   every: number;
@@ -1184,6 +1218,8 @@ export interface EngineVoice {
  */
 export const SOUND = {
   volume: 0.55,
+  /** The train: at 16 m/s a car of 21 m takes 1.3 s. */
+  train: { cars: 3, beat: 1.306, joints: [[0, 1], [0.13, 0.85], [0.86, 0.95], [0.99, 0.8]], rumble: 2.2, knock: [[74, 0.05, 0.9], [131, 0.03, 0.5], [420, 0.012, 0.25]] } as TrainVoice,
   /** The level crossings' bell: a strike every so many seconds, and its notes (Hz, how long each lasts, how strong). */
   bell: { every: 0.44, strikes: 8, notes: [[690, 0.3, 1], [1015, 0.2, 0.5], [1730, 0.1, 0.28], [2480, 0.05, 0.12]] } as BellVoice,
   vehicles: {

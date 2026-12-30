@@ -1,13 +1,21 @@
 import { GATES, TRAINS } from '../config';
 
 // When trains go along the railway, and what the level crossings do meanwhile (docs/design.md §5.7). Plain
-// arithmetic on the game clock, tested on its own. The trains are not drawn yet: only the crossings know of them.
+// arithmetic on the game clock, tested on its own. trains.ts draws them.
 
 /** Where the first train's front is at time 0, and each one after it `TRAINS.every` seconds later: how long since the last front went by a point `s` m along the line. */
 function since(s: number, t: number): number {
   const { every, speed } = TRAINS;
   const dt = (t - s / speed) % every;
   return dt < 0 ? dt + every : dt;
+}
+
+/** Where the front of every train out of the tunnel is, on a line `length` m long: from the first meters of one that comes out to the last car of one that goes in. */
+export function fronts(t: number, length: number): number[] {
+  const { every, speed } = TRAINS;
+  const out: number[] = [];
+  for (let front = since(0, t) * speed; front < length + TRAINS.length; front += every * speed) out.push(front);
+  return out;
 }
 
 /** What a level crossing is doing. */

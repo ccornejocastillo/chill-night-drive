@@ -1,4 +1,4 @@
-import type { BellVoice, EngineVoice } from '../config';
+import type { BellVoice, EngineVoice, TrainVoice } from '../config';
 import { seeded } from '../props/random';
 
 // The sounds the game is made of, worked out at load instead of played from files (docs/design.md §5.8).
@@ -74,6 +74,29 @@ export function bellLoop(voice: BellVoice, rate: number): Float32Array {
     }
   }
   return leveled(out, 0.6);
+}
+
+/** A train going by, one car's length of it over and over: the rumble of its wheels, and each pair of them over a joint of the rails. */
+export function trainLoop(voice: TrainVoice, rate: number): Float32Array {
+  const { cars, beat, joints, rumble, knock } = voice;
+  const n = Math.round(cars * beat * rate);
+  const out = windLoop(n / rate, rate).slice(0, n);
+  const random = seeded(5);
+  for (let i = 0; i < n; i++) out[i] *= rumble;
+  const tail = Math.round(rate * 0.22);
+  for (let c = 0; c < cars; c++)
+    for (const [at, strong] of joints) {
+      const first = Math.round((c * beat + at) * rate);
+      let rough = 0;
+      for (let i = 0; i < tail; i++) {
+        const t = i / rate;
+        rough += (random() * 2 - 1 - rough) * 0.3;
+        let s = rough * Math.exp(-t / 0.02) * 0.9;
+        for (const [hz, fade, gain] of knock) s += gain * Math.exp(-t / fade) * Math.sin(2 * Math.PI * hz * t);
+        out[(first + i) % n] += strong * (1 - Math.exp(-t / 0.0015)) * s;
+      }
+    }
+  return leveled(out, 1);
 }
 
 /** Centered, rounded off (`drive`: how hard) and as loud as every other loop. */

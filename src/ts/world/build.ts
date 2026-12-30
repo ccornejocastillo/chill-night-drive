@@ -30,6 +30,7 @@ import { LevelCrossings } from '../props/levelCrossings';
 import { createRailway } from '../props/railway';
 import { createSeafront } from '../props/seafront';
 import { along, near, railFootprints } from '../props/seafrontSite';
+import { Trains } from '../props/trains';
 import { createTracks } from '../props/tracks';
 import { driveway, inClearingView, type Lane } from '../props/trackSites';
 import { gatePosts, moored, onPier, pierDecks, pierSite, pierSpec, pierWalls, platform } from '../props/pierSite';
@@ -55,6 +56,8 @@ export interface World {
   signals: TrafficSignals;
   /** The level crossings' barriers and lights. */
   gates: LevelCrossings;
+  /** The Coast Line's trains. */
+  trains: Trains;
   /** The other cars. */
   traffic: Traffic;
   /** The neon district's signs and garlands (empty for a city without them). */
@@ -283,7 +286,7 @@ export async function buildWorld(
   // slope does not
   const steep = (x: number, z: number) => !terrain.isFlat && terrain.slope(x, z) > DRIVE.steep && !onRoad(x, z) && !worn.onRoad(x, z, 1);
   const obstacles = new Obstacles(
-    [...city.blds.map((b) => b[1]), ...railFootprints(shore), ...(garage ? garageWalls(garage) : []), ...piers.flatMap(pierWalls)],
+    [...city.blds.map((b) => b[1]), ...railFootprints(shore), ...line.walls, ...(garage ? garageWalls(garage) : []), ...piers.flatMap(pierWalls)],
     extent,
     (x, z) => (mask.holeAt(x, z) && !onBridge(x, z) && !railway.onRoad(x, z, 0.2)) || steep(x, z),
     city.water,
@@ -305,6 +308,8 @@ export async function buildWorld(
   // the other cars, which the car does not go through either
   const gates = new LevelCrossings(city, surface, (x, z) => terrain.height(x, z));
   scene.add(gates.group);
+  const trains = new Trains(rails[0], (x, z) => anyRoad.onRoad(x, z, 0));
+  scene.add(trains.group);
   const traffic = new Traffic(city.roads, signals, surface, gates.gates);
   scene.add(traffic.group);
   // nor through the vehicle that waits in the garage, the one the player is not in
@@ -314,7 +319,7 @@ export async function buildWorld(
     workshop?.cover(waiting);
   };
   ride('motorcycle');
-  obstacles.cars = (x, z, r) => traffic.sim.touches(x, z, r) || gates.touches(x, z, r) || (garage !== null && hitsCovered(garage, waiting, x, z, r));
+  obstacles.cars = (x, z, r) => traffic.sim.touches(x, z, r) || gates.touches(x, z, r) || trains.touches(x, z, r) || (garage !== null && hitsCovered(garage, waiting, x, z, r));
   lamps.onPlace = (poles) => obstacles.setMoving(poles, CAR.poleRadius);
   // the elevated decks: a car up on one keeps to it, one under it passes only where it is high enough
   obstacles.overhead = (x, z, y) => {
@@ -330,5 +335,5 @@ export async function buildWorld(
     names: city.streetNames,
     surface,
   };
-  return { lamps, signals, gates, traffic, neon, rooftops, boats, fields: country.fields, headlights, start: garage ? garageStart(garage) : startOf(city), drive, ride, garage: garage && { ...garage, width: GARAGE.width + 0.8, depth: GARAGE.depth + 1, top: terrain.height(garage.x, garage.z) + GARAGE.height } };
+  return { lamps, signals, gates, trains, traffic, neon, rooftops, boats, fields: country.fields, headlights, start: garage ? garageStart(garage) : startOf(city), drive, ride, garage: garage && { ...garage, width: GARAGE.width + 0.8, depth: GARAGE.depth + 1, top: terrain.height(garage.x, garage.z) + GARAGE.height } };
 }

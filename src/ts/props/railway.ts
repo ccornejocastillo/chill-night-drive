@@ -4,17 +4,20 @@ import { toned } from '../city/relief';
 import type { Ground } from '../city/surface';
 import { farCull, tileOf } from '../city/tiles';
 import { RAILWAY } from '../config';
-import type { CityData } from '../types';
+import type { CityData, Flat } from '../types';
+import { painted } from './paint';
+import { darkGeometry, mouthGeometry, mouths, mouthWalls } from './portal';
 import { levels, type Mast, masts, reach, type Station, stations, warnings } from './railwaySite';
 import { seeded } from './random';
 
 // The railway (docs/design.md §5.7): a bed of stones with its sleepers, two rails, masts on the sea's side with the
-// wires over the track, the panels where a street or a dirt track goes over it, and its two ends.
+// wires over the track, the panels where a street or a dirt track goes over it, and the tunnel's mouths at its two ends.
 
-/** Everything of the railway: to draw, and what stops a car (x, z each). */
+/** Everything of the railway: to draw, and what stops a car: posts (x, z each) and walls (polygons). */
 export interface Railway {
   group: THREE.Group;
   posts: number[];
+  walls: Flat[];
 }
 
 /** Triangles with a color and, if they have a picture, where on it. */
@@ -45,8 +48,9 @@ class Mesher {
 export function createRailway(city: Pick<CityData, 'roads' | 'rails' | 'railCross' | 'tracks'>, surface: Ground, land: (x: number, z: number) => number, taken: (x: number, z: number) => boolean, river: (x: number, z: number) => boolean): Railway {
   const group = new THREE.Group();
   const posts: number[] = [];
+  const walls: Flat[] = [];
   const lines = city.rails ?? [];
-  if (!lines.length) return { group, posts };
+  if (!lines.length) return { group, posts, walls };
   const add = (mesh: THREE.Mesh | THREE.LineSegments, far?: number) => {
     farCull.add(mesh, far);
     group.add(mesh);
@@ -94,16 +98,20 @@ export function createRailway(city: Pick<CityData, 'roads' | 'rails' | 'railCros
         for (const d of [l, h]) r.quad(at(p, d, rail.top), at(p, d, bed.height), at(q, d, rail.top), at(q, d, bed.height), side);
       }
     }
-    // its ends: a beam on two posts, with a red lamp
-    for (const [p, k] of [[all[0], 1], [all[all.length - 1], -1]] as const) {
-      signs.push(buffer().rotateY(Math.atan2(p.ux * k, p.uz * k)).translate(p.x + p.ux * k * 0.6, p.y, p.z + p.uz * k * 0.6));
-      for (const d of [-1, 0, 1]) posts.push(p.x + p.ux * k * 0.6 - p.uz * d, p.z + p.uz * k * 0.6 + p.ux * d);
+    // its ends: the mouths of a tunnel
+    const ends = mouths(all);
+    for (const m of ends) {
+      signs.push(mouthGeometry(m));
+      add(new THREE.Mesh(darkGeometry(m), new THREE.MeshBasicMaterial({ color: RAILWAY.portal.black, fog: false })));
+      walls.push(...mouthWalls(m));
     }
     // the masts and their wires
     const row2 = masts(all, taken);
     for (const m of row2) posts.push(m.x, m.z);
     for (const mesh of mastMeshes(row2)) add(mesh);
-    for (const wire of wires(row2)) add(wire);
+    // (at the ends the wires are held by the tunnel's mouth)
+    const held = (p: Station): Mast => ({ x: p.x - p.uz * RAILWAY.mast.off, z: p.z + p.ux * RAILWAY.mast.off, y: p.y, tx: p.uz, tz: -p.ux });
+    for (const wire of wires([held(all[0]), ...row2, held(all[all.length - 1])])) add(wire);
   }
   const map = bedTexture();
   const stones = toned(new THREE.MeshLambertMaterial({ map, side: both, emissive: bed.moon, emissiveMap: map }), RAILWAY.relief);
@@ -144,7 +152,7 @@ export function createRailway(city: Pick<CityData, 'roads' | 'rails' | 'railCros
     const material = toned(new THREE.MeshLambertMaterial({ vertexColors: true, side: both }), RAILWAY.relief);
     for (const m of byTile.values()) add(m.mesh(material));
   }
-  const painted = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: RAILWAY.warning.glow });
+  const paint = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: RAILWAY.warning.glow, side: both });
   const near = new Map<string, THREE.BufferGeometry[]>();
   for (const g of signs) {
     g.computeBoundingSphere();
@@ -153,19 +161,9 @@ export function createRailway(city: Pick<CityData, 'roads' | 'rails' | 'railCros
   }
   for (const list of near.values()) {
     const g = mergeGeometries(list);
-    add(new THREE.Mesh(g, painted));
+    add(new THREE.Mesh(g, paint));
   }
-  return { group, posts };
-}
-
-/** A geometry all of one color, without indices, to merge with others. */
-function painted(g: THREE.BufferGeometry, color: THREE.ColorRepresentation, gain = 1): THREE.BufferGeometry {
-  const part = g.index ? g.toNonIndexed() : g;
-  const c = new THREE.Color(color).multiplyScalar(gain);
-  const n = part.getAttribute('position').count;
-  part.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
-  part.deleteAttribute('uv');
-  return part;
+  return { group, posts, walls };
 }
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -193,15 +191,6 @@ function span(p: Station, q: Station): THREE.BufferGeometry {
     for (const k of [0.25, 0.75]) parts.push(painted(box(thick * 2.6, over + under, 0.07, s * aside, (over - under) / 2, l * k), rib));
   }
   return mergeGeometries(parts).rotateX(-Math.atan2(q.y - p.y, l)).rotateY(Math.atan2(q.x - p.x, q.z - p.z)).translate(p.x, p.y, p.z);
-}
-
-/** The end of the line, across it, looking along +z. */
-function buffer(): THREE.BufferGeometry {
-  const { pale, red, post } = RAILWAY.warning;
-  const parts = [-0.75, 0.75].flatMap((x) => [painted(box(0.16, 1.15, 0.16, x, 0.55, 0), post), painted(box(0.12, 0.12, 1.5, x, 0.2, -0.7), post)]);
-  for (let i = 0; i < 6; i++) parts.push(painted(box(0.4, 0.3, 0.14, -1 + i * 0.4, 1, 0.1), i % 2 ? pale : red));
-  parts.push(painted(box(0.16, 0.16, 0.1, 0, 1.32, 0.1), 0xff2030, 6));
-  return mergeGeometries(parts);
 }
 
 /** The masts, one mesh for each tile: a post, an arm over the track held by a stay, and the rod that holds the wire. */
