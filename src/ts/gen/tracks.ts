@@ -3,7 +3,7 @@ import { closestOnSegment, dist, type P } from './geom';
 // The dirt tracks of a generated city (docs/design.md §4.5): from the edge of a road to a place off the streets.
 
 /** A smooth line through `pts`, a point every `step` meters or so (a Catmull-Rom spline). */
-function smooth(pts: P[], step: number): P[] {
+export function smooth(pts: P[], step: number): P[] {
   const out: P[] = [];
   for (let i = 0; i + 1 < pts.length; i++) {
     const [b, c] = [pts[i], pts[i + 1]];

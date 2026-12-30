@@ -227,6 +227,18 @@ export class BigMap {
       this.path(f, false);
       ctx.stroke();
     }
+    // the railway: a line with its sleepers
+    for (const [, f] of city.rails ?? []) {
+      this.path(f, false);
+      ctx.setLineDash([]);
+      ctx.strokeStyle = c.rail;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.setLineDash([3, 5]);
+      ctx.strokeStyle = c.sleeper;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
     ctx.setLineDash([]);
     ctx.strokeStyle = c.pier;
     for (const [w, f, bridge] of city.foot) {

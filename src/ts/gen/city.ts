@@ -1,6 +1,7 @@
 import { seeded } from '../props/random';
 import type { CityData, Place, Road, River, Tower } from '../types';
 import { beachPolygon, boatsAlong, onBeach, pierFrom } from './coast';
+import { layRail, partsWhere, RAIL, type RailCrossing, railDistance } from './rails';
 import { trackFrom } from './tracks';
 import { archProfile, DECK, deckProfile, selfOverlaps, towersOn } from './decks';
 import { fill, SIDEWALK, type Street } from './fill';
@@ -241,6 +242,30 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
   const busy = (p: P) => sk.districts.some((d) => (d.kind === 'downtown' || d.kind === 'neon') && inPolygon(p, d.ring));
   const { signals, cross } = junctionControls(net, busy);
 
+  // the railway: its crossings with the streets become points of both, and what was built on its way goes
+  const roadLines = roads.map((r) => (r[7] === 0 ? pts(r[1]) : null));
+  const rails: { name: string; line: P[]; crossings: RailCrossing[]; laid?: { pts: P[]; y: number[] } }[] = sk.rails.map((r) => ({ name: r.name, ...layRail(r.pts, roadLines) }));
+  if (rails.length) {
+    roadLines.forEach((line, i) => line && (roads[i][1] = flat(line)));
+    const toRail = railDistance(rails.map((r) => r.line));
+    const clear = (p: P, reach: number) => toRail(p, reach + 1) >= reach;
+    // (a building's corners and the middles of its sides)
+    const gone = filled.blds.filter(([, c]) => c.some((p, i) => !clear(p, RAIL.building) || !clear([(p[0] + c[(i + 1) % c.length][0]) / 2, (p[1] + c[(i + 1) % c.length][1]) / 2], RAIL.building)));
+    const onGone = (p: P) => gone.some(([, c]) => inPolygon(p, c) || c.some((q, i) => closestOnSegment(p, q, c[(i + 1) % c.length]).d < 1.5));
+    filled.blds = filled.blds.filter((b) => !gone.includes(b));
+    filled.pois = filled.pois.filter(([x, z]) => !onGone([x, z]));
+    filled.signs = filled.signs.filter(([x, z]) => !onGone([x, z]));
+    filled.garlands = filled.garlands.filter(([ax, az, bx, bz]) => !onGone([ax, az]) && !onGone([bx, bz]));
+    const kept = filled.trees.map((p) => clear(p, RAIL.tree));
+    filled.trees = filled.trees.filter((_, i) => kept[i]);
+    filled.treeKind = filled.treeKind.filter((_, i) => kept[i]);
+    const cut = walks.flatMap(([w, f]): typeof walks => partsWhere(pts(f), (p) => clear(p, RAIL.walk)).map((part) => [w, flat(part)]));
+    walks.splice(0, walks.length, ...cut);
+    for (const r of rails) log(`  ${r.name.padEnd(20)} ${r.crossings.length} level crossings, ${gone.length} buildings out of its way`);
+  }
+
+  const tracks = sk.tracks.map((t) => ({ ...t, line: trackFrom(t.pts, roads.filter((r) => r[7] === 0).map(([width, f]) => ({ pts: pts(f), width }))) }));
+
   const rivers: River[] = sk.rivers.map((r) => [r.width, flat(r.pts), 3]);
 
   // the relief (docs/design.md §4.6): the built districts settled to a gentle slope, the rivers, then
@@ -256,10 +281,16 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     settleBeaches(ground, beaches, (p, max) => water.coastDistance(p, max));
     carve(ground, sk.rivers.map((r) => ({ ...riverProfile(ground, r.pts), half: r.width / 2 })));
     const onGround = roads.map((r, i) => i).filter((i) => roads[i][7] === 0 && !isRamp.has(i));
-    const solved = profiles(
-      ground,
-      onGround.map((i) => ({ pts: pts(roads[i][1]), grade: net.ways[kinds[i].way].grade ?? GRADE.local, half: roads[i][0] / 2 })),
-    );
+    const all = profiles(ground, [
+      ...onGround.map((i) => ({ pts: pts(roads[i][1]), grade: net.ways[kinds[i].way].grade ?? GRADE.local, half: roads[i][0] / 2 })),
+      ...rails.map((r) => ({ pts: r.line, grade: RAIL.grade, half: RAIL.half, balanced: true })),
+    ]);
+    const solved = all.slice(0, onGround.length);
+    rails.forEach((r, k) => {
+      const p = all[onGround.length + k];
+      r.laid = simplifyProfile(p);
+      log(`  ${r.name.padEnd(20)} steepest ${(steepest(p) * 100).toFixed(1)}% (limit ${RAIL.grade * 100}%), deepest cut/fill ${Math.max(...p.y.map((y, i) => Math.abs(y - p.natural[i]))).toFixed(1)} m`);
+    });
     // each road on the ground gets its profile: its points, plus any where the grade bends, and a
     // height at each (roadY); the ground is carved to exactly those straight grades
     const laid = solved.map((p) => simplifyProfile(p));
@@ -268,7 +299,27 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
       roads[i][1] = flat(l.pts);
       roadY[i] = l.y.map((y) => Math.round(y * 100) / 100);
     });
-    carve(ground, laid.map((l, k) => ({ pts: l.pts, y: l.y, half: roads[onGround[k]][0] / 2 })));
+    // a dirt track across the railway goes evenly from its road to the rails, and from there to its end
+    const paths = tracks.flatMap(({ line }) => {
+      const at = line.findIndex((p) => rails.some((r) => railDistance([r.line])(p, 3) < 1.2));
+      if (at < 1) return [];
+      const [x, z] = line[at];
+      const near = <T extends { pts: P[]; y: number[] }>(list: T[], p: P) => {
+        let best = { d: Infinity, y: 0 };
+        for (const l of list)
+          for (let i = 0; i + 1 < l.pts.length; i++) {
+            const c = closestOnSegment(p, l.pts[i], l.pts[i + 1]);
+            if (c.d < best.d) best = { d: c.d, y: l.y[i] + (l.y[i + 1] - l.y[i]) * c.t };
+          }
+        return best.y;
+      };
+      const [from, over, to] = [near(laid, line[0]), near(rails.map((r) => r.laid!), [x, z]), ground.height(...line[line.length - 1])];
+      const s = line.reduce<number[]>((l, p, i) => [...l, i ? l[i - 1] + dist(line[i - 1], p) : 0], []);
+            // (level beside the rails)
+      const [a, b] = [Math.max(0.1, s[at] - RAIL.level), Math.min(s[s.length - 1], s[at] + RAIL.level)];
+      return [{ pts: line, y: s.map((d) => (d <= a ? from + ((over - from) * d) / a : d >= b ? over + ((to - over) * (d - b)) / (s[s.length - 1] - b || 1) : over)), half: RAIL.bed }];
+    });
+    carve(ground, [...paths, ...laid.map((l, k) => ({ pts: l.pts, y: l.y, half: roads[onGround[k]][0] / 2 })), ...rails.map((r) => ({ ...r.laid!, half: RAIL.bed, footprint: RAIL.clear }))]);
 
     // the heights of the junctions, where decks and bridges meet the roads on the ground
     const atNode = new Map<string, number>();
@@ -371,7 +422,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
         for (const t of towersOn(l.pts, l.y, way.towers, DECK.tower)) towers.push([r1(t.p[0]), r1(t.p[1]), Math.round(t.angle * 1000) / 1000, Math.round(t.top * 10) / 10, i]);
       log(`  ${way.name.padEnd(20)} arch over ${span.toFixed(0)} m of sea, ${Math.max(...l.y).toFixed(1)} m at its crest`);
     });
-    clearSea(ground, water, roads.filter((r) => r[7] === 0).map(([width, f]) => ({ pts: pts(f), half: width / 2 })));
+    clearSea(ground, water, [...roads.filter((r) => r[7] === 0).map(([width, f]) => ({ pts: pts(f), half: width / 2 })), ...rails.map((r) => ({ pts: r.line, half: RAIL.half }))]);
     // the report, per skeleton road
     const byName = new Map<string, { climb: number; grade: number; cut: number; limit: number }>();
     let local = 0;
@@ -423,7 +474,9 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     streetNames,
     // piers are walkways over the water, drawn as footbridges (deck, railings, a cyan line)
     foot: sk.piers.map((pier) => [pier.width, flat(pierFrom(pier.pts, streets)), 1, 0]),
-    tracks: sk.tracks.map((t) => [t.name, t.width, flat(trackFrom(t.pts, roads.filter((r) => r[7] === 0).map(([width, f]) => ({ pts: pts(f), width })))), t.clearing]),
+    rails: rails.map((r) => [r.name, flat(r.laid?.pts ?? r.line), (r.laid?.y ?? r.line.map(() => 0)).map((y) => Math.round(y * 100) / 100)]),
+    railCross: rails.flatMap((r) => r.crossings.map(({ p, angle, road }): [number, number, number, number] => [p[0], p[1], Math.round(angle * 1000) / 1000, road])),
+    tracks: tracks.map((t) => [t.name, t.width, flat(t.line), t.clearing]),
     walks,
     blds: filled.blds.map(([h, c, k]) => [h, flat(c), k]),
     parks: [...sk.districts.filter((d) => d.kind === 'park').map((d): [number, number[]] => [0, flat(d.ring)]), ...islandParts.parks],
