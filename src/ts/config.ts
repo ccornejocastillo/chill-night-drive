@@ -916,7 +916,18 @@ export const DISTANCE = {
   /** Far city lights: candidates scattered on a ring around the camera, kept mostly to the west. */
   lights: { candidates: 7000, ring: [950, 1250] as [number, number], eastShare: 0.12, maxHeight: 55 },
   /** The Andes to the east: a ridge on a ring of this radius, between these angles from due east. */
-  mountains: { radius: 1200, from: -1.35, to: 1.35, steps: 220, snowLine: 150, color: [0.035, 0.045, 0.075] as [number, number, number] },
+  /** The ranges to the east, the nearer one last: where they go round the horizon, up to what height the haze thins out (m), and each one's distance, height, shape and the color of its crest. */
+  mountains: {
+    from: -1.35,
+    to: 1.35,
+    steps: 220,
+    snowLine: 150,
+    haze: 110,
+    ranges: [
+      { radius: 1290, height: 0.95, shift: 4.2, crest: [0.062, 0.08, 0.138] as [number, number, number] },
+      { radius: 1200, height: 0.62, shift: 1, crest: [0.044, 0.057, 0.098] as [number, number, number] },
+    ],
+  },
 };
 
 export const DRIVE = {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DISTANCE } from '../config';
+import { DISTANCE, FOG } from '../config';
 import { seeded } from '../props/random';
 import { farLightList } from './nightMirror';
 
@@ -54,31 +54,44 @@ function farLights(): { points: THREE.Points; material: THREE.ShaderMaterial } {
   return { points, material };
 }
 
-/** The Andes to the east: a dark ridge on a ring around the camera, with a hint of snow on the peaks. */
+/**
+ * The mountains across the water to the east: two ranges on rings around the camera, the farther one paler.
+ * The night's haze lies in front of them, thickest at their foot, where they are the fog's own color: whatever
+ * stands before them, however foggy, is never paler than they are. A hint of snow on the peaks.
+ */
 function mountains(): THREE.Mesh {
-  const { radius: R, from, to, steps, snowLine, color: dark } = DISTANCE.mountains;
-  const ridge = (a: number) =>
-    Math.max(0, Math.cos(a * 1.15)) *
-    0.75 *
-    (150 + 70 * Math.sin(a * 7.3 + 1) + 35 * Math.sin(a * 17.1 + 2) + 15 * Math.sin(a * 41.7));
-  const snow = (h: number) => {
-    const k = Math.min(1, Math.max(0, (h - snowLine) / 90));
-    return [dark[0] + k * 0.07, dark[1] + k * 0.08, dark[2] + k * 0.1];
-  };
-  const at = (a: number, y: number) => [Math.cos(a) * R, y, Math.sin(a) * R];
+  const { from, to, steps, snowLine, haze, ranges } = DISTANCE.mountains;
+  const fog = new THREE.Color(FOG.color);
   const pos: number[] = [];
   const col: number[] = [];
-  for (let i = 0; i < steps; i++) {
-    const a0 = from + ((to - from) * i) / steps;
-    const a1 = from + ((to - from) * (i + 1)) / steps;
-    const h0 = ridge(a0);
-    const h1 = ridge(a1);
-    const b0 = at(a0, -30);
-    const b1 = at(a1, -30);
-    const t0 = at(a0, h0);
-    const t1 = at(a1, h1);
-    pos.push(...b0, ...b1, ...t0, ...t0, ...b1, ...t1);
-    col.push(...dark, ...dark, ...snow(h0), ...snow(h0), ...dark, ...snow(h1));
+  for (const { radius, height, shift, crest } of ranges) {
+    const ridge = (a: number) =>
+      Math.max(0, Math.cos(a * 1.15)) * height * (150 + 70 * Math.sin(a * 7.3 + shift) + 35 * Math.sin(a * 17.1 + shift * 2) + 15 * Math.sin(a * 41.7 + shift));
+    const top = new THREE.Color(...crest);
+    /** How a point `y` m up looks, on a ridge `h` m high there. */
+    const color = (y: number, h: number) => {
+      const c = fog.clone().lerp(top, Math.min(1, Math.max(0, y) / haze) ** 0.8);
+      const snow = y === h ? Math.min(1, Math.max(0, (h - snowLine) / 90)) : 0;
+      return [c.r + snow * 0.03, c.g + snow * 0.035, c.b + snow * 0.045];
+    };
+    // from the foot to the crest in a few rows, for the haze to thin out over them
+    const ROWS = 4;
+    const column = (i: number) => {
+      const a = from + ((to - from) * i) / steps;
+      const h = ridge(a);
+      return Array.from({ length: ROWS + 1 }, (_, k) => {
+        const y = k === 0 ? -30 : (h * k) / ROWS;
+        return { at: [Math.cos(a) * radius, y, Math.sin(a) * radius], c: color(y, h) };
+      });
+    };
+    for (let i = 0; i < steps; i++) {
+      const [a, b] = [column(i), column(i + 1)];
+      for (let k = 0; k < ROWS; k++)
+        for (const p of [a[k], b[k], a[k + 1], a[k + 1], b[k], b[k + 1]]) {
+          pos.push(...p.at);
+          col.push(...p.c);
+        }
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
