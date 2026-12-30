@@ -389,7 +389,7 @@ It then carves the ground along every road (below), lakes and rivers.
 - **Bridges:** a 1 m railing with neon (violet for cars, cyan for pedestrians) and a deck visible from the bank.
 - **Distance:**
   - about 4,000 city lights, mostly to the west
-  - the mountain-range silhouette to the east
+  - two mountain ranges to the east (`scene/distance.ts`), the farther one paler, with the night's haze at their foot: it is the fog's own color, so nothing in front of them looks paler than they do
   - both follow the camera
 
 ### 5.3 Props
