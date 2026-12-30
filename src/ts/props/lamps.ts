@@ -83,6 +83,14 @@ export function streetSites(roads: Road[], spacing: number): Site[] {
   return sites;
 }
 
+/** Where the lamps beside the streets stand (x, z), about: before one that is in the way steps outwards. */
+export function lampSpots(roads: Road[]): [number, number][] {
+  return streetSites(roads, LAMPS.spacing).map(({ x, z, h, side, road }) => {
+    const d = roads[road][0] / 2 + LAMPS.aside;
+    return [x - Math.sin(h) * d * side, z + Math.cos(h) * d * side];
+  });
+}
+
 /**
  * Lamp type by street: double arm on wide two-way avenues, heritage lamps and short posts on
  * narrow streets, single-arm LED elsewhere. `i` mixes them deterministically.
@@ -225,7 +233,7 @@ export class StreetLamps {
       const w = type.height * type.aspect;
       // at the edge of the real road (half its width plus the sidewalk); if that lands on another
       // carriageway or over a channel, step outwards, or leave this lamp out
-      let d = (road ? road[0] : 12) / 2 + (type.height < 6 ? 2 : 1.3);
+      let d = (road ? road[0] : 12) / 2 + (type.height < 6 ? 2 : LAMPS.aside);
       let x = NaN;
       let z = NaN;
       // on an elevated deck the lamp stands on it, just inside the railing; under one, none
