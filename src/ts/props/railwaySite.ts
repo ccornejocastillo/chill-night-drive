@@ -79,7 +79,7 @@ export function masts(line: Station[], taken: (x: number, z: number) => boolean)
   return out;
 }
 
-/** Where the line is crossed on the level: the point, the way the line goes, the way over it (unit vectors), half the width of the way, and whether it is a street or a dirt track. */
+/** Where the line is crossed on the level: the point, the way the line goes, the way over it (unit vectors), half the width of the way, and the street it is (its index in `roads`), or null for a dirt track. */
 export interface Level {
   x: number;
   z: number;
@@ -88,7 +88,7 @@ export interface Level {
   vx: number;
   vz: number;
   half: number;
-  street: boolean;
+  street: number | null;
 }
 
 const unit = (x: number, z: number): [number, number] => {
@@ -105,7 +105,7 @@ export function levels(city: Pick<CityData, 'roads' | 'rails' | 'railCross' | 't
     for (let i = 2; i < f.length; i += 2) if (Math.hypot(f[i] - x, f[i + 1] - z) < Math.hypot(f[k] - x, f[k + 1] - z)) k = i;
     const [a, b] = [Math.max(0, k - 2), Math.min(f.length - 2, k + 2)];
     const [vx, vz] = unit(f[b] - f[a], f[b + 1] - f[a + 1]);
-    return { x, z, ux: Math.cos(angle), uz: Math.sin(angle), vx, vz, half: w / 2, street: true };
+    return { x, z, ux: Math.cos(angle), uz: Math.sin(angle), vx, vz, half: w / 2, street: road };
   });
   for (const [, width, f] of city.tracks ?? [])
     for (const [, g] of city.rails ?? [])
@@ -117,7 +117,7 @@ export function levels(city: Pick<CityData, 'roads' | 'rails' | 'railCross' | 't
           // (over a few meters: a track's own points are close together)
           const [a, b] = [Math.max(0, i - 4), Math.min(f.length - 2, i + 6)];
           const [vx, vz] = unit(f[b] - f[a], f[b + 1] - f[a + 1]);
-          out.push({ x: hit[0], z: hit[1], ux, uz, vx, vz, half: width / 2, street: false });
+          out.push({ x: hit[0], z: hit[1], ux, uz, vx, vz, half: width / 2, street: null });
         }
   return out;
 }
@@ -145,16 +145,37 @@ export function reach(at: Level, aside: number, more: number): [number, number] 
   return [middle - half, middle + half];
 }
 
-/** The crossed boards that warn of the line: one for each way, on the right, where who comes stops: there, and the way the board looks. */
-export function warnings(at: Level): { x: number; z: number; nx: number; nz: number }[] {
+/** Where a way stops before the line: the foot of its crossed boards, on its right, the way they look, and how far along the way that is from the line's middle. */
+export interface Warning {
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+  back: number;
+}
+
+/** The two of a crossing: first for who goes along `v`, then for who comes the other way. */
+export function warnings(at: Level): Warning[] {
   const { back, aside } = RAILWAY.warning;
   return [1, -1].map((k) => {
     const [dx, dz] = [at.vx * k, at.vz * k];
     const o = at.half + aside;
-    // how fast the way nears the line, and how much nearer to it its right side is where it is oblique
+    // how fast the way nears the line, and how much nearer to it its right side is where it is oblique: neither
+    // that side nor its middle, where a barrier ends, comes closer than `back`
     const across = -dx * at.uz + dz * at.ux;
-    const nearer = o * (dz * at.uz + dx * at.ux) * Math.sign(across || 1);
-    const s = Math.max(back, (back + nearer) / Math.max(0.42, Math.abs(across)));
-    return { x: at.x - dx * s - dz * o, z: at.z - dz * s + dx * o, nx: -dx, nz: -dz };
+    const nearer = Math.max(0, o * (dz * at.uz + dx * at.ux) * Math.sign(across || 1));
+    const s = (back + nearer) / Math.max(0.42, Math.abs(across));
+    return { x: at.x - dx * s - dz * o, z: at.z - dz * s + dx * o, nx: -dx, nz: -dz, back: s };
   });
+}
+
+/** How far along the line the nearest of its points to (x, z) is. */
+export function alongLine(line: Station[], x: number, z: number): number {
+  let best = Infinity;
+  let s = 0;
+  for (const p of line) {
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d < best) [best, s] = [d, p.s];
+  }
+  return s;
 }

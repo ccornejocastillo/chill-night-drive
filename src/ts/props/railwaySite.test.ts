@@ -61,7 +61,7 @@ describe('the Coast Line', () => {
   });
 
   it('is crossed by the dirt tracks to the piers and the beach', () => {
-    expect(levels(city).filter((l) => !l.street)).toHaveLength(3);
+    expect(levels(city).filter((l) => l.street === null)).toHaveLength(3);
   });
 });
 
@@ -88,7 +88,7 @@ describe('masts', () => {
 describe('a level crossing', () => {
   const at = (deg: number): Level => {
     const a = (deg * Math.PI) / 180;
-    return { x: 0, z: 0, ux: 1, uz: 0, vx: Math.cos(a), vz: Math.sin(a), half: 4, street: true };
+    return { x: 0, z: 0, ux: 1, uz: 0, vx: Math.cos(a), vz: Math.sin(a), half: 4, street: 0 };
   };
 
   it('is as wide as the street, longer where it is oblique', () => {

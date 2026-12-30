@@ -5,7 +5,9 @@ import { RoadFinder } from '../drive/roads';
 import { seeded } from '../props/random';
 import { type Placed, SignalTiming } from '../props/timing';
 import type { CityData, Road } from '../types';
-import { type Player, TrafficSim, type Vehicle } from './sim';
+import { gateState } from '../props/railTraffic';
+import { alongLine, levels, stations, warnings } from '../props/railwaySite';
+import { type Gate, type Player, TrafficSim, type Vehicle } from './sim';
 
 const city = lowlight as unknown as CityData;
 const lights: Placed[] = city.signals.map(([x, z, a]) => [x, z, a]);
@@ -133,3 +135,56 @@ test("the player's car cannot go through another one", () => {
   expect(sim.touches(car.x, car.z, 0.9)).toBe(true);
   expect(sim.touches(car.x + 5, car.z + 5, 0.9)).toBe(false);
 });
+
+/** Lowlight's level crossings, as the game makes them. */
+function lowlightGates(): (Gate & { angle: number })[] {
+  const line = stations(city.rails![0], 5);
+  return levels({ ...city, tracks: [] }).map((at) => {
+    const s = alongLine(line, at.x, at.z);
+    const [a, b] = warnings(at);
+    return { x: at.x, z: at.z, road: at.street!, back: [a.back, b.back], shut: (t) => gateState(s, t).shut, angle: Math.atan2(at.uz, at.ux) };
+  });
+}
+
+test.each([
+  ['West Cove', -2400, 330],
+  ['South Cove', 300, 1740],
+])('twenty minutes in %s: nobody is on the rails when a train comes, no car touches another, and the traffic flows', (_name, x, z) => {
+  const gates = lowlightGates();
+  const line = stations(city.rails![0], 5);
+  const timing = new SignalTiming(lights, seeded(4321));
+  const sim = new TrafficSim(city.roads, lights, (i, t) => timing.phase(i, t), seeded(2), gates);
+  const player = aside(x, z);
+  const [caught, touched]: string[][] = [[], []];
+  let [moving, count, waited, over, longest] = [0, 0, 0, 0, 0];
+  for (let k = 0; k < 1200 * 20; k++) {
+    const t = k * 0.05;
+    sim.update(0.05, t, player);
+    for (const g of gates) {
+      const { down } = gateState(alongLine(line, g.x, g.z), t);
+      for (const c of sim.cars) {
+        const [dx, dz] = [c.x - g.x, c.z - g.z];
+        if (Math.hypot(dx, dz) > 12) continue;
+        // how near its body comes to the middle of the line
+        const [sin, cos] = [Math.sin(g.angle), Math.cos(g.angle)];
+        const off = Math.abs(dz * cos - dx * sin) - (c.length / 2) * Math.abs(Math.sin(c.heading - g.angle));
+        if (off < 1.6 && down === 1) caught.push(`${t.toFixed(0)} s: ${Math.round(c.x)}, ${Math.round(c.z)}`);
+        if (off < 1.6 && c.speed > 1) over++;
+        if (down === 1 && c.speed < 0.1) waited++;
+      }
+    }
+    if (k % 4) continue;
+    sim.cars.forEach((c, i) => {
+      count++;
+      if (c.speed > 1) moving++;
+      longest = Math.max(longest, c.waiting);
+      for (const o of sim.cars.slice(i + 1)) if (overlap(c, o)) touched.push(`${t.toFixed(0)} s: ${Math.round(c.x)}, ${Math.round(c.z)}`);
+    });
+  }
+  expect([...new Set(caught)].slice(0, 5)).toEqual([]);
+  expect([...new Set(touched)].slice(0, 5)).toEqual([]);
+  expect(over).toBeGreaterThan(0);
+  expect(waited).toBeGreaterThan(0);
+  expect(moving / count).toBeGreaterThan(0.6);
+  expect(longest).toBeLessThan(TRAFFIC.stuck.after);
+}, 120000);

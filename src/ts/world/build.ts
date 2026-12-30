@@ -26,6 +26,7 @@ import { NeonLights } from '../props/neon';
 import { Rooftops } from '../props/rooftops';
 import { createPier } from '../props/pier';
 import { seeded } from '../props/random';
+import { LevelCrossings } from '../props/levelCrossings';
 import { createRailway } from '../props/railway';
 import { createSeafront } from '../props/seafront';
 import { along, near, railFootprints } from '../props/seafrontSite';
@@ -52,6 +53,8 @@ export type Progress = (label: string, done: number) => Promise<void>;
 export interface World {
   lamps: StreetLamps;
   signals: TrafficSignals;
+  /** The level crossings' barriers and lights. */
+  gates: LevelCrossings;
   /** The other cars. */
   traffic: Traffic;
   /** The neon district's signs and garlands (empty for a city without them). */
@@ -300,7 +303,9 @@ export async function buildWorld(
   if (welcome) obstacles.addPoints(welcome.posts, CAR.poleRadius);
   for (const { plinth } of statues) obstacles.addPoints([plinth.x, plinth.z], plinth.radius);
   // the other cars, which the car does not go through either
-  const traffic = new Traffic(city.roads, signals, surface);
+  const gates = new LevelCrossings(city, surface, (x, z) => terrain.height(x, z));
+  scene.add(gates.group);
+  const traffic = new Traffic(city.roads, signals, surface, gates.gates);
   scene.add(traffic.group);
   // nor through the vehicle that waits in the garage, the one the player is not in
   let waiting: VehicleName = 'car';
@@ -309,7 +314,7 @@ export async function buildWorld(
     workshop?.cover(waiting);
   };
   ride('motorcycle');
-  obstacles.cars = (x, z, r) => traffic.sim.touches(x, z, r) || (garage !== null && hitsCovered(garage, waiting, x, z, r));
+  obstacles.cars = (x, z, r) => traffic.sim.touches(x, z, r) || gates.touches(x, z, r) || (garage !== null && hitsCovered(garage, waiting, x, z, r));
   lamps.onPlace = (poles) => obstacles.setMoving(poles, CAR.poleRadius);
   // the elevated decks: a car up on one keeps to it, one under it passes only where it is high enough
   obstacles.overhead = (x, z, y) => {
@@ -325,5 +330,5 @@ export async function buildWorld(
     names: city.streetNames,
     surface,
   };
-  return { lamps, signals, traffic, neon, rooftops, boats, fields: country.fields, headlights, start: garage ? garageStart(garage) : startOf(city), drive, ride, garage: garage && { ...garage, width: GARAGE.width + 0.8, depth: GARAGE.depth + 1, top: terrain.height(garage.x, garage.z) + GARAGE.height } };
+  return { lamps, signals, gates, traffic, neon, rooftops, boats, fields: country.fields, headlights, start: garage ? garageStart(garage) : startOf(city), drive, ride, garage: garage && { ...garage, width: GARAGE.width + 0.8, depth: GARAGE.depth + 1, top: terrain.height(garage.x, garage.z) + GARAGE.height } };
 }

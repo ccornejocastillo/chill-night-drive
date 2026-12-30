@@ -1,4 +1,4 @@
-import type { EngineVoice } from '../config';
+import type { BellVoice, EngineVoice } from '../config';
 import { seeded } from '../props/random';
 
 // The sounds the game is made of, worked out at load instead of played from files (docs/design.md §5.8).
@@ -55,6 +55,25 @@ export function windLoop(seconds: number, rate: number): Float32Array {
     out[n - over + i] = out[n - over + i] * Math.sqrt(1 - k) + raw[i] * Math.sqrt(k);
   }
   return leveled(out, 1);
+}
+
+/** A level crossing's bell: `strikes` of them, one every `every` s, each dying away over the next ones. The loop has no seam. */
+export function bellLoop(voice: BellVoice, rate: number): Float32Array {
+  const { every, strikes, notes } = voice;
+  const n = Math.round(every * strikes * rate);
+  const out = new Float32Array(n);
+  const tail = Math.min(n, Math.round(rate * 1.2));
+  for (let k = 0; k < strikes; k++) {
+    const first = Math.round((k * n) / strikes);
+    for (let i = 0; i < tail; i++) {
+      const t = i / rate;
+      let s = 0;
+      for (const [hz, fade, gain] of notes) s += gain * Math.exp(-t / fade) * Math.sin(2 * Math.PI * hz * t);
+      // struck by a felt hammer, not a hard one
+      out[(first + i) % n] += (1 - Math.exp(-t / 0.002)) * s;
+    }
+  }
+  return leveled(out, 0.6);
 }
 
 /** Centered, rounded off (`drive`: how hard) and as loud as every other loop. */

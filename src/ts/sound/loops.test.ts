@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { SOUND } from '../config';
-import { engineLoop, windLoop } from './loops';
+import { bellLoop, engineLoop, windLoop } from './loops';
 
 const RATE = 22050;
 const loudness = (a: Float32Array) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
@@ -25,7 +25,7 @@ test('an engine fires at its own beat: the four evenly, the twin with a gallop',
 });
 
 test('the loops are as loud as each other, do not clip and join without a click', () => {
-  for (const a of [engineLoop(SOUND.vehicles.car.voice, 1300, RATE), engineLoop(SOUND.vehicles.motorcycle.voice, 1500, RATE), windLoop(2, RATE)]) {
+  for (const a of [engineLoop(SOUND.vehicles.car.voice, 1300, RATE), engineLoop(SOUND.vehicles.motorcycle.voice, 1500, RATE), windLoop(2, RATE), bellLoop(SOUND.bell, RATE)]) {
     expect(loudness(a)).toBeCloseTo(0.25, 2);
     let [peak, step] = [0, 0];
     for (let i = 0; i < a.length; i++) {

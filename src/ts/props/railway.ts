@@ -115,7 +115,7 @@ export function createRailway(city: Pick<CityData, 'roads' | 'rails' | 'railCros
   // where a street or a track goes over: panels up to the rails, with the grooves beside them
   const panels = new Mesher();
   for (const at of levels(city)) {
-    const look = at.street ? RAILWAY.panel.street : RAILWAY.panel.track;
+    const look = at.street !== null ? RAILWAY.panel.street : RAILWAY.panel.track;
     const spot = (aside: number, s: number) => {
       const [x, z] = [at.x + at.ux * s - at.uz * aside, at.z + at.uz * s + at.ux * aside];
       return [x, surface.height(x, z) + RAILWAY.panel.height, z];
