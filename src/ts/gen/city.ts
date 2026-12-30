@@ -1,6 +1,7 @@
 import { seeded } from '../props/random';
 import type { CityData, Place, Road, River, Tower } from '../types';
 import { beachPolygon, boatsAlong, onBeach, pierFrom } from './coast';
+import { trackFrom } from './tracks';
 import { archProfile, DECK, deckProfile, selfOverlaps, towersOn } from './decks';
 import { fill, SIDEWALK, type Street } from './fill';
 import { closestOnSegment, dist, inPolygon, lerp, type P } from './geom';
@@ -421,6 +422,7 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
     streetNames,
     // piers are walkways over the water, drawn as footbridges (deck, railings, a cyan line)
     foot: sk.piers.map((pier) => [pier.width, flat(pierFrom(pier.pts, streets)), 1, 0]),
+    tracks: sk.tracks.map((t) => [t.name, t.width, flat(trackFrom(t.pts, roads.filter((r) => r[7] === 0).map(([width, f]) => ({ pts: pts(f), width })))), t.clearing]),
     walks,
     blds: filled.blds.map(([h, c, k]) => [h, flat(c), k]),
     parks: [...sk.districts.filter((d) => d.kind === 'park').map((d): [number, number[]] => [0, flat(d.ring)]), ...islandParts.parks],

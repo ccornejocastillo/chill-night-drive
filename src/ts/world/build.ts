@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { createBuildings } from '../city/buildings';
-import { centerOf, isHouse } from '../city/house';
+import { centerOf, house, houseSeed, isHouse } from '../city/house';
 import { createHouses } from '../city/houses';
 import { ChannelMask, createChannels } from '../city/channels';
 import { createBridges, createParksAndWater, createSeawalls, createSidewalks, seawallFootprints, waterMaterial } from '../city/ground';
@@ -10,7 +10,7 @@ import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { type Ground, SIDEWALK_REACH, Surface } from '../city/surface';
 import { createTerrain } from '../city/terrainMesh';
-import { CAR, COUNTRY, DRIVE, GARAGE, PIERS, STRUCTURES, type VehicleName, WET } from '../config';
+import { CAR, COUNTRY, DRIVE, GARAGE, PIERS, STRUCTURES, TRACKS, type VehicleName, WET } from '../config';
 import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, DECKS, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
@@ -25,6 +25,9 @@ import { Boats } from '../props/boats';
 import { NeonLights } from '../props/neon';
 import { Rooftops } from '../props/rooftops';
 import { createPier } from '../props/pier';
+import { seeded } from '../props/random';
+import { createTracks } from '../props/tracks';
+import { driveway, inClearingView, type Lane } from '../props/trackSites';
 import { gatePosts, moored, onPier, pierDecks, pierSite, pierSpec, pierWalls, platform } from '../props/pierSite';
 import { createShopSigns, createWindowStreaks } from '../props/shops';
 import { TrafficSignals } from '../props/signals';
@@ -141,18 +144,37 @@ export async function buildWorld(
   const waterOnly = new Obstacles([], extent, undefined, city.water);
   // the garage's lot and the piers are kept free of everything, and the land in front of its door of trees
   const lot = (x: number, z: number) => garage !== null && onLot(garage, x, z, 0.8);
-  const blocked = (x: number, z: number) => lot(x, z) || piers.some((p) => onPier(p, x, z, 0.6)) || roads.at(x, z) || mask.holeAt(x, z) || !waterOnly.free(x, z, 0.01);
-  // the countryside: its groves are planted with the city's own trees
+  const anyRoad = new RoadFinder(city.roads);
+  // the dirt tracks: the city's, and one to the door of each house in the country
   const built = new Obstacles(city.blds.map((b) => b[1]), extent);
+  const atGrade = (road: number) => !city.roads[road][7];
+  const lanes: Lane[] = (city.tracks ?? []).map(([, width, flat]) => ({ width, flat }));
+  for (const b of city.blds) {
+    const [x, z] = centerOf(b[1]);
+    // (the garage's own house has its path)
+    if (terrain.isFlat || !isHouse(b) || open(x, z) <= 0 || (garage && Math.hypot(garage.x - x, garage.z - z) < 30)) continue;
+    const { door } = house(b, true, (px, pz) => terrain.height(px, pz), (px, pz) => anyRoad.distance(px, pz, 60), seeded(houseSeed(b)));
+    const lane = driveway(door, (px, pz) => anyRoad.edge(px, pz, TRACKS.drive.far + 10, atGrade), (px, pz) => terrain.height(px, pz), (px, pz) => built.free(px, pz, 1) && waterOnly.free(px, pz, 1));
+    if (lane) lanes.push(lane);
+  }
+  const worn = new RoadFinder(lanes.map(({ width, flat }): Road => [width, flat, 0, 1, 0, 0, 0, 0]));
+  const rests = (city.tracks ?? []).filter((t) => t[3]).map(([, , f, r]) => ({ x: f[f.length - 2], z: f[f.length - 1], r }));
+  const onTrack = (x: number, z: number) => worn.onRoad(x, z, 0.7) || rests.some((c) => Math.hypot(c.x - x, c.z - z) < c.r);
+  const blocked = (x: number, z: number) => lot(x, z) || onTrack(x, z) || piers.some((p) => onPier(p, x, z, 0.6)) || roads.at(x, z) || mask.holeAt(x, z) || !waterOnly.free(x, z, 0.01);
+  // the countryside: its groves are planted with the city's own trees
   const taken = (x: number, z: number) => blocked(x, z) || !built.free(x, z, 1.5);
-  const sites = countrySites(city, (x, z) => taken(x, z) || terrain.slope(x, z) > COUNTRY.field.steep || (garage !== null && inView(garage, x, z)));
-  // (the city's own trees too leave the garage's view clear)
-  const seen = city.treeKind.map((_, i) => garage === null || !inView(garage, city.trees[i * 2], city.trees[i * 2 + 1]));
+  // the views from the garage's door and from the clearings are kept clear of trees
+  const inSight = (x: number, z: number) => (garage !== null && inView(garage, x, z)) || (city.tracks ?? []).some((t) => inClearingView(t, x, z));
+  const sites = countrySites(city, (x, z) => taken(x, z) || terrain.slope(x, z) > COUNTRY.field.steep || inSight(x, z));
+  const seen = city.treeKind.map((_, i) => !inSight(city.trees[i * 2], city.trees[i * 2 + 1]));
   const planted = { trees: city.trees.filter((_, i) => seen[i >> 1]), treeKind: city.treeKind.filter((_, i) => seen[i]) };
   const trees = createTrees({ ...city, trees: [...planted.trees, ...sites.trees], treeKind: [...planted.treeKind, ...(sites.treeKind as CityData['treeKind'])] }, blocked, terrain);
   scene.add(trees.mesh);
   const country = createCountry(sites, city.roads, surface, terrain, open, taken);
   scene.add(country.group);
+  const beaches = new Obstacles(city.beach, extent);
+  const tracks = createTracks(lanes, city.tracks ?? [], surface, open, (x, z) => !beaches.free(x, z, 0.01));
+  scene.add(tracks.group);
   await progress('Lighting the streets', 0.65);
   // lamps on an elevated deck stand on it; the street under a deck has none where the deck is overhead
   // where a ramp leaves an elevated road the two share a surface: neither puts a lamp in the other's lanes
@@ -201,6 +223,7 @@ export async function buildWorld(
     boats.light(pier.beacon, 0xff2a3c, 0.9);
     headlights.smooth(site.x, site.z, site.fx, site.fz, platform(site).half, 0.3, platform(site).to);
   });
+  if (tracks.lanterns.length) boats.light(tracks.lanterns, PIERS.lanterns.glow, PIERS.lanterns.size, false);
   const statues = (city.statues ?? []).map((s) => createStatue(s, surface));
   for (const s of statues) scene.add(s.group);
   await progress('Raising the buildings', 0.75);
@@ -208,7 +231,6 @@ export async function buildWorld(
   if (workshop) scene.add(workshop.group);
   if (garage) headlights.smooth(garage.x, garage.z, garage.fx, garage.fz, GARAGE.width / 2, -GARAGE.depth / 2, GARAGE.depth / 2 + garage.apron);
   const signs = city.signs ?? [];
-  const anyRoad = new RoadFinder(city.roads);
   scene.add(createHouses(city.blds.filter(isHouse), (b) => open(...centerOf(b[1])) > 0, terrain, (x, z) => anyRoad.distance(x, z, 60)));
   const buildings = createBuildings(city.blds.filter((b) => !isHouse(b)), terrain, signs, (x, z, reach) => anyRoad.onRoad(x, z, reach));
   scene.add(buildings.group);
@@ -249,6 +271,7 @@ export async function buildWorld(
   obstacles.addPoints(crossings.posts, CAR.poleRadius);
   obstacles.addPoints(structures.posts, STRUCTURES.pillar.size * 0.75);
   obstacles.addPoints(structures.legs, STRUCTURES.tower.leg * 0.75);
+  obstacles.addPoints(tracks.posts, 0.2);
   for (const p of piers) obstacles.addPoints(gatePosts(p), PIERS.gate.post);
   if (welcome) obstacles.addPoints(welcome.posts, CAR.poleRadius);
   for (const { plinth } of statues) obstacles.addPoints([plinth.x, plinth.z], plinth.radius);

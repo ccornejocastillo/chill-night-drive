@@ -95,6 +95,8 @@ export interface Skeleton {
   beaches: { name: string; pts: P[]; width: number }[];
   /** Piers: a line from the shore out over the water (a walkway on piles, boats moored along it). */
   piers: { name: string; pts: P[]; width: number }[];
+  /** Dirt tracks: a line from a road to a place off the streets, with a round clearing of this radius at its end (0: none). */
+  tracks: { name: string; pts: P[]; width: number; clearing: number }[];
   /** Where the game starts: a line from where the car stands towards where it faces; the welcome sign stands `sign` meters ahead, on the `side` of the road. */
   start?: { pts: P[]; sign: number; side: 'left' | 'right'; on?: string };
 }
@@ -113,7 +115,7 @@ const ROADS = new Set(['ring', 'coastal', 'expressway', 'avenue', 'mountain']);
 
 /** Reads a skeleton GeoJSON (already parsed) into meters. Unknown kinds are an error. */
 export function parseSkeleton(json: { properties?: { name?: string }; features: Feature[] }): Skeleton {
-  const sk: Skeleton = { name: json.properties?.name ?? 'city', sea: [], lakes: [], lakeNames: [], lakeLevels: [], relief: { ridges: [], peaks: [], plateaus: [] }, rivers: [], districts: [], roads: [], rails: [], beaches: [], piers: [] };
+  const sk: Skeleton = { name: json.properties?.name ?? 'city', sea: [], lakes: [], lakeNames: [], lakeLevels: [], relief: { ridges: [], peaks: [], plateaus: [] }, rivers: [], districts: [], roads: [], rails: [], beaches: [], piers: [], tracks: [] };
   for (const f of json.features) {
     const p = f.properties;
     const kind = String(p.kind);
@@ -142,6 +144,7 @@ export function parseSkeleton(json: { properties?: { name?: string }; features: 
       else if (kind === 'rail') sk.rails.push({ name, pts });
       else if (kind === 'beach') sk.beaches.push({ name, pts, width: Number(p.width ?? 30) });
       else if (kind === 'pier') sk.piers.push({ name, pts, width: Number(p.width ?? 3) });
+      else if (kind === 'track') sk.tracks.push({ name, pts, width: Number(p.width ?? 3), clearing: Number(p.clearing ?? 0) });
       else if (kind === 'start') sk.start = { pts, sign: Number(p.sign ?? 150), side: p.side === 'left' ? 'left' : 'right', ...(p.on ? { on: String(p.on) } : {}) };
       else if (ROADS.has(kind)) {
         if (p.statue !== undefined && p.statue !== 'dinosaur') throw new Error(`skeleton: unknown statue "${String(p.statue)}" (${name})`);

@@ -21,6 +21,25 @@ const PILE: Rgb = [0.2, 0.17, 0.19];
 const ROPE: Rgb = [0.5, 0.44, 0.47];
 const IRON: Rgb = [0.12, 0.13, 0.16];
 
+/** A bench on `lit`'s axes, from (`x`, `z`) to the right, that looks along z. */
+export function addBench(lit: Lit, x: number, floor: number, z: number) {
+  const l = BENCH.length;
+  for (const k of [0, 0.2]) lit.box([x, floor + 0.42, z + k], [x + l, floor + 0.47, z + k + 0.17], 'wood', WOOD);
+  for (const k of [0.62, 0.82]) lit.box([x, floor + k, z - 0.1], [x + l, floor + k + 0.14, z - 0.06], 'wood', WOOD);
+  for (const at of [x + 0.15, x + l - 0.23]) {
+    lit.box([at, floor, z - 0.06], [at + 0.08, floor + 0.95, z], 'wood', [0.6, 0.5, 0.56]);
+    lit.box([at, floor, z + 0.27], [at + 0.08, floor + 0.42, z + 0.34], 'wood', [0.6, 0.5, 0.56]);
+  }
+}
+
+/** A lantern on `lit`'s axes: an iron cap over a lit glass, on a post of its own if `foot` says where it stands. */
+export function addLantern(lit: Lit, [x, y, z]: P3, foot?: number) {
+  lit.solid(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 8).translate(x, y - 0.03, z), [1.5, 1.02, 1.04], true);
+  lit.solid(new THREE.ConeGeometry(0.14, 0.1, 8).translate(x, y + 0.12, z), IRON);
+  lit.solid(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 8).translate(x, y - 0.14, z), IRON);
+  if (foot !== undefined) lit.solid(new THREE.CylinderGeometry(0.055, 0.07, y - 0.14 - foot + 0.3, 9).translate(x, (y - 0.14 + foot - 0.3) / 2, z), PILE);
+}
+
 export function createPier(site: PierSite, ground: (x: number, z: number) => number, seed: number): Pier {
   const random = seeded(seed);
   const { width, head, fishing, lookout } = site.spec;
@@ -149,14 +168,11 @@ export function createPier(site: PierSite, ground: (x: number, z: number) => num
   }
 
   // the lanterns: an iron cap over a lit glass, on a taller post
-  const glass: Rgb = [1.5, 1.02, 1.04];
   lamps.forEach(([x, ly, z], i) => {
     const onHut = fishing && i === lamps.length - 1;
     if (!onHut) pile(x, z, y(z) + 0.5, ly - 0.14, 0.055);
     else lit.box([hut.side + hut.width / 2, ly + 0.16, z - 0.03], [x + 0.03, ly + 0.2, z + 0.03], 'wood', [0.4, 0.4, 0.5]);
-    lit.solid(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 8).translate(x, ly - 0.03, z), glass, true);
-    lit.solid(new THREE.ConeGeometry(0.14, 0.1, 8).translate(x, ly + 0.12, z), IRON);
-    lit.solid(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 8).translate(x, ly - 0.14, z), IRON);
+    addLantern(lit, [x, ly, z]);
   });
   pile(beacon[0], beacon[2], top + 0.5, beacon[1] - 0.1, 0.06);
   lit.solid(new THREE.SphereGeometry(0.09, 10, 8).translate(...beacon), [1.4, 0.12, 0.16], true);
@@ -164,15 +180,7 @@ export function createPier(site: PierSite, ground: (x: number, z: number) => num
   if (fishing) addFishing();
 
   // the benches, looking out to sea
-  for (const [bx, bz] of benches(site)) {
-    const [l, floor] = [BENCH.length, y(bz)];
-    for (const k of [0, 0.2]) lit.box([bx, floor + 0.42, bz + k], [bx + l, floor + 0.47, bz + k + 0.17], 'wood', WOOD);
-    for (const k of [0.62, 0.82]) lit.box([bx, floor + k, bz - 0.1], [bx + l, floor + k + 0.14, bz - 0.06], 'wood', WOOD);
-    for (const x of [bx + 0.15, bx + l - 0.23]) {
-      lit.box([x, floor, bz - 0.06], [x + 0.08, floor + 0.95, bz], 'wood', [0.6, 0.5, 0.56]);
-      lit.box([x, floor, bz + 0.27], [x + 0.08, floor + 0.42, bz + 0.34], 'wood', [0.6, 0.5, 0.56]);
-    }
-  }
+  for (const [bx, bz] of benches(site)) addBench(lit, bx, y(bz), bz);
 
   const mesh = lit.mesh();
   farCull.add(mesh);

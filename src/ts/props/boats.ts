@@ -149,10 +149,10 @@ export class Boats {
     }
   }
 
-  /** More lights over the water (x, y, z each): their glow, `size` m wide, and their streaks. */
-  light(xyz: number[], color: number, size: number) {
+  /** More lights (x, y, z each): their glow, `size` m wide, and, if they are over the water, their streaks on it. */
+  light(xyz: number[], color: number, size: number, onWater = true) {
     this.group.add(this.points(xyz, color, size));
-    this.streak(xyz, color);
+    if (onWater) this.streak(xyz, color);
   }
 
   /** The lights' long reflections on the water, as on the wet road. */

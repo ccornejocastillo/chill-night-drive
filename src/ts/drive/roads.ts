@@ -66,6 +66,24 @@ export class RoadFinder {
     return Math.max(0, Math.sqrt(best) - w / 2);
   }
 
+  /** The nearest point on the edge of a carriageway to (x, z), and how far it is; null if none is within `max` meters, or (x, z) is on one. */
+  edge(x: number, z: number, max: number, only?: (road: number) => boolean): { x: number; z: number; d: number } | null {
+    const r = this.nearest(x, z, max, only);
+    if (r < 0) return null;
+    const [w, f] = this.roads[r];
+    let [best, bx, bz] = [Infinity, 0, 0];
+    for (let k = 0; k + 3 < f.length; k += 2) {
+      const [dx, dz] = [f[k + 2] - f[k], f[k + 3] - f[k + 1]];
+      const t = Math.max(0, Math.min(1, ((x - f[k]) * dx + (z - f[k + 1]) * dz) / (dx * dx + dz * dz || 1)));
+      const [px, pz] = [f[k] + dx * t, f[k + 1] + dz * t];
+      const d = Math.hypot(px - x, pz - z);
+      if (d < best) [best, bx, bz] = [d, px, pz];
+    }
+    const d = best - w / 2;
+    if (d <= 0) return null;
+    return { x: bx + ((x - bx) * w) / 2 / best, z: bz + ((z - bz) * w) / 2 / best, d };
+  }
+
   /** Index of the road whose centerline is nearest to (x, z) within `max` meters (of those `only` accepts), or -1. */
   nearest(x: number, z: number, max: number, only: (road: number) => boolean = () => true): number {
     let best = -1;

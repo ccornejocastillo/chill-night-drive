@@ -4,7 +4,7 @@ import { seeded } from '../props/random';
 import { radialTexture } from '../props/textures';
 import { SOFT_CLIP } from '../scene/softClip';
 import type { Building } from '../types';
-import { type Cell, CELLS, centerOf, type Face, house, SPAN } from './house';
+import { type Cell, CELLS, centerOf, type Face, house, houseSeed, SPAN } from './house';
 import { toned } from './relief';
 import type { Terrain } from './terrain';
 import { farCull, tileOf } from './tiles';
@@ -265,7 +265,7 @@ export function createHouses(houses: Building[], country: (b: Building) => boole
   for (const b of houses) {
     const [x, z] = centerOf(b[1]);
     const rural = country(b);
-    const { faces, light } = house(b, rural, ground, toStreet, seeded((Math.imul(Math.round(x * 10), 73856093) ^ Math.imul(Math.round(z * 10), 19349663)) >>> 0));
+    const { faces, light } = house(b, rural, ground, toStreet, seeded(houseSeed(b)));
     const [big, near] = [under(whole, tileOf(x, z), () => new Quads()), under(fine, tileOf(x, z, small), () => new Quads())];
     for (const f of faces) (f.fine ? near : big).add(f);
     if (!light) continue;
