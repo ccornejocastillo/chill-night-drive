@@ -1,6 +1,7 @@
 import { BIGMAP } from '../config';
 import { type CityData, ELEVATED, type Place } from '../types';
 import { avenues, type Box, type Letter, letters } from './avenueNames';
+import { placeNames } from './placeNames';
 
 // The big map (docs/design.md §5.7): the whole city, north up, with its districts, coves and
 // landmarks named, its main avenues too, and the car on it. Click a name, or any street, to travel there (fast travel).
@@ -57,6 +58,10 @@ export class BigMap {
   private readonly avenues: ReturnType<typeof avenues>;
   /** The avenues' names, as they fit in the window: each letter and where it goes. */
   private streetNames: { name: string; at: Letter[] }[] = [];
+  /** The places with a name on the map, and where it goes. */
+  private names: { place: Place; at: Box }[] = [];
+  /** The places that are lakes. */
+  private onLakes: Place[] = [];
   /** Called with where to travel; the map closes. */
   onTravel: (stop: Stop) => void = () => {};
   /** Called when the map closes (by travel or not). */
@@ -137,18 +142,37 @@ export class BigMap {
     this.scale = Math.min((w - 2 * pad) / (b.maxX - b.minX), (h - 2 * pad - 30) / (b.maxZ - b.minZ));
     this.ox = (w - (b.maxX - b.minX) * this.scale) / 2 - b.minX * this.scale;
     this.oz = (h - (b.maxZ - b.minZ) * this.scale) / 2 - b.minZ * this.scale;
+    this.namePlaces();
     this.nameAvenues();
     this.draw();
+  }
+
+  /** Finds room for the places' names, clear of each other, of the lakes, of the coves' dots and of the car. */
+  private namePlaces() {
+    // a lake has its own name on it, the first to be placed: the place nearest to its middle
+    const lakes = this.city.water.filter((_, i) => (this.city.waterLevel?.[i] ?? 0) > 0).map((f): Box => {
+      const [xs, zs] = [0, 1].map((k) => f.filter((_, i) => i % 2 === k));
+      const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+      return { x: this.sx((x0 + x1) / 2), y: this.sz((z0 + z1) / 2), w: ((x1 - x0) / 2) * this.scale, h: ((z1 - z0) / 2) * this.scale };
+    });
+    const off = (l: Box, [, x, z]: Place) => Math.hypot(this.sx(x) - l.x, this.sz(z) - l.y);
+    this.onLakes = this.places.length ? lakes.map((l) => this.places.reduce((a, b) => (off(l, b) < off(l, a) ? b : a))) : [];
+    const places = [...this.onLakes, ...this.places.filter((p) => p[3] !== 'beach' && !this.onLakes.includes(p))];
+    this.ctx.font = font(700, 12);
+    const wanted = places.map(([name, x, z, kind]): Box => ({ x: this.sx(x), y: this.sz(z) - (kind === 'cove' ? 13 : 0), w: this.ctx.measureText(name).width / 2 + 4, h: 8 }));
+    const dots = places.filter((p) => p[3] === 'cove').map(([, x, z]): Box => ({ x: this.sx(x), y: this.sz(z), w: 4, h: 4 }));
+    const taken = [...dots, { x: this.sx(this.car.x), y: this.sz(this.car.z), w: 10, h: 10 }];
+    const first = placeNames(wanted.slice(0, this.onLakes.length), taken);
+    const at = [...first, ...placeNames(wanted.slice(this.onLakes.length), [...taken, ...lakes, ...first])];
+    this.names = places.map((place, i) => ({ place, at: at[i] }));
   }
 
   /** Finds room for the avenues' names, clear of the places' and of each other. */
   private nameAvenues() {
     const { ctx } = this;
     const { size, spacing } = BIGMAP.avenues;
-    const taken: Box[] = [];
-    ctx.font = font(700, 12);
-    for (const [name, x, z, kind] of this.places)
-      if (kind !== 'beach') taken.push({ x: this.sx(x), y: this.sz(z) - (kind === 'cove' ? 7 : 0), w: ctx.measureText(name).width / 2 + 4, h: kind === 'cove' ? 14 : 8 });
+    const taken: Box[] = this.names.map(({ at }) => at);
+    for (const [, x, z, kind] of this.places) if (kind === 'cove') taken.push({ x: this.sx(x), y: this.sz(z), w: 6, h: 6 });
     ctx.font = font(500, size);
     this.streetNames = [];
     for (const { name, line } of this.avenues) {
@@ -193,16 +217,16 @@ export class BigMap {
       this.path(f, true);
       ctx.fill();
     }
-    // the water on top (the lakes; the sea's pieces too), as one path so they leave no seams
-    ctx.fillStyle = c.water;
-    ctx.beginPath();
-    for (const f of city.water) this.subpath(f);
-    ctx.fill();
     ctx.fillStyle = c.park;
     for (const [, f] of city.parks) {
       this.path(f, true);
       ctx.fill();
     }
+    // the water on top (a lake may be in a park; the sea's pieces too), as one path so they leave no seams
+    ctx.fillStyle = c.water;
+    ctx.beginPath();
+    for (const f of city.water) this.subpath(f);
+    ctx.fill();
     ctx.fillStyle = c.beach;
     for (const f of city.beach) {
       this.path(f, true);
@@ -260,10 +284,9 @@ export class BigMap {
       });
     }
     // the places' names
-    for (const p of this.places) {
-      const [name, x, z, kind] = p;
-      if (kind === 'beach') continue;
-      const hot = p === this.hover;
+    for (const { place, at } of this.names) {
+      const [name, x, z, kind] = place;
+      const hot = place === this.hover;
       const px = this.sx(x);
       const pz = this.sz(z);
       if (kind === 'cove') {
@@ -275,10 +298,9 @@ export class BigMap {
       ctx.font = font(kind === 'district' ? 700 : 600, hot ? 15 : 12);
       ctx.lineWidth = 3;
       ctx.strokeStyle = c.halo;
-      const ty = kind === 'cove' ? pz - 13 : pz;
-      ctx.strokeText(name, px, ty);
-      ctx.fillStyle = hot ? c.hover : kind === 'cove' ? c.cove : kind === 'landmark' ? c.landmark : c.label;
-      ctx.fillText(name, px, ty);
+      ctx.strokeText(name, at.x, at.y);
+      ctx.fillStyle = hot ? c.hover : kind === 'cove' || this.onLakes.includes(place) ? c.cove : kind === 'landmark' ? c.landmark : c.label;
+      ctx.fillText(name, at.x, at.y);
     }
     // the car: an arrow pointing where it goes
     const { x, z, heading } = this.car;
@@ -303,10 +325,10 @@ export class BigMap {
   private placeAt(px: number, pz: number): Place | null {
     let best: Place | null = null;
     let bestD = BIGMAP.pickRadius;
-    for (const p of this.places) {
-      if (p[3] === 'beach') continue;
-      const d = Math.hypot(this.sx(p[1]) - px, this.sz(p[2]) - (p[3] === 'cove' ? pz + 6 : pz));
-      if (d < bestD) [best, bestD] = [p, d];
+    for (const { place, at } of this.names) {
+      // (a cove's, between its name and its dot)
+      const d = Math.hypot(at.x - px, at.y + (place[3] === 'cove' ? 7 : 0) - pz);
+      if (d < bestD) [best, bestD] = [place, d];
     }
     return best;
   }
