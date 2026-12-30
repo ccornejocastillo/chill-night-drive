@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BRIDGES, MIRROR, RELIEF, ROADS, SEAWALL, STREETSCAPE } from '../config';
+import { BRIDGES, MIRROR, RELIEF, ROADS, STREETSCAPE } from '../config';
 import { AROUND, mirrorUniforms, NIGHT_SKY, waves } from '../scene/nightMirror';
 import { type CityData, ELEVATED } from '../types';
 import type { ChannelMask } from './channels';
@@ -151,46 +151,6 @@ export function createSidewalks(city: CityData, mask: ChannelMask, terrain = Ter
   // footbridges cross the channels, so they are not cut
   group.add(meshFromTriangles(bridgePaths, pathMaterial));
   return group;
-}
-
-/**
- * The seafront's low walls (generated cities): concrete, `SEAWALL.height` high, with a faint light
- * line along the top, between the seafront's sidewalk and the sea.
- */
-export function createSeawalls(walls: number[][], terrain = Terrain.flat): THREE.Group {
-  const sides: number[] = [];
-  const top: number[] = [];
-  const line: number[] = [];
-  const { height: h, thickness: t } = SEAWALL;
-  for (const flat of walls) {
-    const pts = toPoints(flat);
-    wallQuads(pts, t / 2, 0, h, sides);
-    wallQuads(pts, -t / 2, 0, h, sides);
-    ribbon(pts, t, h, top);
-    ribbon(pts, 0.08, h + 0.01, line);
-  }
-  drapeAll(groundOf(terrain), sides, top, line);
-  const group = new THREE.Group();
-  const side = THREE.DoubleSide;
-  const concrete = new THREE.MeshLambertMaterial({ color: SEAWALL.color, emissive: SEAWALL.glow, emissiveIntensity: 0.8, side });
-  group.add(meshFromTriangles(sides, concrete), meshFromTriangles(top, concrete));
-  group.add(meshFromTriangles(line, new THREE.MeshBasicMaterial({ color: SEAWALL.line, side })));
-  return group;
-}
-
-/** The seafront's walls as thin footprints, one per segment, for collisions. */
-export function seawallFootprints(walls: number[][]): number[][] {
-  const out: number[][] = [];
-  const t = SEAWALL.thickness / 2;
-  for (const f of walls)
-    for (let i = 0; i + 3 < f.length; i += 2) {
-      const [ax, az, bx, bz] = [f[i], f[i + 1], f[i + 2], f[i + 3]];
-      const l = Math.hypot(bx - ax, bz - az) || 1;
-      const nx = (-(bz - az) / l) * t;
-      const nz = ((bx - ax) / l) * t;
-      out.push([ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz]);
-    }
-  return out;
 }
 
 /** The stretches of a deck's line where it stands at least half a meter over the ground. */
