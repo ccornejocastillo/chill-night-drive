@@ -9,6 +9,38 @@ import { smooth } from './tracks';
  */
 export const RAIL = { half: 1.9, bed: 4.4, clear: 9, level: 3, building: 5.5, tree: 5, walk: 2.6, grade: 0.025 };
 
+/**
+ * The hill the line goes into at each end, meters: `from` past the end the ground begins to rise (the portal's own
+ * walls hold it back until there), `high` more than it was, `flat` to each side of the line before it falls, and
+ * `long` from the end to its foot at the back. It falls `slope` (rise over run); at the front, `front`.
+ */
+export const HILL = { from: 8, high: 8.6, flat: 6, long: 66, slope: 0.5, front: 1.1 };
+
+/** How much the hill past a line's end adds to the ground at `p`; `ends` are those ends, with the way into the hill (a unit vector). */
+export function hill(ends: { p: P; into: P }[]): (p: P) => number {
+  const { from, high, flat, long, slope, front } = HILL;
+  return ([x, z]) => {
+    let best = 0;
+    for (const { p, into } of ends) {
+      const [dx, dz] = [x - p[0], z - p[1]];
+      const along = dx * into[0] + dz * into[1];
+      const aside = Math.max(0, Math.abs(dx * into[1] - dz * into[0]) - flat);
+      best = Math.max(best, Math.min(high, (along - from) * front, (long - along) * slope) - aside * slope);
+    }
+    // (its top rounded off)
+    return best <= 0 ? 0 : high * (1 - (1 - best / high) ** 1.35);
+  };
+}
+
+/** Both ends of a line, and the way it would go on past each. */
+export function lineEnds(line: P[]): { p: P; into: P }[] {
+  const way = (p: P, from: P) => {
+    const l = dist(p, from) || 1;
+    return { p, into: [(p[0] - from[0]) / l, (p[1] - from[1]) / l] as P };
+  };
+  return [way(line[0], line[1]), way(line[line.length - 1], line[line.length - 2])];
+}
+
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
 /** Where the railway crosses a street: the point, the line's direction there and the street (its index). */

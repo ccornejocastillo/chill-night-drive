@@ -1,7 +1,7 @@
 import { seeded } from '../props/random';
 import type { CityData, Place, Road, River, Tower } from '../types';
 import { beachPolygon, boatsAlong, onBeach, pierFrom } from './coast';
-import { layRail, partsWhere, RAIL, type RailCrossing, railDistance } from './rails';
+import { hill, layRail, lineEnds, partsWhere, RAIL, type RailCrossing, railDistance } from './rails';
 import { trackFrom } from './tracks';
 import { archProfile, DECK, deckProfile, selfOverlaps, towersOn } from './decks';
 import { fill, SIDEWALK, type Street } from './fill';
@@ -423,6 +423,9 @@ export function generateCity(sk: Skeleton, seed = 1, log: (line: string) => void
       log(`  ${way.name.padEnd(20)} arch over ${span.toFixed(0)} m of sea, ${Math.max(...l.y).toFixed(1)} m at its crest`);
     });
     clearSea(ground, water, [...roads.filter((r) => r[7] === 0).map(([width, f]) => ({ pts: pts(f), half: width / 2 })), ...rails.map((r) => ({ pts: r.line, half: RAIL.half }))]);
+    // the railway goes into a hill at each end
+    const rise = hill(rails.flatMap((r) => lineEnds(r.line)));
+    for (let r = 0; r < ground.rows; r++) for (let c = 0; c < ground.cols; c++) ground.h[r * ground.cols + c] += rise([ground.x0 + c * ground.cell, ground.z0 + r * ground.cell]);
     // the report, per skeleton road
     const byName = new Map<string, { climb: number; grade: number; cut: number; limit: number }>();
     let local = 0;
