@@ -595,9 +595,10 @@ export const SEAFRONT = {
   far: 1500,
   /** The base, with a cap `cap` thick that sticks out `lip`, and under it a light, `lit`, and how strong it is from the cap (0) down to the sidewalk (1). */
   base: { height: 0.28, thickness: 0.4, cap: 0.07, lip: 0.06, color: 0x4b5360, glow: 0x12161e, stone: 0x323844, stoneGlow: 0x0c0f16, lit: [80, 205, 235], light: [[0, 1], [0.2, 0.95], [0.34, 0.38], [0.65, 0.14], [1, 0]] as [number, number][] },
-  /** The rail: its height, the handrail's width, a post every so often, and the tubes under the handrail (0 at the top, 1 at the base) in their colors. */
-  rail: { height: 1.02, width: 0.09, every: 2.4, tubes: [0.34, 0.66], thick: 0.045, color: 0x7a8797, glow: 0x1a222d, paint: '#566170', shine: '#8b9aad' },
-  lantern: { every: 24, height: 1.3, glow: 0xff9ca4, size: 0.8 },
+  /** The rail: its height, the handrail's width, and its colors. What is under it, a post and two tubes, is the picture `seafront-rail.webp`, once every so often. */
+  rail: { height: 1.02, width: 0.09, every: 2.4, color: 0x5c6979, glow: 0x131a24 },
+  /** The lanterns (`seafront-lantern.webp`, switched off) on the base: their size, how high up them the light is (0…1), how much they come out towards you, clear of the handrail, and the glass when lit. */
+  lantern: { every: 24, height: 1.6, width: 0.294, lamp: 0.875, out: 0.1, glass: 0xffc4c6, glow: 0xff9ca4, size: 0.8 },
   /** The palms (`TREES.atlas` 6): one every so often, how far from the rail, and how far they keep from a lamp, a traffic light and the welcome sign. */
   palms: { every: 24, inward: 0.95, kind: 6 as const, lamp: 6, signal: 12, welcome: 45 },
 };

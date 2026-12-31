@@ -54,16 +54,40 @@ export function createSeafront(rails: Flat[], level: Height, ground: Height, dis
   add(bars.mesh(railTexture()));
 
   const n = posts.length / 2;
-  const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.06, lantern.height, 6).translate(0, lantern.height / 2, 0), metal, n);
+  const post = new THREE.InstancedMesh(new THREE.PlaneGeometry(lantern.width, lantern.height).translate(0, lantern.height / 2, 0), lanternMaterial(), n);
   for (let i = 0; i < n; i++) {
     const [x, z] = [posts[i * 2], posts[i * 2 + 1]];
-    const y = level(x, z);
+    const y = level(x, z) + base.height;
     post.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y, z));
-    lanterns.push(x, y + lantern.height + 0.08, z);
+    lanterns.push(x, y + lantern.height * lantern.lamp, z);
   }
   post.computeBoundingSphere();
   add(post);
   return { group, lanterns };
+}
+
+/** The painted lantern, turned to the camera on its post, with its glass lit. */
+function lanternMaterial(): THREE.MeshBasicMaterial {
+  const map = new THREE.TextureLoader().load('assets/seafront-lantern.webp');
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const material = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.glass = { value: new THREE.Color(SEAFRONT.lantern.glass) };
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `vec3 foot = instanceMatrix[3].xyz;
+  vec3 aside = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
+  vec2 out2 = normalize(cameraPosition.xz - foot.xz) * ${SEAFRONT.lantern.out.toFixed(2)};
+  vec4 mvPosition = viewMatrix * vec4(foot + aside * transformed.x + vec3(out2.x, transformed.y, out2.y), 1.0);
+  gl_Position = projectionMatrix * mvPosition;`,
+    );
+    // the glass is the only pale thing in the picture
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 glass;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, glass, smoothstep(0.2, 0.4, diffuseColor.r));');
+  };
+  return material;
 }
 
 /** A line of light at the top, and its glow down the stone. */
@@ -79,19 +103,10 @@ function lightTexture(): THREE.CanvasTexture {
 }
 
 /** A post and the tubes under the handrail, on nothing. */
-function railTexture(): THREE.CanvasTexture {
-  const { every, height, tubes, thick, paint, shine } = SEAFRONT.rail;
-  const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: 128 });
-  const [w, h] = [canvas.width, canvas.height];
-  const c = canvas.getContext('2d')!;
-  const [px, py] = [w / every, h / (height - SEAFRONT.base.height)];
-  const ys = tubes.map((t) => t * h);
-  c.fillStyle = paint;
-  c.fillRect((w - thick * 1.6 * px) / 2, 0, thick * 1.6 * px, h);
-  for (const y of ys) c.fillRect(0, y, w, thick * py);
-  // the light from above and from one side
-  c.fillStyle = shine;
-  c.fillRect((w - thick * 1.6 * px) / 2, 0, thick * 0.5 * px, h);
-  for (const y of ys) c.fillRect(0, y, w, thick * 0.35 * py);
-  return picture(canvas);
+function railTexture(): THREE.Texture {
+  const map = new THREE.TextureLoader().load('assets/seafront-rail.webp');
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.anisotropy = 8;
+  return map;
 }
