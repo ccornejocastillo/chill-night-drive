@@ -210,8 +210,8 @@ function plantMesh(grass: Plant[], bushes: Plant[], material: THREE.ShaderMateri
   return mesh;
 }
 
-/** The bushes along the country roads, an instanced draw per tile. */
-function roadside(list: Plant[], map: THREE.Texture, terrain: Ground, lamps: (x: number, z: number) => number): THREE.Group {
+/** Bushes (or, if `grass`, clumps of it) that stay where they are, an instanced draw per tile. */
+function planted(list: Plant[], map: THREE.Texture, terrain: Ground, lamps: (x: number, z: number) => number, grass = false): THREE.Group {
   const { far, tile: size } = COUNTRY.bushes;
   const material = plantMaterial(far, map);
   const tiles = new Map<string, Plant[]>();
@@ -223,7 +223,7 @@ function roadside(list: Plant[], map: THREE.Texture, terrain: Ground, lamps: (x:
   }
   const group = new THREE.Group();
   for (const tile of tiles.values()) {
-    const mesh = plantMesh([], tile, material, terrain, lamps);
+    const mesh = plantMesh(grass ? tile : [], grass ? [] : tile, material, terrain, lamps);
     farCull.add(mesh, far);
     group.add(mesh);
   }
@@ -386,7 +386,8 @@ function poles(sites: CountrySites['poles'], terrain: Ground): THREE.Group {
 
 /**
  * The countryside: that of `sites` along its roads, and the grass of all the open land (`fields`, to be
- * updated every frame). `posts` are the poles' places, for collisions; `road` is the roads' surface.
+ * updated every frame). `posts` are the poles' places, for collisions; `road` is the roads' surface, and
+ * `reeds` those along the river, with the ground they stand on.
  */
 export function createCountry(
   sites: CountrySites,
@@ -395,12 +396,13 @@ export function createCountry(
   terrain: Terrain,
   open: (x: number, z: number) => number,
   blocked: (x: number, z: number) => boolean,
+  reeds: { plants: Plant[]; ground: Ground },
 ): { group: THREE.Group; posts: Flat; fields: Fields } {
   const map = paintAtlas();
   const lamps = lampLight(roads);
   const { steep } = COUNTRY.field;
   const fields = new Fields(map, sites.stretches, terrain, lamps, open, (x, z) => blocked(x, z) || terrain.slope(x, z) > steep);
   const group = new THREE.Group();
-  group.add(verge(sites.stretches, road, terrain), roadside(sites.bushes, map, terrain, lamps), poles(sites.poles, terrain), fields.group);
+  group.add(verge(sites.stretches, road, terrain), planted(sites.bushes, map, terrain, lamps), planted(reeds.plants, map, reeds.ground, lamps, true), poles(sites.poles, terrain), fields.group);
   return { group, posts: sites.poles.flatMap((p) => [p.x, p.z]), fields };
 }

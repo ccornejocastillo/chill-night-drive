@@ -531,6 +531,40 @@ export const CHANNELS = {
   waterLine: 0x2f8fd0,
 };
 
+/**
+ * The river of an island (city/river.ts), in the channel the ground is cut away for: banks of earth down to the
+ * water, with stones and reeds. Meters.
+ */
+export const RIVER = {
+  step: 4,
+  /** The bank from the land to the bed: how far in from the channel's edge, how far under the land, how much that wanders, and its color. It comes up through the ground a little before that one's edge (at `CHANNELS.holeInset` / 2), so there is no gap to see through. */
+  bank: [
+    [-0.4, 0.5, 0, 0x35453a],
+    [0.4, 0.25, 0, 0x35453a],
+    [0.85, -0.05, 0, 0x35453a],
+    [1.5, -0.04, 0, 0x35453a],
+    [1.9, 0.1, 0, 0x3a463c],
+    [2.5, 0.62, 0.35, 0x474a42],
+    [4, 1.5, 0.7, 0x4c4544],
+    [5.4, 2.45, 0.9, 0x353133],
+    [7.4, 3.3, 0.6, 0x15161b],
+  ] as [number, number, number, number][],
+  relief: 0.5,
+  /** Stones along the water: one every so often on each side, their sizes, and where on the bank (as `bank`'s first number). */
+  stones: { every: 2.1, size: [0.22, 0.95] as [number, number], from: 3.6, to: 5.8, color: 0x7a7c84, far: 170 },
+  reeds: { every: 0.75, from: 4.4, to: 5.9, height: [0.6, 1.35] as [number, number] },
+};
+
+/** The bridges over it (props/riverBridges.ts): a stone curb, a wooden rail the water shows through, and a stone pillar at each end. Meters. */
+export const RIVER_BRIDGES = {
+  curb: { height: 0.32, width: 0.34, color: 0x4b4e55, glow: 0x0d0f13 },
+  rail: { height: 1.05, every: 2.2, width: 0.13, bars: [0.3, 0.68], thick: 0.09, color: 0x6d5a58, glow: 0x100c0d, paint: '#4a3b3b', shine: '#6b5756' },
+  pillar: { size: 0.62, height: 1.35, cap: 0.14 },
+  /** On the pillars: a lantern in a town, a reflector in the country. */
+  lantern: { glow: 0xff9ca4, size: 1.1, lit: 0xffd3d6 },
+  reflector: 0xc02030,
+};
+
 /** The seafront's edge (props/seafront.ts): a stone base, the rail over it, its lanterns and the palms before it. Meters. */
 export const SEAFRONT = {
   far: 1500,

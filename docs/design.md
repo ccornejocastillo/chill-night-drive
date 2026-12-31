@@ -389,8 +389,8 @@ It then carves the ground along every road (below), lakes and rivers.
   - edge lines on main roads
   - markings stop 1.5 m short of the edge of any road that meets theirs (a vertex the two share), so they never run across a junction (`city/junctions.ts`)
 - **Sidewalks:** a 15 cm slab of gray concrete with a lighter curb.
-- **Channels:** a hole is cut in the ground, parks and sidewalks with a mask (2048² canvas, 2 m/px) and a `discard` in the shader. Concrete walls, plus a light line at water level.
-- **Bridges:** a 1 m railing with neon (violet for cars, cyan for pedestrians) and a deck visible from the bank.
+- **Channels:** a hole is cut in the ground, parks and sidewalks with a mask (2048² canvas, 2 m/px) and a `discard` in the shader. In a flat city they are canals: concrete walls, plus a light line at water level. An island's **river** (`city/river.ts`, `RIVER`) is a natural one: in the same channel, banks of earth that wander down to the water, with stones and reeds, and no light of its own.
+- **Bridges:** a 1 m railing with neon (violet for cars, cyan for pedestrians) and a deck visible from the bank. Those over an island's river (`props/riverBridges.ts`, `RIVER_BRIDGES`) are small and of the country, without neon: a stone curb, a wooden rail the water shows through, and a stone pillar at each end, with a lantern in a town and a reflector out of it.
 - **Distance:**
   - about 4,000 city lights, mostly to the west
   - two mountain ranges to the east (`scene/distance.ts`), the farther one paler, with the night's haze at their foot: it is the fog's own color, so nothing in front of them looks paler than they do

@@ -5,12 +5,13 @@ import { createHouses } from '../city/houses';
 import { ChannelMask, createChannels } from '../city/channels';
 import { createBridges, createParksAndWater, createSidewalks, waterMaterial } from '../city/ground';
 import { maskArea, roadMask } from '../city/mask';
+import { createRivers, reeds } from '../city/river';
 import { createRoads } from '../city/roads';
 import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { type Ground, SIDEWALK_REACH, Surface } from '../city/surface';
 import { createTerrain } from '../city/terrainMesh';
-import { CAR, COUNTRY, DRIVE, GARAGE, PIERS, RAILWAY, SEAFRONT, STRUCTURES, TRACKS, type VehicleName, WET } from '../config';
+import { CAR, COUNTRY, DRIVE, GARAGE, PIERS, RAILWAY, RIVER_BRIDGES, SEAFRONT, STRUCTURES, TRACKS, type VehicleName, WET } from '../config';
 import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, DECKS, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
@@ -28,6 +29,7 @@ import { createPier } from '../props/pier';
 import { seeded } from '../props/random';
 import { LevelCrossings } from '../props/levelCrossings';
 import { createRailway } from '../props/railway';
+import { createRiverBridges, overRiver } from '../props/riverBridges';
 import { createSeafront } from '../props/seafront';
 import { along, near, railFootprints } from '../props/seafrontSite';
 import { Trains } from '../props/trains';
@@ -126,7 +128,8 @@ export async function buildWorld(
   }
   await progress('Filling the water', 0.3);
   scene.add(createParksAndWater(city, mask, waterMaterial(true), terrain));
-  scene.add(createChannels(city.rivers, waterMaterial(false), terrain));
+  // an island's river has banks of its own (below); a flat city's channels have walls
+  if (terrain.isFlat) scene.add(createChannels(city.rivers, waterMaterial(false), terrain));
   await progress('Laying the streets', 0.4);
   // what is on the roads stands on their surface (level across, on its own profile); a sidewalk lies
   // level with its road
@@ -143,7 +146,11 @@ export async function buildWorld(
   const railway = new RoadFinder(rails.map(([, flat]): Road => [RAILWAY.width, flat, 0, 1, 0, 0, 0, 0]));
   const street = (x: number, z: number) => surface.street(x, z, SIDEWALK_REACH);
   scene.add(createSidewalks(city, mask, terrain, terrain.isFlat ? null : street));
-  scene.add(createBridges(city, terrain));
+  const small = overRiver(terrain.isFlat ? [] : city.rivers);
+  scene.add(createBridges(city, terrain, small));
+  const inTown = (x: number, z: number) => open(x, z) === 0;
+  const riverBridges = createRiverBridges(terrain.isFlat ? { ...city, rivers: [] } : city, terrain, inTown);
+  scene.add(riverBridges.group);
   // the pillars under the decks, and the towers and cables of the cable-stayed bridges
   const structures = createStructures(city, terrain);
   scene.add(structures.group);
@@ -158,6 +165,9 @@ export async function buildWorld(
   // the garage's lot and the piers are kept free of everything, and the land in front of its door of trees
   const lot = (x: number, z: number) => garage !== null && onLot(garage, x, z, 0.8);
   const anyRoad = new RoadFinder(city.roads);
+  const rivers = terrain.isFlat ? [] : city.rivers;
+  const bridged = (x: number, z: number) => anyRoad.onRoad(x, z, 0.8) || railway.onRoad(x, z, 0.8);
+  scene.add(createRivers(rivers, waterMaterial(false), terrain, bridged));
   const shore = city.seawalls ?? [];
   const toRoad = (x: number, z: number) => anyRoad.distance(x, z, 30);
   const front = createSeafront(shore, street, (x, z) => terrain.height(x, z), toRoad);
@@ -195,7 +205,7 @@ export async function buildWorld(
   const palms = shore.flatMap((f) => along(f, every, 4, inward, toRoad, (x, z) => inTheWay.every(([px, pz, r]) => Math.hypot(px - x, pz - z) > r)));
   const trees = createTrees({ ...city, trees: [...planted.trees, ...sites.trees, ...palms], treeKind: [...planted.treeKind, ...(sites.treeKind as CityData['treeKind']), ...Array.from({ length: palms.length / 2 }, () => kind)] }, blocked, terrain);
   scene.add(trees.mesh);
-  const country = createCountry(sites, city.roads, surface, terrain, open, taken);
+  const country = createCountry(sites, city.roads, surface, terrain, open, taken, reeds(rivers, terrain, bridged));
   scene.add(country.group);
   const beaches = new Obstacles(city.beach, extent);
   const tracks = createTracks(lanes, city.tracks ?? [], surface, open, (x, z) => !beaches.free(x, z, 0.01));
@@ -250,6 +260,7 @@ export async function buildWorld(
     boats.light(pier.beacon, 0xff2a3c, 0.9);
     headlights.smooth(site.x, site.z, site.fx, site.fz, platform(site).half, 0.3, platform(site).to);
   });
+  if (riverBridges.lanterns.length) boats.light(riverBridges.lanterns, RIVER_BRIDGES.lantern.glow, RIVER_BRIDGES.lantern.size, false);
   if (front.lanterns.length) boats.light(front.lanterns, SEAFRONT.lantern.glow, SEAFRONT.lantern.size, false);
   if (tracks.lanterns.length) boats.light(tracks.lanterns, PIERS.lanterns.glow, PIERS.lanterns.size, false);
   const statues = (city.statues ?? []).map((s) => createStatue(s, surface));
@@ -302,6 +313,7 @@ export async function buildWorld(
   obstacles.addPoints(structures.legs, STRUCTURES.tower.leg * 0.75);
   obstacles.addPoints(tracks.posts, 0.2);
   obstacles.addPoints(line.posts, CAR.poleRadius);
+  obstacles.addPoints(riverBridges.posts, RIVER_BRIDGES.pillar.size / 2);
   for (const p of piers) obstacles.addPoints(gatePosts(p), PIERS.gate.post);
   if (welcome) obstacles.addPoints(welcome.posts, CAR.poleRadius);
   for (const { plinth } of statues) obstacles.addPoints([plinth.x, plinth.z], plinth.radius);
