@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BRIDGES, MIRROR, RELIEF, ROADS, STREETSCAPE } from '../config';
 import { AROUND, mirrorUniforms, NIGHT_SKY, waves } from '../scene/nightMirror';
-import { type CityData, ELEVATED } from '../types';
+import { type CityData, ELEVATED, type Road } from '../types';
 import type { ChannelMask } from './channels';
 import { append, drape, footHeight, groundOf, type Height, roadHeight } from './drape';
 import { flatPolygons, meshFromTriangles, ribbon, skirtQuads, toPoints, wallQuads } from './geometry';
@@ -181,23 +181,23 @@ function offTheGround(pts: THREE.Vector2[], height: (x: number, z: number) => nu
   return runs;
 }
 
-/** Bridges (OSM bridge=yes) and elevated decks: a railing with a neon line on top and the deck seen from below. */
-export function createBridges(city: CityData, terrain = Terrain.flat): THREE.Group {
+/** Bridges (OSM bridge=yes) and elevated decks: a railing with a neon line on top and the deck seen from below. The `plain` ones have only their deck: their railing is drawn apart (props/riverBridges.ts). */
+export function createBridges(city: CityData, terrain = Terrain.flat, plain: (road: Road) => boolean = () => false): THREE.Group {
   const rail: number[] = [];
   const deck: number[] = [];
   const neonRoad: number[] = [];
   const neonFoot: number[] = [];
   const { railHeight: h, deckDepth: d } = BRIDGES;
   // each bridge is built flat, then laid along its deck (a straight grade between its ends)
-  const add = (w: number, pts: THREE.Vector2[], neon: number[], height: ReturnType<typeof roadHeight>) => {
+  const add = (w: number, pts: THREE.Vector2[], neon: number[], height: ReturnType<typeof roadHeight>, railing = true) => {
     const r: number[] = [];
     const k: number[] = [];
     const n: number[] = [];
     for (const side of [1, -1]) {
       const o = (side * w) / 2;
-      wallQuads(pts, o, 0.07, h, r);
+      if (railing) wallQuads(pts, o, 0.07, h, r);
       wallQuads(pts, o, -d, 0.07, k);
-      wallQuads(pts, o, h, h + 0.08, n);
+      if (railing) wallQuads(pts, o, h, h + 0.08, n);
     }
     ribbon(pts, w, -d, k);
     append(rail, drape(r, height));
@@ -208,7 +208,7 @@ export function createBridges(city: CityData, terrain = Terrain.flat): THREE.Gro
     if (!road[7]) continue;
     const height = roadHeight(road, terrain, city.roadY?.[i]);
     if (road[7] !== ELEVATED || !height) {
-      add(road[0], toPoints(road[1]), neonRoad, height);
+      add(road[0], toPoints(road[1]), neonRoad, height, !plain(road));
       continue;
     }
     // an elevated deck has its railings and slab only where it has left the ground: at its ends it
