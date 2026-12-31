@@ -7,7 +7,7 @@ import { drape } from './drape';
 import { meshFromTriangles, ribbon, toPoints } from './geometry';
 import { toned } from './relief';
 import type { Ground } from './surface';
-import { farCull, tileOf } from './tiles';
+import { stoneMeshes } from './stones';
 
 // An island's river (docs/design.md §5.2), in the channel that ChannelMask cuts out of the ground: a natural one, with
 // banks of earth, stones along the water and reeds. (A city's channels, with their walls, are channels.ts's.)
@@ -133,22 +133,10 @@ export function createRivers(rivers: River[], water: THREE.Material, land: Groun
   group.add(new THREE.Mesh(g, toned(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), RIVER.relief)));
 
   const { every, from, to, size, color: grey, far } = RIVER.stones;
-  const tiles = new Map<string, THREE.Matrix4[]>();
-  const [turn, put, scale] = [new THREE.Euler(), new THREE.Vector3(), new THREE.Vector3()];
-  for (const { x, z, down, pick } of alongBanks(rivers, every, from, to, taken, 29)) {
+  const stones = alongBanks(rivers, every, from, to, taken, 29).map(({ x, z, down, pick }) => {
     const s = size[0] + (size[1] - size[0]) * pick ** 2.4;
-    const m = new THREE.Matrix4().compose(put.set(x, height(x, z) - down + s * 0.1, z), new THREE.Quaternion().setFromEuler(turn.set(pick * 40, pick * 71, pick * 13)), scale.set(s * (1 + ((pick * 31) % 0.6)), s * 0.75, s));
-    const k = tileOf(x, z);
-    tiles.set(k, [...(tiles.get(k) ?? []), m]);
-  }
-  const stone = new THREE.IcosahedronGeometry(1, 0);
-  const rock = new THREE.MeshLambertMaterial({ color: grey, flatShading: true });
-  for (const list of tiles.values()) {
-    const mesh = new THREE.InstancedMesh(stone, rock, list.length);
-    list.forEach((m, i) => mesh.setMatrixAt(i, m));
-    mesh.computeBoundingSphere();
-    farCull.add(mesh, far);
-    group.add(mesh);
-  }
+    return { x, y: height(x, z) - down + s * 0.1, z, size: s, pick };
+  });
+  group.add(...stoneMeshes(stones, grey, far));
   return group;
 }

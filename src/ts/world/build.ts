@@ -10,6 +10,7 @@ import { createRoads } from '../city/roads';
 import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { type Ground, SIDEWALK_REACH, Surface } from '../city/surface';
+import { createShoreStones, shoreAt } from '../city/shore';
 import { createTerrain } from '../city/terrainMesh';
 import { CAR, COUNTRY, DRIVE, GARAGE, PIERS, RAILWAY, RIVER_BRIDGES, SEAFRONT, STRUCTURES, TRACKS, type VehicleName, WET } from '../config';
 import type { DriveKit } from '../game/session';
@@ -149,6 +150,9 @@ export async function buildWorld(
   const small = overRiver(terrain.isFlat ? [] : city.rivers);
   scene.add(createBridges(city, terrain, small));
   const inTown = (x: number, z: number) => open(x, z) === 0;
+  // nothing grows on the sand
+  const sandy = (x: number, z: number) => (terrain.isFlat ? 0 : shoreAt(x, z, terrain.height(x, z)));
+  const grows = (x: number, z: number) => open(x, z) * (1 - sandy(x, z)) ** 2;
   const riverBridges = createRiverBridges(terrain.isFlat ? { ...city, rivers: [] } : city, terrain, inTown);
   scene.add(riverBridges.group);
   // the pillars under the decks, and the towers and cables of the cable-stayed bridges
@@ -192,7 +196,7 @@ export async function buildWorld(
   const taken = (x: number, z: number) => blocked(x, z) || !built.free(x, z, 1.5);
   // the views from the garage's door and from the clearings are kept clear of trees
   const inSight = (x: number, z: number) => (garage !== null && inView(garage, x, z)) || (city.tracks ?? []).some((t) => inClearingView(t, x, z));
-  const sites = countrySites(city, (x, z) => taken(x, z) || railway.onRoad(x, z, 3.4) || terrain.slope(x, z) > COUNTRY.field.steep || inSight(x, z));
+  const sites = countrySites(city, (x, z) => taken(x, z) || sandy(x, z) > 0.3 || railway.onRoad(x, z, 3.4) || terrain.slope(x, z) > COUNTRY.field.steep || inSight(x, z));
   const seen = city.treeKind.map((_, i) => !inSight(city.trees[i * 2], city.trees[i * 2 + 1]));
   const planted = { trees: city.trees.filter((_, i) => seen[i >> 1]), treeKind: city.treeKind.filter((_, i) => seen[i]) };
   // the seafront's palms, clear of its lamps, the traffic lights and the welcome sign
@@ -205,11 +209,14 @@ export async function buildWorld(
   const palms = shore.flatMap((f) => along(f, every, 4, inward, toRoad, (x, z) => inTheWay.every(([px, pz, r]) => Math.hypot(px - x, pz - z) > r)));
   const trees = createTrees({ ...city, trees: [...planted.trees, ...sites.trees, ...palms], treeKind: [...planted.treeKind, ...(sites.treeKind as CityData['treeKind']), ...Array.from({ length: palms.length / 2 }, () => kind)] }, blocked, terrain);
   scene.add(trees.mesh);
-  const country = createCountry(sites, city.roads, surface, terrain, open, taken, reeds(rivers, terrain, bridged));
+  const country = createCountry(sites, city.roads, surface, terrain, grows, taken, reeds(rivers, terrain, bridged));
   scene.add(country.group);
   const beaches = new Obstacles(city.beach, extent);
-  const tracks = createTracks(lanes, city.tracks ?? [], surface, open, (x, z) => !beaches.free(x, z, 0.01));
+  const tracks = createTracks(lanes, city.tracks ?? [], surface, open, (x, z) => !beaches.free(x, z, 0.01) || sandy(x, z) > 0.5);
   scene.add(tracks.group);
+  // (none on the beaches, nor where something stands or drives)
+  const kept = (x: number, z: number) => !beaches.free(x, z, 3) || !built.free(x, z, 1.5) || anyRoad.onRoad(x, z, 2) || worn.onRoad(x, z, 1.5) || railway.onRoad(x, z, 1.5) || mask.holeAt(x, z);
+  if (!terrain.isFlat) scene.add(createShoreStones(city.land ?? [], terrain, kept));
   const line = createRailway(city, surface, (x, z) => terrain.height(x, z), (x, z) => anyRoad.onRoad(x, z, 1.6) || worn.onRoad(x, z, 1.2) || mask.holeAt(x, z), (x, z) => mask.holeAt(x, z));
   scene.add(line.group);
   await progress('Lighting the streets', 0.65);

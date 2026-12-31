@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { COUNTRY, GROUND, STREETSCAPE, TERRAIN, TILES } from '../config';
+import { COUNTRY, GROUND, SHORE, STREETSCAPE, TERRAIN, TILES } from '../config';
 import type { CityData, Flat } from '../types';
 import type { ChannelMask } from './channels';
+import { RELIEF_GLSL, reliefUniform } from './relief';
+import { SHORE_GLSL } from './shore';
 import { farCull } from './tiles';
 import type { Terrain } from './terrain';
 
@@ -26,8 +28,8 @@ const inside = (x: number, z: number, f: Flat) => {
   return hit;
 };
 
-/** A material with per-vertex color and glow (the `glow` attribute adds to the emissive light). */
-function terrainMaterial(key: string, extra = ''): THREE.MeshLambertMaterial {
+/** A material with per-vertex color and glow (the `glow` attribute adds to the emissive light), and over them the sand of the beaches (`beach`) and of the shore, by the ground's height (its mesh is `drop` m lower). */
+function terrainMaterial(key: string, extra = '', drop = 0): THREE.MeshLambertMaterial {
   // pushed back a little in depth: whatever lies on the ground (roads, sidewalks, paint) wins
   const m = new THREE.MeshLambertMaterial({
     color: 0xffffff,
@@ -38,13 +40,22 @@ function terrainMaterial(key: string, extra = ''): THREE.MeshLambertMaterial {
   });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.nearCut = { value: TERRAIN.farFrom };
+    shader.uniforms.relief = reliefUniform();
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 glow;\nvarying vec3 vGlow;\nvarying vec2 vTerrainXZ;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;\nvTerrainXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      .replace('#include <common>', '#include <common>\nattribute vec3 glow;\nattribute float beach;\nvarying float vBeach;\nvarying vec3 vGlow;\nvarying vec2 vTerrainXZ;\nvarying vec2 vTerrainYUp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;\nvBeach = beach;\nvTerrainXZ = (modelMatrix * vec4(transformed, 1.0)).xz;\nvTerrainYUp = vec2((modelMatrix * vec4(transformed, 1.0)).y, normal.y);');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float nearCut;\nvarying vec3 vGlow;\nvarying vec2 vTerrainXZ;')
+      .replace('#include <common>', '#include <common>\nuniform float nearCut;\nvarying float vBeach;\nvarying vec3 vGlow;\nvarying vec2 vTerrainXZ;\nvarying vec2 vTerrainYUp;\n' + RELIEF_GLSL + SHORE_GLSL)
       .replace('void main() {', `void main() {\n${extra}`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow;');
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+  float terrainY = vTerrainYUp.x + ${drop.toFixed(2)};
+  float shore = max(shoreAt(vTerrainXZ, terrainY), smoothstep(0.3, 0.7, vBeach));
+  vec3 shoreColor = shore > 0.0 ? shorePaint(vTerrainXZ, terrainY, vTerrainYUp.y) : vec3(0.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, shoreColor, shore);`,
+      )
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(vGlow, shoreColor * ${SHORE.glow.toFixed(2)}, shore);`);
   };
   m.customProgramCacheKey = () => key;
   return m;
@@ -56,19 +67,17 @@ function terrainMaterial(key: string, extra = ''): THREE.MeshLambertMaterial {
  */
 export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMask, open: (x: number, z: number) => number = () => 0): THREE.Group {
   const { cols, rows, cell, x0, z0, h } = terrain;
-  // per grid point: color, glow and normal
+  // per grid point: color, glow, normal, and 1 on a beach
   const color = new Float32Array(cols * rows * 3);
   const glow = new Float32Array(cols * rows * 3);
   const normal = new Float32Array(cols * rows * 3);
+  const sand = new Float32Array(cols * rows);
   const ground = new THREE.Color(GROUND.color);
-  const { parks, beach } = STREETSCAPE;
+  const { parks } = STREETSCAPE;
   const parkColors = parks.colors.map((c) => new THREE.Color(c));
-  const sand = new THREE.Color(beach.color);
-  const sandGlow = new THREE.Color(beach.emissive).multiplyScalar(0.6);
-  const areas = [
-    ...city.parks.map(([k, f]) => ({ ...box(f), c: parkColors[k] ?? parkColors[1], g: (parkColors[k] ?? parkColors[1]).clone().multiplyScalar(parks.glow) })),
-    ...city.beach.map((f) => ({ ...box(f), c: sand, g: sandGlow })),
-  ];
+  const areas = city.parks.map(([k, f]) => ({ ...box(f), c: parkColors[k] ?? parkColors[1], g: (parkColors[k] ?? parkColors[1]).clone().multiplyScalar(parks.glow) }));
+  const beaches = city.beach.map(box);
+  const within = (x: number, z: number, a: ReturnType<typeof box>) => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inside(x, z, a.f);
   const black = new THREE.Color(0, 0, 0);
   const grassy = new THREE.Color(COUNTRY.field.color);
   for (let r = 0; r < rows; r++)
@@ -80,10 +89,11 @@ export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMas
       let col = green > 0 ? ground.clone().lerp(grassy, green) : ground;
       let gl = black;
       for (const a of areas)
-        if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inside(x, z, a.f)) {
+        if (within(x, z, a)) {
           col = a.c;
           gl = a.g;
         }
+      sand[i] = beaches.some((a) => within(x, z, a)) ? 1 : 0;
       color.set([col.r, col.g, col.b], i * 3);
       glow.set([gl.r, gl.g, gl.b], i * 3);
       const hx = (h[r * cols + Math.min(cols - 1, c + 1)] - h[r * cols + Math.max(0, c - 1)]) / (2 * cell);
@@ -105,6 +115,7 @@ export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMas
     const col = new Float32Array(n * 3);
     const gl = new Float32Array(n * 3);
     const nor = new Float32Array(n * 3);
+    const bea = new Float32Array(n);
     let k = 0;
     for (const r of rs)
       for (const c of cs) {
@@ -112,6 +123,7 @@ export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMas
         pos.set([x0 + c * cell, h[i] - drop, z0 + r * cell], k * 3);
         col.set(color.subarray(i * 3, i * 3 + 3), k * 3);
         gl.set(glow.subarray(i * 3, i * 3 + 3), k * 3);
+        bea[k] = sand[i];
         nor.set(normal.subarray(i * 3, i * 3 + 3), k * 3);
         k++;
       }
@@ -127,6 +139,7 @@ export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMas
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('glow', new THREE.BufferAttribute(gl, 3));
+    g.setAttribute('beach', new THREE.BufferAttribute(bea, 1));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setIndex(index);
     return g;
@@ -145,6 +158,7 @@ export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMas
   const far = terrainMaterial(
     'terrain-far',
     '  if (distance(vTerrainXZ, cameraPosition.xz) < nearCut) discard;',
+    TERRAIN.farDrop,
   );
   const whole = new THREE.Mesh(patch(0, cols - 1, 0, rows - 1, TERRAIN.farStep, TERRAIN.farDrop), far);
   whole.frustumCulled = false;
