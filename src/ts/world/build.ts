@@ -10,9 +10,9 @@ import { createRoads } from '../city/roads';
 import { createStructures } from '../city/structures';
 import { OUTSIDE, Terrain } from '../city/terrain';
 import { type Ground, SIDEWALK_REACH, Surface } from '../city/surface';
-import { createShoreStones, shoreAt } from '../city/shore';
+import { createShoreStones, gridNear, shoreAt } from '../city/shore';
 import { createTerrain } from '../city/terrainMesh';
-import { CAR, COUNTRY, DRIVE, GARAGE, PIERS, RAILWAY, RIVER_BRIDGES, SEAFRONT, STRUCTURES, TRACKS, type VehicleName, WET } from '../config';
+import { CAR, COUNTRY, DRIVE, GARAGE, PIERS, RAILWAY, RIVER_BRIDGES, SEAFRONT, SHORE, STRUCTURES, TRACKS, type VehicleName, WET } from '../config';
 import type { DriveKit } from '../game/session';
 import { carBody, cityExtent, DECKS, Obstacles } from '../drive/obstacles';
 import { RoadFinder } from '../drive/roads';
@@ -151,7 +151,9 @@ export async function buildWorld(
   scene.add(createBridges(city, terrain, small));
   const inTown = (x: number, z: number) => open(x, z) === 0;
   // nothing grows on the sand
-  const sandy = (x: number, z: number) => (terrain.isFlat ? 0 : shoreAt(x, z, terrain.height(x, z)));
+  const strand = gridNear(terrain, city.seawalls ?? [], SHORE.seafront);
+  const bySeawall = (x: number, z: number) => strand.has(Math.round((z - terrain.z0) / terrain.cell) * terrain.cols + Math.round((x - terrain.x0) / terrain.cell));
+  const sandy = (x: number, z: number) => (terrain.isFlat ? 0 : bySeawall(x, z) ? 1 : shoreAt(x, z, terrain.height(x, z)));
   const grows = (x: number, z: number) => open(x, z) * (1 - sandy(x, z)) ** 2;
   const riverBridges = createRiverBridges(terrain.isFlat ? { ...city, rivers: [] } : city, terrain, inTown);
   scene.add(riverBridges.group);

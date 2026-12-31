@@ -3,7 +3,7 @@ import { COUNTRY, GROUND, SHORE, STREETSCAPE, TERRAIN, TILES } from '../config';
 import type { CityData, Flat } from '../types';
 import type { ChannelMask } from './channels';
 import { RELIEF_GLSL, reliefUniform } from './relief';
-import { SHORE_GLSL } from './shore';
+import { gridNear, SHORE_GLSL } from './shore';
 import { farCull } from './tiles';
 import type { Terrain } from './terrain';
 
@@ -67,7 +67,7 @@ function terrainMaterial(key: string, extra = '', drop = 0): THREE.MeshLambertMa
  */
 export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMask, open: (x: number, z: number) => number = () => 0): THREE.Group {
   const { cols, rows, cell, x0, z0, h } = terrain;
-  // per grid point: color, glow, normal, and 1 on a beach
+  // per grid point: color, glow, normal, and 1 on a beach or by the seafront's wall
   const color = new Float32Array(cols * rows * 3);
   const glow = new Float32Array(cols * rows * 3);
   const normal = new Float32Array(cols * rows * 3);
@@ -77,6 +77,7 @@ export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMas
   const parkColors = parks.colors.map((c) => new THREE.Color(c));
   const areas = city.parks.map(([k, f]) => ({ ...box(f), c: parkColors[k] ?? parkColors[1], g: (parkColors[k] ?? parkColors[1]).clone().multiplyScalar(parks.glow) }));
   const beaches = city.beach.map(box);
+  const seafront = gridNear(terrain, city.seawalls ?? [], SHORE.seafront);
   const within = (x: number, z: number, a: ReturnType<typeof box>) => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inside(x, z, a.f);
   const black = new THREE.Color(0, 0, 0);
   const grassy = new THREE.Color(COUNTRY.field.color);
@@ -93,7 +94,7 @@ export function createTerrain(terrain: Terrain, city: CityData, mask: ChannelMas
           col = a.c;
           gl = a.g;
         }
-      sand[i] = beaches.some((a) => within(x, z, a)) ? 1 : 0;
+      sand[i] = seafront.has(i) || beaches.some((a) => within(x, z, a)) ? 1 : 0;
       color.set([col.r, col.g, col.b], i * 3);
       glow.set([gl.r, gl.g, gl.b], i * 3);
       const hx = (h[r * cols + Math.min(cols - 1, c + 1)] - h[r * cols + Math.max(0, c - 1)]) / (2 * cell);

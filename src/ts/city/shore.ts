@@ -46,6 +46,19 @@ function vec(color: number): string {
   return `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`;
 }
 
+/** The points of a grid (`cols` × `rows`, every `cell` m from (`x0`, `z0`)) within `reach` m of any point of the `lines`, as indexes. */
+export function gridNear({ cols, rows, cell, x0, z0 }: { cols: number; rows: number; cell: number; x0: number; z0: number }, lines: Flat[], reach: number): Set<number> {
+  const out = new Set<number>();
+  for (const line of lines)
+    for (let i = 0; i + 1 < line.length; i += 2) {
+      const [x, z] = [(line[i] - x0) / cell, (line[i + 1] - z0) / cell];
+      const d = reach / cell;
+      for (let r = Math.max(0, Math.ceil(z - d)); r <= Math.min(rows - 1, z + d); r++)
+        for (let c = Math.max(0, Math.ceil(x - d)); c <= Math.min(cols - 1, x + d); c++) if (Math.hypot(c - x, r - z) <= d) out.add(r * cols + c);
+    }
+  return out;
+}
+
 /** Stones along the coast, `coast` its outlines: a few on the sand, many where it is steep. None where it is `taken`. */
 export function shoreStones(coast: Flat[], land: Ground, taken: (x: number, z: number) => boolean): Stone[] {
   const { every, spread, size, rocky } = SHORE.stones;
