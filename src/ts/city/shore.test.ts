@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { SHORE } from '../config';
-import { shoreAt, shoreStones, shoreTop } from './shore';
+import { gridNear, shoreAt, shoreStones, shoreTop } from './shore';
 import type { Ground } from './surface';
 
 const spots = Array.from({ length: 400 }, (_, i) => [(i % 20) * 137 - 1300, Math.floor(i / 20) * 171 - 1700]);
@@ -27,4 +27,11 @@ test('stones lie along the coast, always the same, more where it is steep, and n
   expect(shoreStones(coast, land(1), () => false)).toEqual(flat);
   expect(shoreStones(coast, land(0.9), () => false).length).toBeGreaterThan(2 * flat.length);
   expect(shoreStones(coast, land(1), () => true)).toEqual([]);
+});
+
+test('the points of a grid near a line are those within reach, and none out of the grid', () => {
+  const grid = { cols: 5, rows: 4, cell: 10, x0: 100, z0: 200 };
+  expect([...gridNear(grid, [[110, 210]], 10)].sort((a, b) => a - b)).toEqual([1, 5, 6, 7, 11]);
+  expect([...gridNear(grid, [[95, 195]], 8)]).toEqual([0]);
+  expect(gridNear(grid, [], 10).size).toBe(0);
 });

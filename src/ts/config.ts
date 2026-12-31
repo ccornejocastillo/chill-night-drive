@@ -550,6 +550,8 @@ export const SHORE = {
   /** Rock where the ground is steeper: its color, and how far up the ground's normal goes where it is all rock, and all sand. */
   rock: 0x2c2f36,
   steep: [0.955, 0.985] as [number, number],
+  /** How far from the seafront's wall the land is all sand: the strip left between it and the sea is higher than `top` in places. (On the other side the sidewalk and the road hide it.) */
+  seafront: 12,
   /** How much it shows by itself, with no light near. */
   glow: 0.13,
   /** Stones: one every so often where there are most, how far to each side of the water's edge, their sizes, and how much bigger where it is rocky. */
