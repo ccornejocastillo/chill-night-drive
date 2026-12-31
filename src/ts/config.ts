@@ -531,6 +531,31 @@ export const CHANNELS = {
   waterLine: 0x2f8fd0,
 };
 
+/** The sea's shore, all around an island (city/shore.ts). Meters over the sea, and colors. */
+export const SHORE = {
+  /** How high the sand goes up, how much that wanders along the coast, and over how much height it gives way to the land. */
+  top: 1.55,
+  wander: 0.32,
+  fade: 0.22,
+  sand: 0x7c6875,
+  /** The top of a beach, and from where to where it turns so: gray, as the grading breaks a rosy one under the street lamps into red and green. */
+  high: 0x62666f,
+  highFrom: [1.5, 2.3] as [number, number],
+  /** What the sea has wet: its color, and up to where. */
+  wet: 0x2c2a33,
+  wetTo: [0.2, 0.6] as [number, number],
+  /** The foam the sea leaves at its edge: its color, and up to where. */
+  foam: 0xd3dfea,
+  foamTo: 0.16,
+  /** Rock where the ground is steeper: its color, and how far up the ground's normal goes where it is all rock, and all sand. */
+  rock: 0x2c2f36,
+  steep: [0.955, 0.985] as [number, number],
+  /** How much it shows by itself, with no light near. */
+  glow: 0.13,
+  /** Stones: one every so often where there are most, how far to each side of the water's edge, their sizes, and how much bigger where it is rocky. */
+  stones: { every: 0.9, spread: 13, size: [0.12, 0.8] as [number, number], rocky: 1.5, color: 0x6c6e76, far: 190 },
+};
+
 /**
  * The river of an island (city/river.ts), in the channel the ground is cut away for: banks of earth down to the
  * water, with stones and reeds. Meters.

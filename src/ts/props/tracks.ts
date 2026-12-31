@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { toned } from '../city/relief';
 import type { Ground } from '../city/surface';
 import { farCull, tileOf } from '../city/tiles';
-import { COUNTRY, GROUND, PIERS, RELIEF, STREETSCAPE, TRACKS } from '../config';
+import { COUNTRY, GROUND, PIERS, RELIEF, SHORE, TRACKS } from '../config';
 import type { Track } from '../types';
 import { Lit, type P3, type Rgb } from './lit';
 import { addBench, addLantern } from './pier';
@@ -23,7 +23,7 @@ export interface Tracks {
 export function createTracks(lanes: Lane[], tracks: Track[], surface: Ground, open: (x: number, z: number) => number, sand: (x: number, z: number) => boolean): Tracks {
   const group = new THREE.Group();
   const random = seeded(17);
-  const [plain, grassy, beach, dirt] = [GROUND.color, COUNTRY.field.color, STREETSCAPE.beach.color, TRACKS.color].map((c) => new THREE.Color(c));
+  const [plain, grassy, beach, dirt] = [GROUND.color, COUNTRY.field.color, SHORE.sand, TRACKS.color].map((c) => new THREE.Color(c));
   const tiles = new Map<string, { position: number[]; color: number[] }>();
   /** The ground's color at a point. */
   const land = (x: number, z: number) => (sand(x, z) ? beach.clone() : plain.clone().lerp(grassy, Math.min(1, open(x, z))));
