@@ -527,6 +527,8 @@ Until then the game started at the city's start (`start` in `city.json`, still u
 | N or a click on the minimap | Big map: click a place or a street to travel there; N or Esc closes it |
 | H or tap on the scene | Show / hide the panel |
 
+With Ctrl, Cmd or Alt down a key is the browser's, not the game's, and a shortcut held down counts once. While the big map is open the game stays paused: `Space` and `V` do nothing.
+
 ### 5.8 Sound (`sound/`)
 The engines, the wind and the tires (since 2026-12-29) the level crossings' bell and the trains (2026-12-30); no music for now. There are no audio files: every sound is worked out at load.
 

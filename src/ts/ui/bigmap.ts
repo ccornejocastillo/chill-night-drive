@@ -96,7 +96,8 @@ export class BigMap {
     });
     canvas.addEventListener('click', (e) => this.pick(e.offsetX, e.offsetY));
     el.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' || e.key.toLowerCase() === 'n') {
+      // (`N` closes it too: that is the panel's shortcut, ui/hud.ts)
+      if (e.key === 'Escape') {
         e.preventDefault();
         this.close();
       }
@@ -127,8 +128,8 @@ export class BigMap {
     this.hint.textContent = text;
   }
 
-  /** Fits the city into the window, north up. */
-  private layout() {
+  /** Fits the city into the window, north up. Call it when the window changes while the map is open. */
+  layout() {
     const w = innerWidth;
     const h = innerHeight;
     const dpr = Math.min(devicePixelRatio, 2);

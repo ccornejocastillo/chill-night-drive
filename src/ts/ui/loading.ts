@@ -21,7 +21,12 @@ export class Loading {
     this.label.textContent = `${label}…`;
     this.fill.style.transform = `scaleX(${Math.max(0, Math.min(1, done))})`;
     this.el.querySelector('.bar')?.setAttribute('aria-valuenow', String(Math.round(done * 100)));
-    return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    return new Promise((resolve) => {
+      const next = () => setTimeout(resolve, 0);
+      // (a tab in the background draws no frames: it would not load until it is looked at)
+      if (document.hidden) next();
+      else requestAnimationFrame(next);
+    });
   }
 
   /** Fades the screen out and removes it. */

@@ -1,5 +1,6 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { reliefTile } from './relief';
+import { reliefTile, toned } from './relief';
 
 describe('reliefTile', () => {
   const n = 256;
@@ -33,5 +34,14 @@ describe('reliefTile', () => {
 
   it('is the same at every load', () => {
     expect(reliefTile(64)).toEqual(reliefTile(64));
+  });
+});
+
+describe('toned', () => {
+  const key = (gain: number) => toned(new THREE.MeshLambertMaterial(), gain).customProgramCacheKey();
+
+  it('gives each gain a shader of its own, and the same gain the same one', () => {
+    expect(key(0.4)).not.toBe(key(0.5));
+    expect(key(0.4)).toBe(key(0.4));
   });
 });

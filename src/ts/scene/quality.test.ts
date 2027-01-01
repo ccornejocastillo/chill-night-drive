@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QUALITY } from '../config';
-import { DynamicScale, FrameCap, msaaIsSlow, msaaSamples } from './quality';
+import { DynamicScale, FrameCap, GpuTimer, msaaIsSlow, msaaSamples } from './quality';
 
 const HD620 = 'ANGLE (Intel, Mesa Intel(R) HD Graphics 620 (KBL GT2), OpenGL ES 3.2 Mesa 26.2.7)';
 const XE = 'ANGLE (Intel, Mesa Intel(R) Xe Graphics (TGL GT2), OpenGL ES 3.2)';
@@ -113,5 +113,29 @@ describe('DynamicScale', () => {
     const e = new DynamicScale(new URLSearchParams());
     expect(e.update(NaN, 60)).toBe(false);
     expect(e.scale).toBe(1);
+  });
+});
+
+describe('GpuTimer', () => {
+  it('measures again after a lost context: it asks for the extension and forgets what was under way', () => {
+    let [asked, done] = [0, false];
+    const gl = {
+      getExtension: () => (asked++, { TIME_ELAPSED_EXT: 1, GPU_DISJOINT_EXT: 2 }),
+      createQuery: () => ({}),
+      beginQuery() {},
+      endQuery() {},
+      deleteQuery() {},
+      getParameter: () => false,
+      QUERY_RESULT_AVAILABLE: 3,
+      getQueryParameter: (_: unknown, what: number) => (what === 3 ? done : 5e6),
+    };
+    const timer = GpuTimer.create(gl as unknown as WebGL2RenderingContext)!;
+    for (let i = 0; i < 4; i++) timer.measure(() => {});
+    timer.restore();
+    expect(asked).toBe(2);
+    timer.measure(() => {});
+    done = true;
+    timer.measure(() => {});
+    expect(timer.take()).toBe(5);
   });
 });
