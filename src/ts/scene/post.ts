@@ -136,6 +136,8 @@ export function createPost(
   composer.addPass(grade);
 
   const setSize = (w: number, h: number) => {
+    // (the composer keeps the ratio it was made with: dynamic resolution would not reach the scene)
+    composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(w, h);
     grade.uniforms.res.value.set(w, h);
   };

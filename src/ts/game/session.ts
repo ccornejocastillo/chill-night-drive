@@ -35,6 +35,26 @@ export interface SessionDeps {
   fade: (swap: () => void) => void;
 }
 
+/** How far from the player a vehicle may be put when it does not fit on the spot, and how finely that is searched, m. */
+const ROOM = { reach: 5, step: 0.25, ways: 16 };
+
+/**
+ * The pose nearest to `at`, facing the same way, that `fits`; null when there is none within reach. `reaches` says
+ * where the player could go from `at`, in a straight line, so that nobody comes out at the other side of a wall.
+ * Of two as near, the one further back.
+ */
+export function nearestRoom({ x, z, heading }: Pose, fits: CarBounds, reaches: CarBounds): Pose | null {
+  if (fits(x, z, heading)) return { x, z, heading };
+  const ways = Array.from({ length: ROOM.ways }, (_, i) => heading + Math.PI + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * ((2 * Math.PI) / ROOM.ways));
+  let open = ways.map((a) => [Math.cos(a), Math.sin(a)]);
+  for (let d = ROOM.step; d <= ROOM.reach; d += ROOM.step) {
+    open = open.filter(([ux, uz]) => reaches(x + ux * d, z + uz * d, heading));
+    const way = open.find(([ux, uz]) => fits(x + ux * d, z + uz * d, heading));
+    if (way) return { x: x + way[0] * d, z: z + way[1] * d, heading };
+  }
+  return null;
+}
+
 /**
  * The state of a game in progress (docs/design.md §7, Phase D): the player's car, the pause and the
  * game clock. No DOM and no rendering, so it is tested on its own; main.ts reads it every frame to
@@ -76,17 +96,18 @@ export class Session {
     return true;
   }
 
-  /** Sits in another vehicle at once, on the spot, with no fade: while choosing one, before the drive. */
+  /** Sits in another vehicle at once, on the spot or where it fits nearby, with no fade: while choosing one, before the drive. */
   sit(vehicle: VehicleName) {
     if (!this.manual || vehicle === this.manual.vehicle) return;
+    const at = this.room(vehicle);
+    if (!at) return;
     this.vehicle = vehicle;
-    const { x, z, heading } = this.manual.car;
-    this.takeWheel({ x, z, heading });
+    this.takeWheel(at);
   }
 
-  /** Changes to another vehicle, behind a fade, stopped where the player is. Returns whether it started. */
+  /** Changes to another vehicle, behind a fade, stopped where the player is. Returns whether it started: not where it does not fit. */
   change(vehicle: VehicleName): boolean {
-    if (!this.manual || this.fading || vehicle === this.manual.vehicle) return false;
+    if (!this.manual || this.fading || vehicle === this.manual.vehicle || !this.room(vehicle)) return false;
     this.fadeThrough(() => this.sit(vehicle));
     return true;
   }
@@ -96,6 +117,13 @@ export class Session {
     if (!this.running) return;
     this.clock += dt;
     this.manual!.update(dt);
+  }
+
+  /** The pose nearest to the player's where another vehicle fits: the car is longer and wider than a motorcycle stopped at a wall. */
+  private room(vehicle: VehicleName): Pose | null {
+    const { car, vehicle: now } = this.manual!;
+    const { bounds } = this.deps.drive;
+    return nearestRoom(car, bounds(VEHICLES[vehicle].handling), bounds(VEHICLES[now].handling));
   }
 
   private takeWheel(at: Pose) {
