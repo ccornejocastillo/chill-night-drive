@@ -17,6 +17,26 @@ const BUSY_SPACING = 150;
  * traffic that comes in, as OSM maps it.
  */
 export function junctionControls(net: Network, busy: (p: P) => boolean): { signals: Signal[]; cross: Crossing[] } {
+  const around = new Map<number, number[]>();
+  for (const { a, b } of net.liveEdges) {
+    around.set(a, [...(around.get(a) ?? []), b]);
+    around.set(b, [...(around.get(b) ?? []), a]);
+  }
+  /** The point `d` m from the junction `from` along the arm that leaves it to `to`, round its bends, and the heading there of the traffic coming in; null when the arm ends or meets another junction before. */
+  const along = (from: number, to: number, d: number): { p: P; into: number } | null => {
+    for (;;) {
+      const [p, q] = [net.nodes[from], net.nodes[to]];
+      const len = dist(p, q);
+      if (len >= d) {
+        const [ux, uz] = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
+        return { p: [p[0] + ux * d, p[1] + uz * d], into: Math.atan2(-uz, -ux) };
+      }
+      const ways = around.get(to)!;
+      if (ways.length !== 2) return null;
+      d -= len;
+      [from, to] = [to, ways[0] === from ? ways[1] : ways[0]];
+    }
+  };
   const signals: Signal[] = [];
   const cross: Crossing[] = [];
   // a roundabout's junctions give way, with no lights or crossings
@@ -33,17 +53,13 @@ export function junctionControls(net: Network, busy: (p: P) => boolean): { signa
     for (const [to, wi] of j.edges) {
       const way = net.ways[wi];
       const other = Math.max(...j.edges.filter(([, w]) => w !== wi).map(([, w]) => net.ways[w].width));
-      const q = net.nodes[to];
-      const len = dist(j.p, q);
       const back = other / 2 + 5;
-      if (len < back + 6) continue;
-      const ux = (q[0] - j.p[0]) / len;
-      const uz = (q[1] - j.p[1]) / len;
-      // heading of the traffic arriving along this arm, toward the junction
-      const into = Math.atan2(-uz, -ux);
-      signals.push([r1(j.p[0] + ux * back), r1(j.p[1] + uz * back), r3(into), way.width, way.oneway ? 1 : 0]);
-      const c = other / 2 + 2;
-      cross.push([r1(j.p[0] + ux * c), r1(j.p[1] + uz * c), r3(into), way.width, 0, way.oneway ? 1 : 0]);
+      // (too short an arm, with another junction right there, has neither)
+      if (!along(j.node, to, back + 6)) continue;
+      const light = along(j.node, to, back)!;
+      const zebra = along(j.node, to, other / 2 + 2)!;
+      signals.push([r1(light.p[0]), r1(light.p[1]), r3(light.into), way.width, way.oneway ? 1 : 0]);
+      cross.push([r1(zebra.p[0]), r1(zebra.p[1]), r3(zebra.into), way.width, 0, way.oneway ? 1 : 0]);
     }
   }
   return { signals, cross };
