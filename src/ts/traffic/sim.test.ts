@@ -150,8 +150,8 @@ test.each([
   ['West Cove', -2400, 330],
   ['South Cove', 300, 1740],
 ])('twenty minutes in %s: nobody is on the rails when a train comes, no car touches another, and the traffic flows', (_name, x, z) => {
-  const gates = lowlightGates();
   const line = stations(city.rails![0], 5);
+  const gates = lowlightGates().map((g) => ({ ...g, s: alongLine(line, g.x, g.z) }));
   const timing = new SignalTiming(lights, seeded(4321));
   const sim = new TrafficSim(city.roads, lights, (i, t) => timing.phase(i, t), seeded(2), gates);
   const player = aside(x, z);
@@ -161,7 +161,7 @@ test.each([
     const t = k * 0.05;
     sim.update(0.05, t, player);
     for (const g of gates) {
-      const { down } = gateState(alongLine(line, g.x, g.z), t);
+      const { down } = gateState(g.s, t);
       for (const c of sim.cars) {
         const [dx, dz] = [c.x - g.x, c.z - g.z];
         if (Math.hypot(dx, dz) > 12) continue;
@@ -188,3 +188,37 @@ test.each([
   expect(moving / count).toBeGreaterThan(0.6);
   expect(longest).toBeLessThan(TRAFFIC.stuck.after);
 }, 120000);
+
+test.each([
+  [5, 4],
+  [12, 3],
+])('with the player stopped just past level crossing %i, nobody waits behind on the rails', (index, seed) => {
+  const gates = lowlightGates();
+  const g = gates[index];
+  const s = alongLine(stations(city.rails![0], 5), g.x, g.z);
+  const timing = new SignalTiming(lights, seeded(4321));
+  const sim = new TrafficSim(city.roads, lights, (i, t) => timing.phase(i, t), seeded(seed), gates);
+  // in a lane over it, its middle 3 m past the other barrier
+  const lane = sim.network.lanes.find((l) => l.road === g.road && l.middle.some(([x, z]) => Math.hypot(x - g.x, z - g.z) < 0.5))!;
+  const path = sim.network.path(lane, 0);
+  const at = path.s.map((d, i) => ({ d, i, off: Math.hypot(path.x[i] - g.x, path.z[i] - g.z) }));
+  const over = at.reduce((a, b) => (b.off < a.off ? b : a));
+  const { i } = at.find(({ d }) => d >= over.d + Math.max(...g.back) + 4)!;
+  const player = { x: path.x[i], z: path.z[i], heading: path.heading(path.s[i]), speed: 0 };
+  const caught: string[] = [];
+  let behind = 0;
+  for (let k = 0; k < 600 * 20; k++) {
+    const t = k * 0.05;
+    sim.update(0.05, t, player);
+    const { down } = gateState(s, t);
+    for (const c of sim.cars) {
+      const [dx, dz] = [c.x - g.x, c.z - g.z];
+      if (Math.hypot(dx, dz) > 25) continue;
+      if (c.speed < 0.1) behind++;
+      const off = Math.abs(dz * Math.cos(g.angle) - dx * Math.sin(g.angle)) - (c.length / 2) * Math.abs(Math.sin(c.heading - g.angle));
+      if (down === 1 && off < 1.6) caught.push(`${t.toFixed(0)} s: ${Math.round(c.x)}, ${Math.round(c.z)}`);
+    }
+  }
+  expect([...new Set(caught)].slice(0, 5)).toEqual([]);
+  expect(behind).toBeGreaterThan(0);
+}, 60000);

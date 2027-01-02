@@ -10,7 +10,23 @@ describe('junctionControls', () => {
     net.addLine([[-200, 0], [200, 0]], main('East'));
     net.addLine([[0, -200], [0, 200]], main('North'));
     net.splitCrossings();
-    expect(junctionControls(net, () => true).signals.length).toBeGreaterThan(0);
+    expect(junctionControls(net, () => true).signals.length).toBe(4);
+  });
+
+  it('lights an arm that bends near the junction, round the bend, and not one that meets another junction at once', () => {
+    const net = new Network();
+    net.addLine([[-200, 0], [0, 0], [6, 0], [6, 200]], main('East'));
+    net.addLine([[0, -200], [0, 0]], main('North'));
+    const { signals, cross } = junctionControls(net, () => true);
+    expect(signals.length).toBe(3);
+    // 9 m from the junction (half the other street and 5 m): 6 m east and 3 m round the bend, heading back
+    expect(signals).toContainEqual([6, 3, -1.571, 8, 0]);
+    expect(cross).toContainEqual([6, 0, -3.142, 8, 0, 0]);
+
+    net.addLine([[6, 200], [0, 10]], main('West'));
+    net.addLine([[0, 10], [0, 0]], main('Lane'));
+    net.addLine([[0, 10], [-200, 60]], main('Lane'));
+    expect(junctionControls(net, () => true).signals.every(([x, z]) => !(x === 0 && z > 0 && z < 10))).toBe(true);
   });
 
   it('leaves a roundabout without lights or crossings', () => {

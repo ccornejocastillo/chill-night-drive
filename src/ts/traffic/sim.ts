@@ -314,8 +314,7 @@ export class TrafficSim {
         const left = offset + at - nose;
         // over the line there is no going back; nor for one too near to stop when the lights begin
         if (left < -1.2 || left < ((v * v) / (2 * brake)) * 0.7 - 0.5) continue;
-        const full = () => this.cars.some((o) => o !== c && o.route[0] === p && o.speed < 2 && o.s > c.s && o.s - o.length / 2 > at && o.s - o.length / 2 < past + c.length);
-        if (!gate.shut(t) && !full()) continue;
+        if (!gate.shut(t) && this.roomPast(c, p, at, past, player)) continue;
         follow(Math.max(0.3, left + standstill), 0);
         shut = Math.min(shut, offset + at);
       }
@@ -365,6 +364,36 @@ export class TrafficSim {
     return p < SIGNALS.green ? 'green' : p < SIGNALS.green + SIGNALS.amber ? 'amber' : 'red';
   }
 
+  /** The player's car when it is in the way at point `i` of a path: where its back is along the path, and how fast it goes that way. */
+  private playerAt(p: Path, i: number, c: Vehicle, player: Player): { back: number; speed: number } | null {
+    const h = Math.atan2(p.z[Math.min(i + 1, p.z.length - 1)] - p.z[Math.max(0, i - 1)], p.x[Math.min(i + 1, p.x.length - 1)] - p.x[Math.max(0, i - 1)]);
+    const [dx, dz] = [player.x - p.x[i], player.z - p.z[i]];
+    const [along, aside] = [dx * Math.cos(h) + dz * Math.sin(h), dz * Math.cos(h) - dx * Math.sin(h)];
+    const turned = player.heading - h;
+    // its body as a box seen from this lane: how much of the lane and of the way it takes
+    const [l, w] = [(player.length ?? CAR.length) / 2, (player.width ?? CAR.width) / 2];
+    const half = w * Math.abs(Math.cos(turned)) + l * Math.abs(Math.sin(turned));
+    const long = l * Math.abs(Math.cos(turned)) + w * Math.abs(Math.sin(turned));
+    if (Math.abs(along) > 1.5 || Math.abs(aside) > half + c.width / 2 + 0.25) return null;
+    return { back: p.s[i] + along - long, speed: player.speed * Math.cos(turned) };
+  }
+
+  /** Whether a car finds room past a level crossing (`at` to `past` along its path), behind whoever has stopped there, the player too, and those already on their way to stop behind them. */
+  private roomPast(c: Vehicle, p: Path, at: number, past: number, player: Player): boolean {
+    const ahead = this.cars.filter((o) => o !== c && o.route[0] === p && (c.route[0] !== p || o.s > c.s));
+    const stopped = ahead.filter((o) => o.speed < 2).map((o) => o.s - o.length / 2);
+    for (let i = 0; i < p.s.length; i++) {
+      const met = p.s[i] > at && this.playerAt(p, i, c, player);
+      if (!met) continue;
+      if (met.speed < 2) stopped.push(met.back);
+      break;
+    }
+    return stopped.every((back) => {
+      const between = ahead.filter((o) => o.speed >= 2 && o.s < back);
+      return back < at || back >= past + c.length + between.reduce((sum, o) => sum + o.length + TRAFFIC.gap, 0);
+    });
+  }
+
   /** Slows for the player's car when it is on the way ahead, on this car's lane. */
   private meetPlayer(c: Vehicle, player: Player, follow: (gap: number, speed: number) => void) {
     const reach = Math.min(TRAFFIC.look, (c.speed * c.speed) / TRAFFIC.brake + 14);
@@ -375,16 +404,9 @@ export class TrafficSim {
       for (let i = 0; i < p.s.length; i++) {
         const d = offset + p.s[i];
         if (d < 1 || d > reach) continue;
-        const h = Math.atan2(p.z[Math.min(i + 1, p.z.length - 1)] - p.z[Math.max(0, i - 1)], p.x[Math.min(i + 1, p.x.length - 1)] - p.x[Math.max(0, i - 1)]);
-        const [dx, dz] = [player.x - p.x[i], player.z - p.z[i]];
-        const [along, aside] = [dx * Math.cos(h) + dz * Math.sin(h), dz * Math.cos(h) - dx * Math.sin(h)];
-        const turned = player.heading - h;
-        // the player's car as a box seen from this lane: how much of the lane and of the way it takes
-        const [l, w] = [(player.length ?? CAR.length) / 2, (player.width ?? CAR.width) / 2];
-        const half = w * Math.abs(Math.cos(turned)) + l * Math.abs(Math.sin(turned));
-        const long = l * Math.abs(Math.cos(turned)) + w * Math.abs(Math.sin(turned));
-        if (Math.abs(along) > 1.5 || Math.abs(aside) > half + c.width / 2 + 0.25) continue;
-        follow(d + along - long - c.length / 2, Math.max(0, player.speed * Math.cos(turned)));
+        const met = this.playerAt(p, i, c, player);
+        if (!met) continue;
+        follow(offset + met.back - c.length / 2, Math.max(0, met.speed));
         return;
       }
       offset += p.length;
@@ -421,8 +443,8 @@ export class TrafficSim {
       if (this.playerOn(c, curve, player)) return false;
       // room to leave the junction clear
       if (this.cars.some((o) => o !== c && o.route[0] === to && o.speed < 2 && o.s - o.length / 2 < c.length + 2)) return false;
-      // nor into a level crossing that is closed right after it
-      if (this.stopsOn(to).some((s) => s.at < c.length + 1.5 && s.gate.shut(t))) return false;
+      // nor into a level crossing right after it that is closed, or with no room past it
+      if (this.stopsOn(to).some((s) => s.at < c.length + 1.5 && (s.gate.shut(t) || !this.roomPast(c, to, s.at, s.past, player)))) return false;
       if (!c.crossing.some((x) => x.path === curve)) got.push({ junction, path: curve, until: c.driven + offset - c.s + c.length / 2 + 0.5 });
       if (to.length >= SHORT) break;
       offset += to.length;
