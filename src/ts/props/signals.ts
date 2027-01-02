@@ -136,7 +136,7 @@ export class TrafficSignals {
     const kept: Signal[] = [];
     for (const sg of signals) {
       const [x, z, a] = sg;
-      if (kept.some(([kx, kz, ka]) => Math.hypot(kx - x, kz - z) < 14 && Math.abs(Math.sin(ka - a)) < 0.5)) continue;
+      if (kept.some(([kx, kz, ka]) => Math.hypot(kx - x, kz - z) < 14 && Math.cos(ka - a) > 0.87)) continue;
       kept.push(sg);
     }
     this.lights = kept.map(([x, z, a]) => [x, z, a]);
