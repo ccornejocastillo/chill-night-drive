@@ -85,6 +85,9 @@ vec3 reliefAt(vec2 p) { return texture2D(relief, p / ${RELIEF.tile.toFixed(1)}).
 /** Makes a built-in material lighter and darker with the street's relief, by `gain`; it may be instanced. Returns the same material. */
 export function toned<M extends THREE.Material>(material: M, gain: number): M {
   const before = material.onBeforeCompile.bind(material);
+  // three.js tells programs apart by the text of this function, which is the same for any gain
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => `${key} toned ${gain}`;
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
     shader.uniforms.relief = reliefUniform();

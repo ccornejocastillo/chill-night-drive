@@ -88,6 +88,13 @@ export class FrameCap {
   }
 }
 
+interface TimerExt {
+  TIME_ELAPSED_EXT: number;
+  GPU_DISJOINT_EXT: number;
+}
+
+const timerOf = (gl: WebGL2RenderingContext) => gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null;
+
 /**
  * GPU time per frame, for `?stats`: a timer query around each frame's drawing
  * (EXT_disjoint_timer_query_webgl2), read back a few frames later when the GPU has finished it.
@@ -100,13 +107,19 @@ export class GpuTimer {
 
   private constructor(
     private readonly gl: WebGL2RenderingContext,
-    private readonly ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number },
+    private ext: TimerExt,
   ) {}
 
   static create(gl: WebGLRenderingContext | WebGL2RenderingContext): GpuTimer | null {
     if (!('createQuery' in gl)) return null;
-    const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+    const ext = timerOf(gl);
     return ext ? new GpuTimer(gl, ext) : null;
+  }
+
+  /** After a lost context: what was being measured is gone, and the extension has to be asked for again. */
+  restore() {
+    this.pending.length = 0;
+    this.ext = timerOf(this.gl) ?? this.ext;
   }
 
   /** Wraps one frame's drawing; at most a few queries are in flight, extra frames go unmeasured. */

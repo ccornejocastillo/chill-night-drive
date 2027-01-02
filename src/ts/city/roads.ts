@@ -33,7 +33,7 @@ function layLines(lines: number[], height: Height | null, y: number, positions: 
 }
 
 /** Dashed line along `line`: `on` meters painted, then `off` meters blank, continuous across segments. */
-function dashes(line: THREE.Vector2[], width: number, on: number, off: number, out: number[]) {
+export function dashes(line: THREE.Vector2[], width: number, on: number, off: number, out: number[]) {
   const period = on + off;
   let acc = 0;
   for (let i = 0; i + 1 < line.length; i++) {
@@ -49,8 +49,8 @@ function dashes(line: THREE.Vector2[], width: number, on: number, off: number, o
         const q = new THREE.Vector2().lerpVectors(a, b, (t + run) / len);
         stripe([p, q], width, out);
       }
-      t += run + skip;
-      if (run <= 0.05 && skip <= 0.05) break;
+      // (a millimeter at least: rounding can leave nothing of a dash or of a gap)
+      t += Math.max(run + skip, 1e-3);
     }
     acc += len;
   }

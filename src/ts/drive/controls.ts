@@ -47,11 +47,11 @@ const KEYS: Record<string, Dir> = {
   KeyD: 'right',
 };
 
-/** Arrows or WASD. Keys held while typing a link are ignored. */
+/** Arrows or WASD. Keys held while typing are ignored, and so are the browser's shortcuts (Ctrl+S, Cmd+D). */
 export function bindKeyboard(pad: Pad, target: Window = window) {
   target.addEventListener('keydown', (e) => {
     const dir = KEYS[e.code];
-    if (!dir || e.target instanceof HTMLInputElement) return;
+    if (!dir || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return;
     // arrows would otherwise move the focus between tabs and buttons
     e.preventDefault();
     pad.press(dir);
@@ -59,6 +59,8 @@ export function bindKeyboard(pad: Pad, target: Window = window) {
   target.addEventListener('keyup', (e) => {
     const dir = KEYS[e.code];
     if (dir) pad.release(dir);
+    // macOS says nothing of a key released while Cmd is down
+    if (e.key === 'Meta') pad.clear();
   });
   // a key released while the window had no focus would stay held forever
   target.addEventListener('blur', () => pad.clear());

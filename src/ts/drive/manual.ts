@@ -83,8 +83,9 @@ export class ManualPilot {
     this.car.step(dt, { ...input, limit: this.limit / 3.6 }, this.bounds);
     // past the limit the throttle eases off (see `CAR.overLimitAccel`): it is held at what keeps the speed
     const held = this.car.speed * 3.6 > this.limit ? 0.35 : 1;
-    this.engine.update(dt, this.car.speed, Math.max(0, input.accel) * (this.car.speed < -0.1 ? 0 : held));
-    if (dt > 0) this.push += ((this.car.speed - before) / dt - this.push) * Math.min(1, dt * 4);
+    this.engine.update(dt, this.car.speed, this.car.speed < -0.1 ? Math.max(0, -input.accel) : Math.max(0, input.accel) * held);
+    // (a hit is no braking: the jolt shows it)
+    if (dt > 0 && !this.car.bump) this.push += ((this.car.speed - before) / dt - this.push) * Math.min(1, dt * 4);
     // a slope takes or gives a little speed (not at a standstill: the car does not roll away)
     if (Math.abs(this.car.speed) > 0.5) this.car.speed -= 9.8 * DRIVE.gravity * this.ride.grade(this.car.x, this.car.z, this.car.heading) * dt;
     // the road for the speed limit and the name: on a deck, the deck, not the street under it

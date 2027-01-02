@@ -33,6 +33,8 @@ export class ChannelMask {
   cut<M extends THREE.Material>(material: M): M {
     const extent = this.area.extent.toFixed(1);
     const before = material.onBeforeCompile.bind(material);
+    const key = material.customProgramCacheKey();
+    material.customProgramCacheKey = () => `${key} cut`;
     material.onBeforeCompile = (shader, renderer) => {
       before(shader, renderer);
       shader.uniforms.channelMask = { value: this.texture };

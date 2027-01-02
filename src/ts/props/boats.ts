@@ -10,13 +10,13 @@ import { Streaks } from './wet';
 // water, each with a warm light at the top of its mast, rocking a little on the swell.
 
 /** One boat, 1 m long along +x (bow at +x), on the water at y = 0: a hull, a cabin and a mast. */
-function boatGeometry(): THREE.BufferGeometry {
+export function boatGeometry(): THREE.BufferGeometry {
   const pos: number[] = [];
   const col: number[] = [];
   const hull = new THREE.Color(BOATS.hull);
   const deck = new THREE.Color(BOATS.cabin);
   const quad = (a: number[], b: number[], c: number[], d: number[], color: THREE.Color) => {
-    pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    pos.push(...a, ...c, ...b, ...a, ...d, ...c);
     for (let i = 0; i < 6; i++) col.push(color.r, color.g, color.b);
   };
   // hull: a box tapered to a point at the bow, beam 0.34, from 0.05 under the water to 0.12 above
@@ -41,7 +41,7 @@ function boatGeometry(): THREE.BufferGeometry {
     quad(L[i], L[j], U[j], U[i], hull);
   }
   // deck
-  pos.push(...U[0], ...U[1], ...U[3], ...U[0], ...U[3], ...U[4], ...U[1], ...U[2], ...U[3]);
+  pos.push(...U[0], ...U[3], ...U[1], ...U[0], ...U[4], ...U[3], ...U[1], ...U[3], ...U[2]);
   for (let i = 0; i < 9; i++) col.push(deck.r * 0.6, deck.g * 0.6, deck.b * 0.6);
   // cabin: a box toward the stern
   const box = (x0: number, x1: number, z: number, ya: number, yb: number, color: THREE.Color) => {

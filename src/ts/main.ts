@@ -91,12 +91,16 @@ const redraw = () => {
 };
 // a lost WebGL context (a GPU reset, a driver update) is restored by three.js, but the restored
 // canvas is blank: draw it again, or it stays black while the game is paused
-stage.renderer.domElement.addEventListener('webglcontextrestored', redraw);
+stage.renderer.domElement.addEventListener('webglcontextrestored', () => {
+  gpuTimer?.restore();
+  redraw();
+});
 
 const hud = new Hud(
   {
     pause() {
-      if (!session) return;
+      // (the big map keeps the game paused while it is open)
+      if (!session || bigMap?.isOpen) return;
       session.paused = !session.paused;
       hud.setPaused(session.paused);
       redraw();
@@ -127,12 +131,18 @@ const hud = new Hud(
   stage.renderer.domElement,
 );
 
-addEventListener('resize', () => {
+const resized = () => {
   stage.resize();
   post.setSize(stage.size.width, stage.size.height);
   minimap?.layout();
+  if (bigMap?.isOpen) bigMap.layout();
   redraw();
-});
+};
+addEventListener('resize', resized);
+// on another screen the window may keep its size and change only its pixel ratio, which is no resize
+const watchScreen = () =>
+  matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => (resized(), watchScreen()), { once: true });
+watchScreen();
 
 /** The player's input: arrows or WASD, the on-screen arrows and any gamepad, all at once. */
 function playerInput() {

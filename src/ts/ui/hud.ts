@@ -51,6 +51,8 @@ export class Hud {
     addEventListener('keydown', (e) => {
       // the shortcuts work once the game has started
       if (!this.started) return;
+      // the browser's own shortcuts (Ctrl+L), and a key held down, which would switch back and forth
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       // typing a link must not pause the game, and Space on a focused button presses it
       if (e.target instanceof HTMLInputElement) return;
       if (e.key === ' ' && e.target instanceof HTMLButtonElement) return;
